@@ -2,6 +2,8 @@
 //
 //   alabaster-screen-sim [--screen auto|<profile>] [--size 296x128] [--depth mono|grey|color]
 //                        [--lang nb] [--scale 3] [--out out] fixtures/*.json
+//
+// The touchscreen states are in fixtures/touch: --size 800x480 --depth color --scale 1.
 
 #include "png.hpp"
 
@@ -16,6 +18,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -68,6 +71,35 @@ std::optional<ui::Action> parse_action(const char* value) {
     if (v == "firmware_restart") return ui::Action::FirmwareRestart;
     if (v == "cooldown") return ui::Action::Cooldown;
     return std::nullopt;
+}
+
+ui::Page parse_page(const std::string& value) { return value == "heat" ? ui::Page::Heat : ui::Page::Home; }
+
+/**
+ * Expands a fixture's `temperature_history`, `{"extruder": [[seconds, degrees], ...]}`,
+ * into the reading a second Moonraker's temperature store would hold.
+ */
+TemperatureHistory parse_history(JsonObjectConst keyframes) {
+    JsonDocument store;
+    for (JsonPairConst entry : keyframes) {
+        const std::string object = entry.key().c_str();
+        JsonArray values = store[object]["temperatures"].to<JsonArray>();
+        const auto frames = entry.value().as<JsonArrayConst>();
+        for (std::size_t i = 1; i < frames.size(); ++i) {
+            const int from = frames[i - 1][0], to = frames[i][0];
+            const double a = frames[i - 1][1], b = frames[i][1];
+            for (int second = from; second < to; ++second) values.add(a + (b - a) * (second - from) / (to - from));
+        }
+    }
+    TemperatureHistory history;
+    history.load(store.as<JsonObjectConst>());
+    return history;
+}
+
+ui::Thumbnail read_thumbnail(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    return ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
 }
 
 bool parse_args(int argc, char** argv, Options& options) {
@@ -153,7 +185,30 @@ int main(int argc, char** argv) {
             state.metadata_for = state.filename;
         }
 
+        if (fixture["settings"].is<JsonObjectConst>()) apply_settings(state, fixture["settings"]);
+        state.last_job = parse_last_job(fixture["last_job"]);
+        const TemperatureHistory history = parse_history(fixture["temperature_history"]);
+        ui::Thumbnail thumbnail;
+        if (fixture["thumbnail"].is<const char*>()) {
+            thumbnail = read_thumbnail(path.parent_path() / fixture["thumbnail"].as<const char*>());
+            if (thumbnail.empty()) {
+                std::cerr << path << ": could not read the thumbnail\n";
+                return 1;
+            }
+        }
+
         ui::ScreenView view;
+        view.temperatures = &history;
+        view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
+        view.clock = fixture["clock"] | "";
+        view.last_job_time = fixture["last_job_time"] | "";
+        view.last_job_today = fixture["last_job_today"] | false;
+        view.page = parse_page(fixture["page"] | "home");
+        if (fixture["keypad"].is<JsonObjectConst>()) {
+            const std::string heater = fixture["keypad"]["heater"] | "extruder";
+            view.keypad = ui::Keypad{heater == "bed" ? ui::HeaterId::Bed : ui::HeaterId::Extruder,
+                                     fixture["keypad"]["digits"] | ""};
+        }
         view.state = &state;
         view.availability = parse_availability(fixture["availability"]);
         view.printer_name = fixture["printer_name"] | "frankenforge";
@@ -165,6 +220,7 @@ int main(int argc, char** argv) {
         const std::string overlay = fixture["overlay"] | "none";
         view.overlay = overlay == "confirm_cancel"  ? ui::Overlay::ConfirmCancel
                        : overlay == "confirm_start" ? ui::Overlay::ConfirmStart
+                       : overlay == "confirm_stop"  ? ui::Overlay::ConfirmEmergencyStop
                                                     : ui::Overlay::None;
         view.pending = parse_action(fixture["pending"]);
 

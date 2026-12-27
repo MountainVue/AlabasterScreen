@@ -12,6 +12,8 @@ void connect_ready(FakeTransport& transport) {
     transport.open();
     transport.respond("server.connection.identify", R"({"connection_id":1})");
     transport.respond("server.info", R"({"klippy_state":"ready"})");
+    transport.respond("printer.objects.list",
+                      R"({"objects":["extruder","fan","temperature_sensor chamber","gcode_macro PARK"]})");
 }
 } // namespace
 
@@ -30,9 +32,11 @@ TEST_CASE("identifies as a display, then subscribes once Klipper is ready") {
     CHECK(transport.last("printer.objects.subscribe").isNull());
 
     transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_ready"})");
+    transport.respond("printer.objects.list", R"({"objects":["extruder","temperature_sensor chamber"]})");
     const JsonDocument subscribe = transport.last("printer.objects.subscribe");
     CHECK(subscribe["params"]["objects"]["print_stats"].size() == 5);
     CHECK(subscribe["params"]["objects"]["toolhead"].isNull());
+    CHECK(subscribe["params"]["objects"]["temperature_sensor chamber"][0] == "temperature");
 }
 
 TEST_CASE("status updates reach the state, and a new file fetches its metadata") {
@@ -95,4 +99,38 @@ TEST_CASE("presets leave a missing heater alone") {
     session.set_targets(230, std::nullopt, nullptr);
     CHECK(std::string(transport.last("printer.gcode.script")["params"]["script"] | "") ==
           "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=230");
+}
+
+TEST_CASE("a printer that cannot list its objects still gets a screen") {
+    FakeTransport transport;
+    Session session(transport, ClientIdentity{});
+    transport.open();
+    transport.respond("server.connection.identify", R"({"connection_id":1})");
+    transport.respond("server.info", R"({"klippy_state":"ready"})");
+    const JsonDocument request = transport.last("printer.objects.list");
+    transport.receive(R"({"jsonrpc":"2.0","id":)" + std::to_string(request["id"].as<unsigned>()) +
+                      R"(,"error":{"code":-32601,"message":"nope"}})");
+    CHECK_FALSE(transport.last("printer.objects.subscribe").isNull());
+}
+
+TEST_CASE("limits, the graph and the last job are fetched beside the subscription") {
+    FakeTransport transport;
+    Session session(transport, ClientIdentity{});
+    connect_ready(transport);
+    transport.respond("printer.objects.query",
+                      R"({"status":{"configfile":{"settings":{"extruder":{"max_temp":300},"heater_bed":{"max_temp":120}}}}})");
+    transport.respond("server.temperature_store", R"({"extruder":{"temperatures":[20,21.5]}})");
+    transport.respond("server.history.list", R"({"count":1,"jobs":[{"filename":"a.gcode","status":"completed"}]})");
+    CHECK(session.state().extruder.max_temperature == 300);
+    CHECK(session.state().bed.max_temperature == 120);
+    CHECK(session.temperatures().series("extruder").size() == 2);
+    REQUIRE(session.state().last_job.has_value());
+
+    transport.receive(R"({"jsonrpc":"2.0","method":"notify_history_changed",
+                          "params":[{"action":"added","job":{"filename":"b.gcode","status":"in_progress"}}]})");
+    CHECK(session.state().last_job->filename == "a.gcode");
+    transport.receive(R"({"jsonrpc":"2.0","method":"notify_history_changed",
+                          "params":[{"action":"finished","job":{"filename":"b.gcode","status":"cancelled"}}]})");
+    CHECK(session.state().last_job->filename == "b.gcode");
+    CHECK(session.state().last_job->outcome == JobState::Cancelled);
 }

@@ -71,3 +71,28 @@ TEST_CASE("layer total falls back to the slicer's layer count") {
     CHECK(*layer(state).current == 3);
     CHECK(*layer(state).total == 180);
 }
+
+TEST_CASE("the printer's own sensors are named for reading, and the chamber comes first") {
+    PrinterState state;
+    JsonDocument status;
+    deserializeJson(status, R"({"temperature_sensor raspberry_pi":{"temperature":42},
+                                "heater_generic chamber":{"temperature":50},"fan":{"speed":0.4}})");
+    apply_status(state, status.as<JsonObjectConst>());
+    REQUIRE(state.sensors.size() == 2);
+    CHECK(state.sensors[0].name == "Raspberry Pi");
+    CHECK(primary_sensor(state)->name == "Chamber");
+    CHECK(state.fan_speed.value_or(0) == doctest::Approx(0.4));
+
+    deserializeJson(status, R"({"temperature_sensor raspberry_pi":{"temperature":43}})");
+    apply_status(state, status.as<JsonObjectConst>());
+    CHECK(state.sensors.size() == 2);
+    CHECK(state.sensors[0].temperature == 43);
+}
+
+TEST_CASE("filament grams follow the share of the file that was extruded") {
+    FileMetadata metadata;
+    CHECK_FALSE(filament_grams(metadata, 100).has_value());
+    metadata.filament_total = 200;
+    metadata.filament_weight_total = 10;
+    CHECK(filament_grams(metadata, 100) == 5);
+}

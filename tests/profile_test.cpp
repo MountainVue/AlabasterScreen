@@ -18,9 +18,18 @@ TEST_CASE("small e-paper panels are detected at any common size and orientation"
 }
 
 TEST_CASE("a display nothing fits says so") {
-    const ProfileChoice choice = choose_profile({800, 480, ColorDepth::Color, false}, "auto");
+    const ProfileChoice choice = choose_profile({480, 320, ColorDepth::Color, false}, "auto");
     CHECK(choice.profile == nullptr);
-    CHECK(choice.reason == "no profile fits a 800x480 display");
+    CHECK(choice.reason == "no profile fits a 480x320 display");
+}
+
+TEST_CASE("landscape colour screens from 800x480 up get the touch layout") {
+    for (DisplayInfo display : {DisplayInfo{800, 480}, DisplayInfo{1024, 600}, DisplayInfo{1280, 800}}) {
+        const ProfileChoice choice = choose_profile(display, "auto");
+        REQUIRE(choice.profile != nullptr);
+        CHECK(std::string(choice.profile->id) == "touch-landscape");
+    }
+    CHECK(choose_profile({480, 800, ColorDepth::Color, false}, "auto").profile == nullptr);
 }
 
 TEST_CASE("a profile named in the config wins over detection") {

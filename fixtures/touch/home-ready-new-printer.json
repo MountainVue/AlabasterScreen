@@ -1,0 +1,48 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300
+    },
+    "heater_bed": {
+      "max_temp": 120
+    }
+  },
+  "last_job_time": "14:34",
+  "last_job_today": true
+}

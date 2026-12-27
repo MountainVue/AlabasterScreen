@@ -19,4 +19,7 @@
 /* Three dots, as Alabaster truncates. */
 #define LV_LABEL_DOT_NUM 3
 
+/* Slicer thumbnails are PNG. */
+#define LV_USE_LODEPNG 1
+
 #endif

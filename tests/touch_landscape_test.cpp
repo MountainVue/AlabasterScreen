@@ -1,0 +1,228 @@
+#include "alabaster_screen/ui/profile.hpp"
+
+#include <doctest/doctest.h>
+#include <lvgl.h>
+
+#include <cstdint>
+#include <memory>
+#include <utility>
+#include <vector>
+
+using namespace alabaster_screen;
+using namespace alabaster_screen::ui;
+
+namespace {
+
+constexpr int kWidth = 800;
+constexpr int kHeight = 480;
+
+/** The profile on a display in memory, with a finger. */
+class Screen {
+public:
+    Screen() {
+        if (!lv_is_initialized()) lv_init();
+        lv_tick_set_cb([] { return now_; });
+        buffer_.resize(kWidth * kHeight * 4);
+        display_ = lv_display_create(kWidth, kHeight);
+        lv_display_set_color_format(display_, LV_COLOR_FORMAT_XRGB8888);
+        lv_display_set_buffers(display_, buffer_.data(), nullptr, static_cast<std::uint32_t>(buffer_.size()),
+                               LV_DISPLAY_RENDER_MODE_DIRECT);
+        lv_display_set_flush_cb(display_, [](lv_display_t* d, const lv_area_t*, std::uint8_t*) { lv_display_flush_ready(d); });
+        finger_ = lv_indev_create();
+        lv_indev_set_type(finger_, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_display(finger_, display_);
+        lv_indev_set_mode(finger_, LV_INDEV_MODE_EVENT);
+        lv_indev_set_user_data(finger_, this);
+        lv_indev_set_read_cb(finger_, [](lv_indev_t* indev, lv_indev_data_t* data) {
+            const auto* self = static_cast<const Screen*>(lv_indev_get_user_data(indev));
+            data->point = self->point_;
+            data->state = self->down_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        });
+        profile_ = choose_profile({kWidth, kHeight, ColorDepth::Color, false}, "auto").profile->create();
+        profile_->attach(lv_display_get_screen_active(display_), strings_,
+                         [this](Action action, int argument) { taps.emplace_back(action, argument); });
+
+        state.job = JobState::Printing;
+        state.filename = "part.gcode";
+        state.sd_progress = 0.5;
+        state.print_duration = 600;
+        state.extruder = {true, 245, 245, 300.0};
+        state.bed = {true, 100, 100, 120.0};
+        view.state = &state;
+        view.availability = Availability::Ready;
+        view.presets = &presets_;
+    }
+
+    ~Screen() {
+        profile_.reset();
+        lv_indev_delete(finger_);
+        lv_display_delete(display_);
+    }
+
+    void show() {
+        profile_->show(view);
+        lv_refr_now(display_);
+    }
+
+    std::vector<std::uint8_t> pixels() {
+        show();
+        return buffer_;
+    }
+
+    void press(int x, int y) { finger(x, y, true); }
+    void release() { finger(point_.x, point_.y, false); }
+    void tap(int x, int y) {
+        press(x, y);
+        release();
+    }
+
+    PrinterState state;
+    ScreenView view;
+    std::vector<std::pair<Action, int>> taps;
+
+private:
+    void finger(int x, int y, bool down) {
+        now_ += 50;
+        point_ = {x, y};
+        down_ = down;
+        lv_indev_read(finger_);
+    }
+
+    static inline std::uint32_t now_ = 0;
+    std::vector<std::uint8_t> buffer_;
+    lv_display_t* display_ = nullptr;
+    lv_indev_t* finger_ = nullptr;
+    lv_point_t point_{0, 0};
+    bool down_ = false;
+    Strings strings_{"en"};
+    std::vector<Preset> presets_ = default_presets();
+    std::unique_ptr<Profile> profile_;
+};
+
+using Taps = std::vector<std::pair<Action, int>>;
+
+constexpr lv_point_t kPauseButton{216, 438};
+constexpr lv_point_t kCancelButton{692, 438};
+constexpr lv_point_t kStopButton{750, 25};
+constexpr lv_point_t kFirstPreset{171, 440};
+constexpr lv_point_t kSetKey{729, 421};
+
+} // namespace
+
+TEST_CASE("a tap survives readings that change under the finger") {
+    Screen screen;
+    screen.show();
+    screen.press(kPauseButton.x, kPauseButton.y);
+    screen.state.extruder.temperature = 246;
+    screen.state.sd_progress = 0.6;
+    screen.show();
+    screen.release();
+    CHECK(screen.taps == Taps{{Action::Pause, 0}});
+}
+
+TEST_CASE("a button that changed meaning under the finger does nothing") {
+    Screen screen;
+    screen.show();
+    screen.press(kPauseButton.x, kPauseButton.y);
+    screen.state.job = JobState::Paused;
+    screen.show();
+    screen.release();
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("an updated screen looks exactly like one drawn from scratch") {
+    Screen updated;
+    updated.pixels();
+    updated.view.overlay = Overlay::ConfirmCancel;
+    updated.pixels();
+    updated.view.overlay = Overlay::None;
+    updated.view.page = Page::Heat;
+    updated.pixels();
+    updated.view.page = Page::Home;
+    updated.state.job = JobState::Paused;
+    updated.state.extruder.temperature = 99;
+    const auto after = updated.pixels();
+
+    Screen fresh;
+    fresh.state = updated.state;
+    CHECK(fresh.pixels() == after);
+}
+
+TEST_CASE("a dialog covers the screen behind it") {
+    Screen screen;
+    screen.show();
+    screen.tap(kStopButton.x, kStopButton.y);
+    CHECK(screen.taps == Taps{{Action::EmergencyStop, 0}});
+
+    screen.taps.clear();
+    screen.view.overlay = Overlay::ConfirmCancel;
+    screen.show();
+    screen.tap(kPauseButton.x, kPauseButton.y);
+    screen.tap(kStopButton.x, kStopButton.y);
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("nothing reaches the printer while the readings are not current") {
+    Screen screen;
+    const auto tap_all = [&] {
+        screen.show();
+        for (const lv_point_t& p : {kPauseButton, kCancelButton, kStopButton}) screen.tap(p.x, p.y);
+    };
+    tap_all();
+    CHECK(screen.taps == Taps{{Action::Pause, 0}, {Action::Cancel, 0}, {Action::EmergencyStop, 0}});
+
+    screen.taps.clear();
+    screen.view.availability = Availability::MoonrakerReconnecting;
+    tap_all();
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("presets are locked while printing and open when paused") {
+    Screen screen;
+    screen.view.page = Page::Heat;
+    screen.show();
+    screen.tap(kFirstPreset.x, kFirstPreset.y);
+    CHECK(screen.taps.empty());
+    screen.state.job = JobState::Paused;
+    screen.show();
+    screen.tap(kFirstPreset.x, kFirstPreset.y);
+    CHECK(screen.taps == Taps{{Action::Preset, 0}});
+}
+
+TEST_CASE("the keypad refuses a target above the heater's limit") {
+    Screen screen;
+    screen.view.page = Page::Heat;
+    screen.view.keypad = Keypad{HeaterId::Bed, "121"};
+    screen.show();
+    screen.tap(kSetKey.x, kSetKey.y);
+    CHECK(screen.taps.empty());
+    screen.view.keypad->digits = "120";
+    screen.show();
+    screen.tap(kSetKey.x, kSetKey.y);
+    CHECK(screen.taps == Taps{{Action::SetBedTarget, 120}});
+}
+
+TEST_CASE("asking first is navigation, confirming is a command") {
+    Navigation navigation;
+    CHECK(navigate(navigation, Action::EmergencyStop, 0));
+    CHECK(navigation.overlay == Overlay::ConfirmEmergencyStop);
+    CHECK_FALSE(navigate(navigation, Action::ConfirmEmergencyStop, 0));
+    CHECK(navigation.overlay == Overlay::None);
+
+    navigate(navigation, Action::EditTarget, static_cast<int>(HeaterId::Bed));
+    for (int digit : {0, 1, 0, 5, 9}) navigate(navigation, Action::Digit, digit);
+    CHECK(navigation.keypad->digits == "105");
+    CHECK_FALSE(navigate(navigation, Action::SetBedTarget, 105));
+    CHECK_FALSE(navigation.keypad.has_value());
+    CHECK(navigation.page == Page::Heat);
+}
+
+TEST_CASE("a thumbnail knows where its model is and survives bad data") {
+    std::vector<std::uint8_t> pixels(4 * 4 * 4, 0);
+    for (int y : {1, 2}) pixels[static_cast<std::size_t>(y * 4 + 1) * 4 + 3] = 255;
+    const Thumbnail thumbnail(4, 4, pixels);
+    CHECK(thumbnail.content_top() == 1);
+    CHECK(thumbnail.content_bottom() == 3);
+    CHECK(thumbnail.scaled(8, 100).height() == 8);
+    CHECK(Thumbnail::decode_png(pixels.data(), pixels.size()).empty());
+}

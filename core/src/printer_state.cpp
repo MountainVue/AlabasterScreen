@@ -1,6 +1,7 @@
 #include "alabaster_screen/printer_state.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 
 namespace alabaster_screen {
@@ -53,6 +54,28 @@ void apply_optional_int(std::optional<int>& target, JsonObjectConst object, cons
     target = value.is<int>() ? std::optional<int>(value.as<int>()) : std::nullopt;
 }
 
+constexpr std::string_view kSensorPrefixes[] = {"temperature_sensor ", "temperature_fan ", "heater_generic "};
+
+std::string sensor_name(std::string_view object) {
+    std::string name(object.substr(object.find(' ') + 1));
+    bool start = true;
+    for (char& c : name) {
+        if (c == '_') c = ' ';
+        if (start) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        start = c == ' ';
+    }
+    return name;
+}
+
+void apply_sensor(std::vector<Sensor>& sensors, std::string_view object, JsonVariantConst temperature) {
+    if (!temperature.is<double>()) return;
+    auto sensor = std::find_if(sensors.begin(), sensors.end(), [&](const Sensor& s) { return s.object == object; });
+    if (sensor == sensors.end()) {
+        sensor = sensors.insert(sensors.end(), Sensor{std::string(object), sensor_name(object), 0});
+    }
+    sensor->temperature = temperature;
+}
+
 double clamp01(double value) { return std::clamp(value, 0.0, 1.0); }
 
 } // namespace
@@ -81,6 +104,11 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
     }
     apply_heater(state.extruder, status["extruder"]);
     apply_heater(state.bed, status["heater_bed"]);
+    if (status["fan"]["speed"].is<double>()) state.fan_speed = status["fan"]["speed"].as<double>();
+    for (JsonPairConst entry : status) {
+        const std::string_view object = entry.key().c_str();
+        if (is_sensor(object)) apply_sensor(state.sensors, object, entry.value()["temperature"]);
+    }
     if (JsonObjectConst webhooks = status["webhooks"]; !webhooks.isNull()) {
         if (webhooks["state"].is<const char*>()) state.klippy = parse_klippy(webhooks["state"]);
         if (webhooks["state_message"].is<const char*>()) {
@@ -96,7 +124,54 @@ FileMetadata parse_metadata(JsonObjectConst metadata) {
     if (metadata["gcode_end_byte"].is<std::int64_t>()) result.gcode_end_byte = metadata["gcode_end_byte"];
     if (metadata["filament_total"].is<double>()) result.filament_total = metadata["filament_total"];
     if (metadata["layer_count"].is<int>()) result.layer_count = metadata["layer_count"];
+    if (metadata["filament_weight_total"].is<double>()) {
+        result.filament_weight_total = metadata["filament_weight_total"];
+    }
+    if (metadata["filament_type"].is<const char*>()) result.filament_type = metadata["filament_type"].as<const char*>();
     return result;
+}
+
+void apply_settings(PrinterState& state, JsonObjectConst settings) {
+    auto limit = [&](Heater& heater, const char* section) {
+        JsonVariantConst value = settings[section]["max_temp"];
+        heater.max_temperature = value.is<double>() ? std::optional<double>(value.as<double>()) : std::nullopt;
+    };
+    limit(state.extruder, "extruder");
+    limit(state.bed, "heater_bed");
+}
+
+std::optional<LastJob> parse_last_job(JsonObjectConst job) {
+    const std::string_view status = job["status"] | "";
+    if (status.empty() || status == "in_progress") return std::nullopt;
+    LastJob result;
+    result.filename = job["filename"] | "";
+    result.outcome = status == "completed"   ? JobState::Complete
+                     : status == "cancelled" ? JobState::Cancelled
+                                             : JobState::Error;
+    assign_if_number(result.print_duration, job["print_duration"]);
+    assign_if_number(result.filament_used, job["filament_used"]);
+    if (job["end_time"].is<double>()) result.end_time = job["end_time"].as<double>();
+    result.metadata = parse_metadata(job["metadata"]);
+    return result;
+}
+
+bool is_sensor(std::string_view object) {
+    return std::any_of(std::begin(kSensorPrefixes), std::end(kSensorPrefixes),
+                       [&](std::string_view prefix) { return object.substr(0, prefix.size()) == prefix; });
+}
+
+const Sensor* primary_sensor(const PrinterState& state) {
+    for (const Sensor& sensor : state.sensors) {
+        if (sensor.object.find("chamber") != std::string::npos) return &sensor;
+    }
+    return state.sensors.empty() ? nullptr : &state.sensors.front();
+}
+
+std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used) {
+    if (!metadata.filament_weight_total || !metadata.filament_total || *metadata.filament_total <= 0) {
+        return std::nullopt;
+    }
+    return *metadata.filament_weight_total * filament_used / *metadata.filament_total;
 }
 
 bool has_active_job(const PrinterState& state) {

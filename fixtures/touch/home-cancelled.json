@@ -1,0 +1,58 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "cancelled",
+      "filename": "Voron_Design_Cube_v7.gcode",
+      "print_duration": 5520,
+      "filament_used": 7900,
+      "info": {
+        "current_layer": 84,
+        "total_layer": 212
+      }
+    },
+    "virtual_sdcard": {
+      "progress": 0.475
+    },
+    "extruder": {
+      "temperature": 180,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 81,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 45
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300
+    },
+    "heater_bed": {
+      "max_temp": 120
+    }
+  },
+  "thumbnail": "cube.png",
+  "metadata": {
+    "estimated_time": 11640,
+    "filament_total": 16800,
+    "filament_weight_total": 42,
+    "filament_type": "ABS",
+    "layer_count": 212
+  },
+  "finish_clock": "16:32"
+}

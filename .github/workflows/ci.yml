@@ -21,6 +21,11 @@ jobs:
               ./build/alabaster-screen-sim --size "$size" --lang "$lang" --scale 3 --out out fixtures/*.json
             done
           done
+          for size in 800x480 1024x600 1280x720; do
+            for lang in en nb; do
+              ./build/alabaster-screen-sim --size "$size" --depth color --lang "$lang" --scale 1 --out out fixtures/touch/*.json
+            done
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: screens

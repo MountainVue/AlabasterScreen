@@ -2,10 +2,12 @@
 
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/rpc_client.hpp"
+#include "alabaster_screen/temperature_history.hpp"
 #include "alabaster_screen/transport.hpp"
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace alabaster_screen {
 
@@ -40,17 +42,23 @@ public:
     Session(Transport& transport, ClientIdentity identity);
 
     const PrinterState& state() const { return state_; }
+    const TemperatureHistory& temperatures() const { return temperatures_; }
     Availability availability() const { return availability_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
     void set_change_handler(std::function<void()> handler);
 
+    /** Extends the temperature graph. Call once a second; ignored while the readings are not current. */
+    void sample_temperatures();
+
     void pause(CommandResult done);
     void resume(CommandResult done);
     void cancel(CommandResult done);
     void start(const std::string& filename, CommandResult done);
     void firmware_restart(CommandResult done);
+    void restart_klipper(CommandResult done);
+    void emergency_stop(CommandResult done);
     /** `SET_HEATER_TEMPERATURE`; a null target leaves that heater alone. */
     void set_targets(std::optional<int> extruder, std::optional<int> bed, CommandResult done);
     void cooldown(CommandResult done);
@@ -62,7 +70,11 @@ private:
     void on_close();
     void on_notification(std::string_view method, JsonArrayConst params);
     void query_server();
-    void subscribe();
+    void discover_and_subscribe();
+    void subscribe(const std::vector<std::string>& sensors);
+    void fetch_limits();
+    void fetch_temperature_store();
+    void fetch_last_job();
     void fetch_metadata_if_needed();
     void apply(JsonObjectConst status);
     void set_availability(Availability availability);
@@ -75,6 +87,7 @@ private:
     RpcClient rpc_;
     ClientIdentity identity_;
     PrinterState state_;
+    TemperatureHistory temperatures_;
     Availability availability_ = Availability::MoonrakerConnecting;
     std::string hostname_;
     bool reached_ = false;

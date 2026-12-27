@@ -24,6 +24,7 @@ add_library(alabaster_screen_core
   core/src/rpc_client.cpp
   core/src/session.cpp
   core/src/subscription.cpp
+  core/src/temperature_history.cpp
   core/src/text.cpp
   core/src/text_tables.cpp)
 target_include_directories(alabaster_screen_core PUBLIC core/include)
@@ -44,8 +45,13 @@ FetchContent_MakeAvailable(lvgl)
 file(GLOB ALABASTER_SCREEN_FONTS CONFIGURE_DEPENDS ui/fonts/*.c)
 add_library(alabaster_screen_ui
   ui/src/icons.cpp
+  ui/src/navigation.cpp
+  ui/src/thumbnail.cpp
+  ui/src/touch/painter.cpp
+  ui/src/touch/icons.c
   ui/src/profiles.cpp
   ui/src/profiles/epaper_strip.cpp
+  ui/src/profiles/touch_landscape.cpp
   ${ALABASTER_SCREEN_FONTS})
 target_include_directories(alabaster_screen_ui PUBLIC ui/include PRIVATE ui/src)
 target_link_libraries(alabaster_screen_ui PUBLIC alabaster_screen_core lvgl)
@@ -70,7 +76,9 @@ if(ALABASTER_SCREEN_TESTS)
     tests/rpc_client_test.cpp
     tests/session_test.cpp
     tests/text_test.cpp
-    tests/profile_test.cpp)
+    tests/profile_test.cpp
+    tests/temperature_history_test.cpp
+    tests/touch_landscape_test.cpp)
   target_include_directories(alabaster_screen_tests PRIVATE tests)
   target_link_libraries(alabaster_screen_tests PRIVATE alabaster_screen_ui doctest::doctest)
   add_test(NAME alabaster_screen_tests COMMAND alabaster_screen_tests)

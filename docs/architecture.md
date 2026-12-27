@@ -57,9 +57,12 @@ implementation, covered by host-side Python tests.
   measured, not taste: subscribing to whole objects costs about four times the
   notification traffic, almost all of it a Kalico extruder's `control_stats`.
 - **Everything on screen comes from that one subscription.** Nothing is read
-  once and left to go stale. The one value not reported by notification, a
-  file's slicer metadata, is fetched again whenever the subscribed filename
-  changes.
+  once and left to go stale. The values it does not carry are fetched again
+  when they can have changed: a file's slicer metadata with the subscribed
+  filename, and the printer's list of sensors, its heater limits, the
+  temperature graph and the last job each time Klipper becomes ready. After
+  that the graph grows from the subscribed readings, and Moonraker reports each
+  new job.
 - **A dropped connection keeps the last-known state.** `Availability` says
   whether it is current, in the same vocabulary as Alabaster's availability
   store, so both describe a restart the same way.
@@ -109,7 +112,7 @@ its 1-bit counterpart and borrows only the structure.
 | --- | --- | --- |
 | `epaper-strip` | small landscape e-paper, 200–420 × 96–180 (2.13" 250×122 and 212×104, 2.66" 296×152, 2.9" 296×128) | drawn, simulated |
 | square and large e-paper | 200×200, 400×300, 800×480 1-bit | to be designed |
-| large colour | 800×480 and up, landscape | to be designed |
+| `touch-landscape` | landscape colour touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) approved; frame, Home and Heat drawn and simulated |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -122,6 +125,22 @@ gives way in a fixed order. A figure is never truncated: a reading steps down
 a font size, a reached target temperature is dropped, and a button loses its
 icon before its label. The simulator renders every fixture at any size
 (`--size 250x122`), which is how a new panel is checked before it is bought.
+
+### What the touch profile has to respect
+
+A touchscreen redraws while a finger is on it. `touch-landscape` therefore
+keeps its widgets between frames and changes only what differs; rebuilding them
+would delete the button being pressed and lose the tap. A button that changes
+meaning under the finger is replaced, so the tap does nothing.
+
+`navigate()` in the UI library decides what a tap does to the page, the dialog
+and the keypad, and whether it is also a command. A target runs that and sends
+the commands, so every target behaves the same. Emergency stop, cancel and
+starting a print always ask first. While the readings are not current, every
+control that commands the printer is disabled. Controls whose page is not built
+yet are drawn disabled.
+
+On a larger screen, text and controls keep their size and the cards grow.
 
 ### What the e-paper profile has to respect
 
@@ -190,12 +209,14 @@ no hardware and no printer:
 
 ```bash
 /build/alabaster-screen-sim --lang nb --scale 3 --out out fixtures/*.json
+/build/alabaster-screen-sim --size 800x480 --depth color --scale 1 --out out fixtures/touch/*.json
 ```
 
 Dependencies are fetched by CMake at pinned tags: LVGL (drawing, on every
 host target), ArduinoJson (host core) and doctest (tests only). Fonts are Source
-Code Pro, Alabaster's default face, converted to 1-bit bitmaps by
-`tools/gen_fonts.sh`; the Pico gets the same face as MicroPython modules from
+Code Pro, Alabaster's default face, converted by `tools/gen_fonts.sh` to 1-bit bitmaps for e-paper and
+antialiased ones for colour screens. The touch profile's icons are Alabaster's,
+converted by `tools/gen_touch_icons.mjs`; the Pico gets the same face as MicroPython modules from
 `tools/gen_pico_fonts.py` for 14 px and up, and uses MicroPython's built-in
 8×8 font below that, where Source Code Pro breaks up in one bit per pixel. The MicroPython target has no third-party runtime
 dependencies. Its host-side tests run in CTest when Python is available, and
@@ -208,7 +229,8 @@ code.
 2. Experimental Pico 2 W MicroPython target: panel, touch, refresh scheduler,
    Wi-Fi, Moonraker transport and commands. **Implemented; device validation
    pending.**
-3. A mockup of the large colour profile, approved before it is built.
+3. The colour touch profile. The mockup is approved, and the frame, Home and
+   Heat are built. **Next:** Move, Filament, Files, More and Tune.
 4. The Linux target, its WebSocket transport, and installation like
    KlipperScreen.
 5. Pico packaging, configuration from Moonraker and over-Wi-Fi updates after

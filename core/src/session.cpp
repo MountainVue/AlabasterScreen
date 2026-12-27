@@ -58,7 +58,7 @@ void Session::query_server() {
         if (error != nullptr || connection != connection_) return;
         const char* klippy = result["klippy_state"] | "";
         if (std::strcmp(klippy, "ready") == 0) {
-            subscribe();
+            discover_and_subscribe();
         } else if (std::strcmp(klippy, "shutdown") == 0) {
             set_availability(Availability::KlipperShutdown);
         } else if (std::strcmp(klippy, "error") == 0) {
@@ -69,10 +69,30 @@ void Session::query_server() {
     });
 }
 
-void Session::subscribe() {
+void Session::discover_and_subscribe() {
     const std::uint32_t connection = connection_;
+    rpc_.call("printer.objects.list", [this, connection](JsonVariantConst result, const RpcError*) {
+        if (connection != connection_) return;
+        // On an error the list is empty, and the screen works without the sensors.
+        std::vector<std::string> sensors;
+        for (JsonVariantConst object : result["objects"].as<JsonArrayConst>()) {
+            const char* name = object | "";
+            if (is_sensor(name)) sensors.emplace_back(name);
+        }
+        subscribe(sensors);
+        fetch_limits();
+        fetch_temperature_store();
+        fetch_last_job();
+    });
+}
+
+void Session::subscribe(const std::vector<std::string>& sensors) {
+    const std::uint32_t connection = connection_;
+    // A restart may have removed a sensor or the fan from the configuration.
+    state_.sensors.clear();
+    state_.fan_speed.reset();
     JsonDocument params;
-    write_subscription(params["objects"].to<JsonObject>());
+    write_subscription(params["objects"].to<JsonObject>(), sensors);
 
     rpc_.call("printer.objects.subscribe", params.as<JsonVariantConst>(),
               [this, connection](JsonVariantConst result, const RpcError* error) {
@@ -89,15 +109,62 @@ void Session::subscribe() {
     });
 }
 
+void Session::fetch_limits() {
+    const std::uint32_t connection = connection_;
+    JsonDocument params;
+    params["objects"]["configfile"].to<JsonArray>().add("settings");
+    rpc_.call("printer.objects.query", params.as<JsonVariantConst>(),
+              [this, connection](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr || connection != connection_) return;
+                  apply_settings(state_, result["status"]["configfile"]["settings"]);
+                  changed();
+              });
+}
+
+void Session::fetch_temperature_store() {
+    const std::uint32_t connection = connection_;
+    rpc_.call("server.temperature_store", [this, connection](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr || connection != connection_) return;
+        temperatures_.load(result);
+        changed();
+    });
+}
+
+void Session::fetch_last_job() {
+    const std::uint32_t connection = connection_;
+    JsonDocument params;
+    params["limit"] = 1;
+    params["order"] = "desc";
+    rpc_.call("server.history.list", params.as<JsonVariantConst>(),
+              [this, connection](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr || connection != connection_) return;
+                  if (auto job = parse_last_job(result["jobs"][0])) {
+                      state_.last_job = std::move(job);
+                      changed();
+                  }
+              });
+}
+
+void Session::sample_temperatures() {
+    if (availability_ != Availability::Ready) return;
+    temperatures_.sample(state_);
+    changed();
+}
+
 void Session::on_notification(std::string_view method, JsonArrayConst params) {
     if (method == "notify_status_update") {
         apply(params[0]);
         klippy_state_changed();
     } else if (method == "notify_klippy_ready") {
-        subscribe();
+        discover_and_subscribe();
     } else if (method == "notify_klippy_shutdown") {
         state_.klippy = KlippyState::Shutdown;
         set_availability(Availability::KlipperShutdown);
+    } else if (method == "notify_history_changed") {
+        if (auto job = parse_last_job(params[0]["job"])) {
+            state_.last_job = std::move(job);
+            changed();
+        }
     } else if (method == "notify_klippy_disconnected") {
         set_availability(Availability::KlipperStarting);
     }
@@ -155,6 +222,8 @@ void Session::pause(CommandResult done) { command("printer.print.pause", std::mo
 void Session::resume(CommandResult done) { command("printer.print.resume", std::move(done)); }
 void Session::cancel(CommandResult done) { command("printer.print.cancel", std::move(done)); }
 void Session::firmware_restart(CommandResult done) { command("printer.firmware_restart", std::move(done)); }
+void Session::restart_klipper(CommandResult done) { command("printer.restart", std::move(done)); }
+void Session::emergency_stop(CommandResult done) { command("printer.emergency_stop", std::move(done)); }
 
 void Session::start(const std::string& filename, CommandResult done) {
     JsonDocument params;

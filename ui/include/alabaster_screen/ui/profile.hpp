@@ -3,7 +3,10 @@
 #include "alabaster_screen/config.hpp"
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/session.hpp"
+#include "alabaster_screen/temperature_history.hpp"
 #include "alabaster_screen/text.hpp"
+#include "alabaster_screen/ui/navigation.hpp"
+#include "alabaster_screen/ui/thumbnail.hpp"
 
 #include <lvgl.h>
 
@@ -26,22 +29,6 @@ struct DisplayInfo {
     bool slow_refresh = false;
 };
 
-enum class Action {
-    Pause,
-    Resume,
-    Cancel,
-    ConfirmCancel,
-    PrintAgain,
-    ConfirmStart,
-    Back,
-    Clear,
-    Preset,
-    Cooldown,
-    FirmwareRestart,
-};
-
-enum class Overlay { None, ConfirmCancel, ConfirmStart };
-
 /** Everything a profile draws, assembled by the controller. */
 struct ScreenView {
     const PrinterState* state = nullptr;
@@ -53,6 +40,15 @@ struct ScreenView {
     const std::vector<Preset>* presets = nullptr;
     std::optional<int> active_preset;
     Overlay overlay = Overlay::None;
+    Page page = Page::Home;
+    std::optional<Keypad> keypad;
+    std::string clock; // empty when no wall clock is known
+    /** When `state->last_job` ended: a clock time if that was today, else a date. */
+    std::string last_job_time;
+    bool last_job_today = false;
+    const TemperatureHistory* temperatures = nullptr;
+    /** The slicer's picture of the file on Home, or null. */
+    const Thumbnail* thumbnail = nullptr;
     /** The action whose command is in flight, drawn as pending. */
     std::optional<Action> pending;
 };

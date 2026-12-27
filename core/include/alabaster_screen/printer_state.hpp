@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace alabaster_screen {
 
@@ -17,6 +19,15 @@ struct Heater {
     bool present = false;
     double temperature = 0;
     double target = 0;
+    /** Klipper's `max_temp`, once the configuration has been read. */
+    std::optional<double> max_temperature;
+};
+
+/** A temperature that is only shown: a sensor, a temperature fan or a generic heater. */
+struct Sensor {
+    std::string object; // Klipper's name, such as "temperature_sensor raspberry_pi"
+    std::string name;   // as shown, such as "Raspberry Pi"
+    double temperature = 0;
 };
 
 /** The slicer facts the remaining-time estimate needs, from `server.files.metadata`. */
@@ -26,6 +37,18 @@ struct FileMetadata {
     std::optional<std::int64_t> gcode_end_byte;
     std::optional<double> filament_total;
     std::optional<int> layer_count;
+    std::optional<double> filament_weight_total;
+    std::string filament_type;
+};
+
+/** The most recent finished job in Moonraker's history. */
+struct LastJob {
+    std::string filename;
+    JobState outcome = JobState::Unknown;
+    double print_duration = 0;
+    double filament_used = 0;
+    std::optional<double> end_time; // seconds since the epoch
+    FileMetadata metadata;
 };
 
 /**
@@ -47,18 +70,37 @@ struct PrinterState {
 
     Heater extruder;
     Heater bed;
+    std::vector<Sensor> sensors;
+    /** Part cooling, 0-1. Absent on a printer without a `[fan]`. */
+    std::optional<double> fan_speed;
 
     KlippyState klippy = KlippyState::Unknown;
     std::string klippy_message;
 
     std::string metadata_for;
     std::optional<FileMetadata> metadata;
+    std::optional<LastJob> last_job;
 };
 
 /** Merges one `printer.objects.subscribe` result or `notify_status_update` payload. */
 void apply_status(PrinterState& state, JsonObjectConst status);
 
+/** Reads the heater limits from a `configfile.settings` object. */
+void apply_settings(PrinterState& state, JsonObjectConst settings);
+
 FileMetadata parse_metadata(JsonObjectConst metadata);
+
+/** One entry of `server.history.list`; empty while that job is still running. */
+std::optional<LastJob> parse_last_job(JsonObjectConst job);
+
+/** True for the Klipper objects that become a `Sensor`. */
+bool is_sensor(std::string_view object);
+
+/** The chamber's sensor, else the first one, else null. */
+const Sensor* primary_sensor(const PrinterState& state);
+
+/** Grams used, from the slicer's weight for the whole file and the share of it extruded. */
+std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used);
 
 bool has_active_job(const PrinterState& state);
 
