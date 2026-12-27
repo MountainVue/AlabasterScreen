@@ -1,0 +1,141 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    },
+    "toolhead": {
+      "homed_axes": "xyz",
+      "axis_minimum": [
+        0,
+        0,
+        -2,
+        0
+      ],
+      "axis_maximum": [
+        350,
+        350,
+        330,
+        0
+      ]
+    },
+    "gcode_move": {
+      "speed_factor": 1,
+      "extrude_factor": 1,
+      "homing_origin": [
+        0,
+        0,
+        -0.035,
+        0
+      ],
+      "position": [
+        175,
+        175,
+        10,
+        0
+      ],
+      "gcode_position": [
+        175,
+        175,
+        10,
+        0
+      ]
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300,
+      "min_extrude_temp": 170
+    },
+    "heater_bed": {
+      "max_temp": 120
+    },
+    "probe": {}
+  },
+  "thumbnail": "cube.png",
+  "last_job": {
+    "filename": "Voron_Design_Cube_v7.gcode",
+    "status": "completed",
+    "print_duration": 11340,
+    "filament_used": 16800,
+    "end_time": 1798378440,
+    "metadata": {
+      "estimated_time": 11640,
+      "filament_total": 16800,
+      "filament_weight_total": 42,
+      "filament_type": "ABS",
+      "layer_count": 212
+    }
+  },
+  "last_job_time": "14:34",
+  "last_job_today": true,
+  "page": "spools",
+  "spools": [
+    {
+      "id": 1,
+      "remaining_weight": 640,
+      "filament": {
+        "name": "ABS+ Signal Orange",
+        "vendor": {
+          "name": "eSun"
+        },
+        "material": "ABS",
+        "color_hex": "D55E00"
+      }
+    },
+    {
+      "id": 2,
+      "remaining_weight": 705,
+      "filament": {
+        "name": "Matte Army Green",
+        "vendor": {
+          "name": "PanChroma"
+        },
+        "material": "PLA",
+        "color_hex": "515234"
+      }
+    },
+    {
+      "id": 3,
+      "remaining_weight": 31,
+      "filament": {
+        "name": "Clear",
+        "vendor": {
+          "name": "Prusament"
+        },
+        "material": "PETG"
+      }
+    }
+  ],
+  "spool": 0
+}

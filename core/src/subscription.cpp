@@ -15,7 +15,7 @@ void fields(JsonObject objects, const char* object, std::initializer_list<const 
 
 } // namespace
 
-void write_subscription(JsonObject objects, const std::vector<std::string>& sensors) {
+void write_subscription(JsonObject objects, const PrinterState& state, const std::vector<std::string>& sensors) {
     fields(objects, "print_stats", {"state", "filename", "print_duration", "filament_used", "info"});
     fields(objects, "virtual_sdcard", {"progress", "file_position", "is_active"});
     fields(objects, "display_status", {"progress", "message"});
@@ -23,6 +23,13 @@ void write_subscription(JsonObject objects, const std::vector<std::string>& sens
     fields(objects, "heater_bed", {"temperature", "target"});
     fields(objects, "fan", {"speed"});
     fields(objects, "webhooks", {"state", "state_message"});
+    fields(objects, "toolhead", {"homed_axes", "axis_minimum", "axis_maximum"});
+    fields(objects, "gcode_move", {"speed_factor", "extrude_factor", "homing_origin", "position", "gcode_position"});
+    if (state.mesh) fields(objects, "bed_mesh", {"profile_name", "probed_matrix", "profiles"});
+    for (const Output& output : state.outputs) {
+        const bool pin = output.kind == OutputKind::Switch || output.kind == OutputKind::Dimmer;
+        fields(objects, output.object.c_str(), {output.kind == OutputKind::Light ? "color_data" : pin ? "value" : "speed"});
+    }
     for (const std::string& sensor : sensors) {
         fields(objects, sensor.c_str(), {"temperature"});
     }

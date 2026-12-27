@@ -36,6 +36,8 @@ ANSWERS = {
     "printer.info": {"hostname": "fake-printer"},
     "server.temperature_store": {},
     "server.history.list": {"jobs": []},
+    "server.spoolman.status": {"spoolman_connected": True, "spool_id": 4},
+    "server.spoolman.proxy": {"response": {"id": 4, "remaining_weight": 640, "filament": {"name": "ABS"}}, "error": None},
     "server.files.metadata": {
         "estimated_time": 1200,
         "thumbnails": [{"width": 300, "relative_path": ".thumbs/my part.png"}],

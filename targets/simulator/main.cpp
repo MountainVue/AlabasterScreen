@@ -16,8 +16,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <iostream>
+#include <iterator>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -70,7 +71,19 @@ std::optional<ui::Action> parse_action(const char* value) {
     return std::nullopt;
 }
 
-ui::Page parse_page(const std::string& value) { return value == "heat" ? ui::Page::Heat : ui::Page::Home; }
+ui::Page parse_page(const std::string& value) {
+    const std::pair<const char*, ui::Page> pages[] = {
+        {"heat", ui::Page::Heat},         {"move", ui::Page::Move},       {"filament", ui::Page::Filament},
+        {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
+        {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
+        {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
+        {"mesh_profiles", ui::Page::MeshProfiles},
+    };
+    for (const auto& [name, page] : pages) {
+        if (value == name) return page;
+    }
+    return ui::Page::Home;
+}
 
 /**
  * Expands a fixture's `temperature_history`, `{"extruder": [[seconds, degrees], ...]}`,
@@ -167,6 +180,11 @@ int main(int argc, char** argv) {
         }
 
         PrinterState state;
+        std::vector<std::string> objects;
+        for (JsonPairConst entry : fixture["status"].as<JsonObjectConst>()) {
+            objects.emplace_back(entry.key().c_str());
+        }
+        apply_objects(state, objects);
         apply_status(state, fixture["status"]);
         if (fixture["metadata"].is<JsonObjectConst>()) {
             state.metadata = parse_metadata(fixture["metadata"]);
@@ -175,6 +193,13 @@ int main(int argc, char** argv) {
 
         if (fixture["settings"].is<JsonObjectConst>()) apply_settings(state, fixture["settings"]);
         state.last_job = parse_last_job(fixture["last_job"]);
+        state.spoolman = fixture["spools"].is<JsonArrayConst>();
+        std::vector<Spool> spools;
+        for (JsonObjectConst entry : fixture["spools"].as<JsonArrayConst>()) {
+            if (auto spool = parse_spool(entry)) spools.push_back(*spool);
+        }
+        if (fixture["spool"].is<int>()) state.spool = spools.at(fixture["spool"].as<std::size_t>());
+        const Folder folder = parse_folder(fixture["folder"]["path"] | "", fixture["folder"]);
         const TemperatureHistory history = parse_history(fixture["temperature_history"]);
         ui::Thumbnail thumbnail;
         if (fixture["thumbnail"].is<const char*>()) {
@@ -198,6 +223,23 @@ int main(int argc, char** argv) {
                                      fixture["keypad"]["digits"] | ""};
         }
         view.state = &state;
+        view.folder = &folder;
+        view.spools = &spools;
+        view.choices.file = fixture["file"] | "";
+        view.choices.macro = fixture["macro"] | "";
+        view.describe_time = [&](double time) {
+            for (JsonObjectConst file : fixture["folder"]["files"].as<JsonArrayConst>()) {
+                if (file["modified"] == time) return std::string(file["when"] | "");
+            }
+            return std::string();
+        };
+        std::map<std::string, ui::Thumbnail> row_pictures;
+        for (const GcodeFile& file : folder.files) {
+            if (!file.metadata.small_thumbnail.empty()) {
+                row_pictures[ui::row_picture_key(file)] = thumbnail.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+            }
+        }
+        view.row_pictures = &row_pictures;
         view.availability = parse_availability(fixture["availability"]);
         view.printer_name = fixture["printer_name"] | "frankenforge";
         view.moonraker_address = fixture["moonraker_address"] | "frankenforge.local:7125";
@@ -209,9 +251,11 @@ int main(int argc, char** argv) {
         view.overlay = overlay == "confirm_cancel"  ? ui::Overlay::ConfirmCancel
                        : overlay == "confirm_start" ? ui::Overlay::ConfirmStart
                        : overlay == "confirm_stop"  ? ui::Overlay::ConfirmEmergencyStop
+                       : overlay == "confirm_delete" ? ui::Overlay::ConfirmDeleteFile
+                       : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro
                                                     : ui::Overlay::None;
         view.notice = fixture["notice"] | "";
-        view.pending = parse_action(fixture["pending"]);
+        if (const auto action = parse_action(fixture["pending"])) view.pending.push_back({*action});
 
         profile->show(view);
         lv_obj_invalidate(lv_display_get_screen_active(display));

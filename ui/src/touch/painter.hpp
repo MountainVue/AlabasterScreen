@@ -35,17 +35,14 @@ struct Face {
 
 enum class Align { Left, Center, Right };
 
-struct Command {
-    Action action;
-    int argument = 0;
-    bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
-};
-
 /**
  * Draws a screen top to bottom, like the mockup, onto widgets that stay alive
  * between frames. Each call claims the next widget and touches it only where
  * it differs from the last frame. Rebuilding instead would delete the button
  * under the user's finger whenever a temperature changed, and lose the tap.
+ *
+ * A tap counts only when the finger lifts from the element it first touched:
+ * dragging off a button, or onto one, does nothing.
  *
  * Coordinates are absolute. Text is placed by the vertical middle of its line,
  * as CSS centres it.
@@ -98,14 +95,22 @@ public:
 
     void line(std::vector<lv_point_precise_t> points, theme::Color color, int width);
 
+    /**
+     * What is drawn until `end_scroll` scrolls inside `area`, by finger. It
+     * starts from the top again when `key`, which names the content, changes.
+     */
+    void begin_scroll(const Rect& area, const std::string& key);
+    void end_scroll() { parent_ = nullptr; }
+
     /** Draws everything until the next call at half strength, the disabled look. */
     void set_dimmed(bool dimmed) { dimmed_ = dimmed; }
 
 private:
-    enum class Kind { Box, Label, Image, Line };
+    enum class Kind { Box, Label, Image, Line, Scroll };
 
     struct Node {
         Kind kind = Kind::Box;
+        lv_obj_t* parent = nullptr; // null: the screen itself
         Rect rect;
         std::uint8_t opacity = LV_OPA_COVER;
         BoxStyle box;
@@ -135,10 +140,15 @@ private:
     lv_obj_t* create(const Node& node);
     static void apply(lv_obj_t* object, const Node& node);
     std::uint8_t dim(std::uint8_t opacity) const { return dimmed_ ? opacity / 2 : opacity; }
-    static void on_click(lv_event_t* event);
+    void listen(Slot& slot);
+    static void on_touch(lv_event_t* event);
 
     ActionHandler on_action_;
     lv_obj_t* screen_ = nullptr;
+    lv_obj_t* parent_ = nullptr;
+    /** What the finger touched first, until it lifts. */
+    const lv_obj_t* held_ = nullptr;
+    Rect scroll_area_;
     std::vector<std::unique_ptr<Slot>> slots_;
     std::size_t next_ = 0;
     bool dimmed_ = false;

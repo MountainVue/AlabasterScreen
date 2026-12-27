@@ -70,6 +70,7 @@ public:
     }
 
     void press(int x, int y) { finger(x, y, true); }
+    void drag(int x, int y) { finger(x, y, true); }
     void release() { finger(point_.x, point_.y, false); }
     void tap(int x, int y) {
         press(x, y);
@@ -128,6 +129,125 @@ TEST_CASE("a button that changed meaning under the finger does nothing") {
     screen.show();
     screen.release();
     CHECK(screen.taps.empty());
+}
+
+TEST_CASE("a tap has to end on the button it started on") {
+    Screen screen;
+    screen.show();
+
+    SUBCASE("dragged off to empty space") {
+        screen.press(kPauseButton.x, kPauseButton.y);
+        screen.drag(400, 200);
+        screen.release();
+        CHECK(screen.taps.empty());
+    }
+    SUBCASE("dragged off to another button") {
+        screen.press(kPauseButton.x, kPauseButton.y);
+        screen.drag(kCancelButton.x, kCancelButton.y);
+        screen.drag(kCancelButton.x + 1, kCancelButton.y);
+        screen.release();
+        CHECK(screen.taps.empty());
+    }
+    SUBCASE("dragged on from empty space") {
+        screen.press(400, 200);
+        screen.drag(kPauseButton.x, kPauseButton.y);
+        screen.drag(kPauseButton.x + 1, kPauseButton.y);
+        screen.release();
+        CHECK(screen.taps.empty());
+    }
+    SUBCASE("moved about on the button itself, or off it and back") {
+        screen.press(kPauseButton.x, kPauseButton.y);
+        screen.drag(400, 200);
+        screen.drag(kPauseButton.x + 20, kPauseButton.y + 5);
+        screen.release();
+        CHECK(screen.taps == Taps{{Action::Pause, 0}});
+    }
+}
+
+TEST_CASE("a button replaced under a resting finger does not press its replacement") {
+    Screen screen;
+    screen.show();
+    screen.press(kPauseButton.x, kPauseButton.y);
+    screen.state.job = JobState::Paused;
+    screen.show();
+    screen.drag(kPauseButton.x, kPauseButton.y);
+    screen.drag(kPauseButton.x, kPauseButton.y);
+    screen.release();
+    CHECK(screen.taps.empty());
+    screen.tap(kPauseButton.x, kPauseButton.y);
+    CHECK(screen.taps == Taps{{Action::Resume, 0}});
+}
+
+TEST_CASE("the file list scrolls, and scrolling does not open a file") {
+    Screen screen;
+    Folder folder;
+    folder.loaded = true;
+    for (int i = 0; i < 60; ++i) folder.files.push_back({"part" + std::to_string(i) + ".gcode", 1000.0 - i, {}});
+    screen.view.folder = &folder;
+    screen.view.page = Page::Files;
+    screen.show();
+    screen.tap(300, 160);
+    CHECK(screen.taps == Taps{{Action::OpenFile, 0}});
+
+    screen.taps.clear();
+    screen.press(300, 400);
+    for (int y = 390; y >= 200; y -= 10) {
+        screen.drag(300, y);
+        screen.show();
+    }
+    screen.release();
+    CHECK(screen.taps.empty());
+    screen.tap(300, 160);
+    REQUIRE(screen.taps.size() == 1);
+    CHECK(screen.taps[0].first == Action::OpenFile);
+    CHECK(screen.taps[0].second > 0);
+
+    // A new order starts from the top again.
+    screen.taps.clear();
+    screen.view.choices.file_order = FileOrder::Name;
+    screen.show();
+    screen.tap(300, 160);
+    CHECK(screen.taps == Taps{{Action::OpenFile, 0}});
+}
+
+TEST_CASE("moving follows the homed axes, and homing waits until no print is loaded") {
+    constexpr lv_point_t kUp{272, 118}, kHomeXY{272, 235}, kZDown{512, 351}, kHomeAll{682, 312}, kMotorsOff{682, 378};
+    Screen screen;
+    screen.view.page = Page::Move;
+    const auto tap_all = [&] {
+        screen.taps.clear();
+        screen.show();
+        for (const lv_point_t& p : {kUp, kHomeXY, kZDown, kHomeAll, kMotorsOff}) screen.tap(p.x, p.y);
+        return screen.taps;
+    };
+    const std::pair<Action, int> y_plus{Action::Jog, 3}, z_minus{Action::Jog, 4};
+    // Printing: the page only offers a pause, which one of these points is on.
+    CHECK(tap_all() == Taps{{Action::Pause, 0}});
+
+    screen.state.motion.homed = {true, true, true};
+    screen.state.motion.toolhead = screen.state.motion.position = {100, 100, 10};
+    CHECK(tap_all() == Taps{{Action::Pause, 0}});
+
+    screen.state.job = JobState::Paused;
+    CHECK(tap_all() == Taps{y_plus, z_minus});
+
+    screen.state.job = JobState::Standby;
+    CHECK(tap_all() == Taps{y_plus, {Action::HomeAxes, 1}, z_minus, {Action::HomeAxes, 0}, {Action::MotorsOff, 0}});
+
+    screen.state.motion.homed = {true, true, false};
+    CHECK(tap_all() == Taps{y_plus, {Action::HomeAxes, 1}, {Action::HomeAxes, 0}, {Action::MotorsOff, 0}});
+
+    screen.view.pending = {{Action::HomeAxes, 0}};
+    CHECK(tap_all().empty());
+}
+
+TEST_CASE("Back leads up one page") {
+    Navigation navigation;
+    navigate(navigation, Action::ShowPage, static_cast<int>(Page::MeshProfiles));
+    for (Page page : {Page::BedMesh, Page::More, Page::More}) {
+        navigate(navigation, Action::Back, 0);
+        CHECK(navigation.page == page);
+    }
 }
 
 TEST_CASE("an updated screen looks exactly like one drawn from scratch") {

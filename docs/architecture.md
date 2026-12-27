@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) approved; frame, Home and Heat built |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) approved; all its pages built |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -89,12 +89,28 @@ keeps its widgets between frames and changes only what differs; rebuilding them
 would delete the button being pressed and lose the tap. A button that changes
 meaning under the finger is replaced, so the tap does nothing.
 
+A tap counts only when the finger lands and lifts on the same element. Dragging
+off a button, or onto one, does nothing.
+
 `navigate()` in the UI library decides what a tap does to the page, the dialog
 and the keypad, and whether it is also a command. A target runs that and sends
-the commands, so every target behaves the same. Emergency stop, cancel and
-starting a print always ask first. While the readings are not current, every
+the commands, so every target behaves the same. Emergency stop, cancel,
+printing again, deleting a file and running a macro always ask first. A file's
+own page is the question before printing it. While the readings are not current, every
 control that commands the printer is disabled. Controls whose page is not built
 yet are drawn disabled.
+
+What is safe is decided in `core/` and checked twice, when a control is drawn
+and when its command is sent:
+
+- Nothing moves or extrudes from the screen while printing. Homing, motors off
+  and changing the mesh also wait while a print is paused.
+- An axis moves only when homed, within its travel, and Z not below 0.
+- Extruding needs the printer's `min_extrude_temp`, or 170° where that is 0.
+
+Speed, flow, fans and Z offset can be pressed faster than Klipper answers. The
+controller adds the presses up, keeps one command on its way, and sends only the
+latest value after it.
 
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
@@ -168,6 +184,7 @@ converted by `tools/gen_touch_icons.mjs`.
 ## Order of work
 
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
-2. The Linux target and its installation. **Done; to be validated on a real
-   screen.**
-3. The remaining pages: Move, Filament, Files, More and Tune.
+2. The Linux target and its installation. **Done.**
+3. The remaining pages: Move, Filament, Files, Tune, Outputs, Macros and Bed
+   mesh. **Done; to be validated on a real printer.**
+4. The other tiles under More, which have no design yet.

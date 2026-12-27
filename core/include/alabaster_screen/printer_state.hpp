@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -39,8 +40,13 @@ struct FileMetadata {
     std::optional<int> layer_count;
     std::optional<double> filament_weight_total;
     std::string filament_type;
+    std::optional<double> layer_height;
+    std::optional<double> extruder_temperature;
+    std::optional<double> bed_temperature;
     /** The slicer's picture, relative to the file's own folder; empty when there is none. */
     std::string thumbnail;
+    /** The same for a row in a list. */
+    std::string small_thumbnail;
 };
 
 /** The most recent finished job in Moonraker's history. */
@@ -51,6 +57,67 @@ struct LastJob {
     double filament_used = 0;
     std::optional<double> end_time; // seconds since the epoch
     FileMetadata metadata;
+};
+
+enum class Axis { X, Y, Z };
+
+struct Motion {
+    std::array<bool, 3> homed{};
+    /** Where the toolhead is, in the coordinates its travel limits use. */
+    std::array<double, 3> toolhead{};
+    /** The same position as G-code sees it, with offsets applied. */
+    std::array<double, 3> position{};
+    std::array<std::optional<double>, 3> minimum{};
+    std::array<std::optional<double>, 3> maximum{};
+};
+
+enum class OutputKind {
+    PartFan,
+    Fan,
+    Dimmer, // a PWM pin
+    Switch, // a digital pin
+    Light,  // addressable or PWM LEDs, switched as one
+    Automatic,
+};
+
+/** Something the user can switch or dim, or a fan Klipper runs on its own. */
+struct Output {
+    std::string object; // Klipper's name, such as "output_pin interior_lights"
+    std::string name;   // as shown; empty for the part fan
+    OutputKind kind = OutputKind::Automatic;
+    /** 0-1. */
+    double value = 0;
+    /** What `SET_PIN` calls full. */
+    double scale = 1;
+    /** The colours a light has, such as "GRBW". */
+    std::string channels;
+    /** False until the configuration says what the pin is. */
+    bool known = true;
+};
+
+struct Macro {
+    std::string name;  // as Klipper runs it
+    std::string label; // as shown
+    std::string description;
+};
+
+struct BedMesh {
+    std::string profile; // empty when none is loaded
+    std::vector<std::vector<double>> points; // rows from the front of the bed
+    std::vector<std::string> profiles;
+};
+
+/** Which command keeps the live Z offset; Klipper has at most one of them. */
+enum class ZOffsetHome { None, Probe, Endstop };
+
+/** A spool of filament in Spoolman. */
+struct Spool {
+    int id = 0;
+    std::string name;
+    std::string vendor;
+    std::string material;
+    std::optional<std::uint32_t> color; // 0xRRGGBB
+    std::optional<double> remaining_grams;
 };
 
 /**
@@ -76,6 +143,24 @@ struct PrinterState {
     /** Part cooling, 0-1. Absent on a printer without a `[fan]`. */
     std::optional<double> fan_speed;
 
+    Motion motion;
+    double speed_factor = 1;
+    double flow_factor = 1;
+    double z_offset = 0;
+    ZOffsetHome z_offset_home = ZOffsetHome::None;
+    /** `min_extrude_temp`. Zero turns Klipper's own protection off. */
+    double min_extrude_temperature = 170;
+
+    std::vector<Output> outputs;
+    std::vector<Macro> macros;
+    bool has_load_macro = false;
+    bool has_unload_macro = false;
+    std::optional<BedMesh> mesh; // absent on a printer without a `[bed_mesh]`
+
+    /** Spoolman is set up and answering. */
+    bool spoolman = false;
+    std::optional<Spool> spool;
+
     KlippyState klippy = KlippyState::Unknown;
     std::string klippy_message;
 
@@ -84,16 +169,21 @@ struct PrinterState {
     std::optional<LastJob> last_job;
 };
 
+/** Rebuilds what depends on the printer's configuration from `printer.objects.list`. */
+void apply_objects(PrinterState& state, const std::vector<std::string>& objects);
+
 /** Merges one `printer.objects.subscribe` result or `notify_status_update` payload. */
 void apply_status(PrinterState& state, JsonObjectConst status);
 
-/** Reads the heater limits from a `configfile.settings` object. */
+/** Reads limits, pin types and macro descriptions from a `configfile.settings` object. */
 void apply_settings(PrinterState& state, JsonObjectConst settings);
 
 FileMetadata parse_metadata(JsonObjectConst metadata);
 
 /** One entry of `server.history.list`; empty while that job is still running. */
 std::optional<LastJob> parse_last_job(JsonObjectConst job);
+
+std::optional<Spool> parse_spool(JsonObjectConst spool);
 
 /** True for the Klipper objects that become a `Sensor`. */
 bool is_sensor(std::string_view object);
@@ -105,6 +195,26 @@ const Sensor* primary_sensor(const PrinterState& state);
 std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used);
 
 bool has_active_job(const PrinterState& state);
+
+bool all_homed(const PrinterState& state);
+
+/** A paused print may be jogged, to reach the nozzle; a running one may not. */
+bool can_jog(const PrinterState& state, Axis axis);
+
+/**
+ * How far one press moves an axis: `step`, cut short at the end of its travel.
+ * Z also stops at 0, although Klipper would often let the nozzle go a little
+ * below the bed.
+ */
+double jog_distance(const PrinterState& state, Axis axis, double step, bool forward);
+
+/**
+ * The hotend temperature extruding needs: Klipper's limit, or its default when
+ * the printer has turned the limit off.
+ */
+double extrude_floor(const PrinterState& state);
+bool hot_enough(const PrinterState& state);
+bool can_extrude(const PrinterState& state);
 
 /** The job "Print again" repeats: the one just finished, else the newest in the history. */
 std::optional<LastJob> finished_job(const PrinterState& state);

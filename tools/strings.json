@@ -35,7 +35,33 @@
     "off": "dashboard.temperature.off",
     "tune": "calibration.tower.target",
     "back": "machine.recovery.back",
-    "restartKlipper": "header.power.restartKlipper"
+    "restartKlipper": "header.power.restartKlipper",
+    "notHomed": "farm.chip.notHomed",
+    "pausePrint": "farm.pause",
+    "motorsOff": "dashboard.movement.motorsOff",
+    "length": "calibration.rotation.lengthLabel",
+    "yesterday": "history.jobs.yesterday",
+    "today": "history.jobs.today",
+    "printTime": "printFiles.detail.printTime",
+    "temperatures": "printFiles.detail.temperatures",
+    "layerHeight": "calibration.npa.towerSettings.option.layer_height",
+    "deleteFile": "dashboard.layout.delete",
+    "partFan": "dashboard.controls.partFan",
+    "outputs": "dashboard.modules.controls",
+    "macros": "dashboard.modules.macros",
+    "bedMesh": "dashboard.modules.bedMesh",
+    "lowest": "dashboard.bedMesh.lowest",
+    "highest": "dashboard.bedMesh.highest",
+    "range": "dashboard.bedMesh.range",
+    "calibrate": "dashboard.temperature.calibrateConfirmAction",
+    "bedScrews": "bedScrews.open",
+    "inputShaper": "calibration.tuning.category.inputShaper",
+    "console": "navigation.console",
+    "power": "dashboard.controls.icon.bolt",
+    "network": "machine.system.network",
+    "history": "navigation.history",
+    "settings": "navigation.settings",
+    "system": "theme.mode.system"
   },
   "local": {
     "deviceAddress": {
@@ -181,6 +207,202 @@
     "commandLost": {
       "en": "Connection lost. Check the printer before trying again.",
       "nb": "Mistet forbindelsen. Sjekk skriveren før du prøver igjen."
+    },
+    "homeAll": {
+      "en": "Home all",
+      "nb": "Nullstill alle"
+    },
+    "allHomed": {
+      "en": "All homed",
+      "nb": "Alle nullstilt"
+    },
+    "homingLocked": {
+      "en": "Homing locked in pause",
+      "nb": "Nullstilling låst i pause"
+    },
+    "stepMm": {
+      "en": "Step, mm",
+      "nb": "Steg, mm"
+    },
+    "moveLocked": {
+      "en": "Movement is locked while printing",
+      "nb": "Bevegelse er låst under utskrift"
+    },
+    "moveLockedDetail": {
+      "en": "Pause the print to move the toolhead.",
+      "nb": "Sett utskriften på pause for å flytte skrivehodet."
+    },
+    "filamentLocked": {
+      "en": "Filament is locked while printing",
+      "nb": "Filament er låst under utskrift"
+    },
+    "filamentLockedDetail": {
+      "en": "Pause the print to load, unload or extrude.",
+      "nb": "Sett utskriften på pause for å sette inn, ta ut eller ekstrudere."
+    },
+    "loadFilament": {
+      "en": "Load",
+      "nb": "Sett inn"
+    },
+    "unloadFilament": {
+      "en": "Unload",
+      "nb": "Ta ut"
+    },
+    "extrudeLength": {
+      "en": "Extrude {length} mm",
+      "nb": "Ekstruder {length} mm"
+    },
+    "retractLength": {
+      "en": "Retract {length} mm",
+      "nb": "Trekk tilbake {length} mm"
+    },
+    "changeSpool": {
+      "en": "Change spool",
+      "nb": "Bytt spole"
+    },
+    "noSpoolSelected": {
+      "en": "No spool selected",
+      "nb": "Ingen spole valgt"
+    },
+    "noSpool": {
+      "en": "No spool",
+      "nb": "Ingen spole"
+    },
+    "gramsLeft": {
+      "en": "{grams} g left",
+      "nb": "{grams} g igjen"
+    },
+    "tooCold": {
+      "en": "Hotend is at {temperature}°, too cold to extrude",
+      "nb": "Dysen er {temperature}°, for kald til å ekstrudere"
+    },
+    "readyToExtrude": {
+      "en": "Hotend is at {temperature}°, ready to extrude",
+      "nb": "Dysen er {temperature}°, klar til å ekstrudere"
+    },
+    "heatHotend": {
+      "en": "Heat hotend",
+      "nb": "Varm dysen"
+    },
+    "printFiles": {
+      "en": "Print files",
+      "nb": "Utskriftsfiler"
+    },
+    "fileCount": {
+      "en": "{count} files",
+      "nb": "{count} filer"
+    },
+    "folders": {
+      "en": "Folders",
+      "nb": "Mapper"
+    },
+    "newestFirst": {
+      "en": "Newest first",
+      "nb": "Nyeste først"
+    },
+    "byName": {
+      "en": "By name",
+      "nb": "Etter navn"
+    },
+    "showMore": {
+      "en": "Show more",
+      "nb": "Vis flere"
+    },
+    "loadingFiles": {
+      "en": "Loading files",
+      "nb": "Laster filer"
+    },
+    "noFiles": {
+      "en": "No print files here",
+      "nb": "Ingen utskriftsfiler her"
+    },
+    "startPrint": {
+      "en": "Print",
+      "nb": "Skriv ut"
+    },
+    "confirmDeleteTitle": {
+      "en": "Delete this file?",
+      "nb": "Slette denne filen?"
+    },
+    "spoolEnough": {
+      "en": "Loaded spool has enough: {grams} g of {name}",
+      "nb": "Spolen har nok: {grams} g {name}"
+    },
+    "spoolShort": {
+      "en": "Loaded spool has only {grams} g of {name}",
+      "nb": "Spolen har bare {grams} g {name}"
+    },
+    "tunePrint": {
+      "en": "Tune print",
+      "nb": "Juster utskrift"
+    },
+    "speed": {
+      "en": "Speed",
+      "nb": "Hastighet"
+    },
+    "flow": {
+      "en": "Flow",
+      "nb": "Flyt"
+    },
+    "zOffset": {
+      "en": "Z offset",
+      "nb": "Z-avstand"
+    },
+    "saveZOffset": {
+      "en": "Save Z offset",
+      "nb": "Lagre Z-avstand"
+    },
+    "zOffsetKept": {
+      "en": "Z offset noted. Run SAVE_CONFIG after the print to keep it.",
+      "nb": "Z-avstand notert. Kjør SAVE_CONFIG etter utskriften for å beholde den."
+    },
+    "automatic": {
+      "en": "Automatic",
+      "nb": "Automatisk"
+    },
+    "runMacroTitle": {
+      "en": "Run {macro}?",
+      "nb": "Kjøre {macro}?"
+    },
+    "runMacro": {
+      "en": "Run",
+      "nb": "Kjør"
+    },
+    "macroWhilePrinting": {
+      "en": "A print is in progress.",
+      "nb": "En utskrift pågår."
+    },
+    "noMacros": {
+      "en": "This printer has no macros",
+      "nb": "Skriveren har ingen makroer"
+    },
+    "noMesh": {
+      "en": "No bed mesh is loaded",
+      "nb": "Ingen bednett er lastet"
+    },
+    "profiles": {
+      "en": "Profiles",
+      "nb": "Profiler"
+    },
+    "withoutMesh": {
+      "en": "Without bed mesh",
+      "nb": "Uten bednett"
+    },
+    "camera": {
+      "en": "Camera",
+      "nb": "Kamera"
+    },
+    "updates": {
+      "en": "Updates",
+      "nb": "Oppdateringer"
+    },
+    "limits": {
+      "en": "Limits",
+      "nb": "Grenser"
+    },
+    "notices": {
+      "en": "Notices",
+      "nb": "Varsler"
     }
   }
 }

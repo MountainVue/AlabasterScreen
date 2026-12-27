@@ -1,0 +1,272 @@
+#include "touch/screen.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace alabaster_screen::ui {
+
+void Screen::draw() {
+    const bool halted =
+        view_.availability == Availability::KlipperShutdown || view_.availability == Availability::KlipperError;
+    const bool known = s_.job != JobState::Unknown;
+    rail();
+    header(known);
+    if (halted) {
+        fault();
+    } else if (!known) {
+        connecting();
+    } else {
+        page();
+        if (live_) dialog();
+    }
+    notice();
+}
+
+void Screen::page() {
+    if (view_.keypad) return keypad(*view_.keypad);
+    switch (view_.page) {
+    case Page::Home: return has_active_job(s_) ? job() : idle();
+    case Page::Heat: return heat();
+    case Page::Move: return move();
+    case Page::Filament: return filament();
+    case Page::Files: return files();
+    case Page::More: return more();
+    case Page::Tune: return tune();
+    case Page::Spools: return spools();
+    case Page::FileDetails: return file_details();
+    case Page::Folders: return folders();
+    case Page::Outputs: return outputs();
+    case Page::Macros: return macros();
+    case Page::BedMesh: return mesh();
+    case Page::MeshProfiles: return mesh_profiles();
+    }
+}
+
+void Screen::card(const Rect& r, std::optional<Command> command) {
+    p_.box(r, {kSurfaceRaised, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 8}, command);
+}
+
+void Screen::button(const Rect& r, const ButtonSpec& spec) {
+    Painter::BoxStyle style;
+    style.radius = 4;
+    Color ink = kWhite;
+    switch (spec.kind) {
+    case ButtonKind::Neutral:
+        style.fill = kSurfaceSoft;
+        style.border = kWhite;
+        style.border_opacity = kSubtleBorder;
+        break;
+    case ButtonKind::Primary:
+        style.fill = kActionPrimary;
+        ink = kActionOnPrimary;
+        break;
+    case ButtonKind::Danger:
+        style.border = kDangerBorder;
+        ink = kDangerText;
+        break;
+    case ButtonKind::Critical: style.fill = kDangerStrong; break;
+    }
+    const bool pending = std::find(view_.pending.begin(), view_.pending.end(), spec.command) != view_.pending.end();
+    const bool enabled = spec.enabled && !pending;
+    p_.set_dimmed(!enabled);
+    p_.box(r, style, spec.command);
+    const int middle = r.y + r.h / 2;
+    const int icon_width = spec.icon ? kIcon + 9 : 0;
+    const int room = r.w - 12 - icon_width;
+    const int label = std::min(room, spec.face->width(spec.label));
+    int x = r.x + (r.w - (spec.label.empty() ? kIcon : icon_width) - label) / 2;
+    if (spec.icon) {
+        p_.icon(x, middle - kIcon / 2, *spec.icon, ink);
+        x += icon_width;
+    }
+    p_.text(x, middle, spec.label, *spec.face, colored(ink, room));
+    p_.set_dimmed(false);
+}
+
+int Screen::natural_width(const ButtonSpec& spec) {
+    return 30 + (spec.icon ? kIcon + 9 : 0) + spec.face->width(spec.label);
+}
+
+Rect Screen::subpage(const std::string& title) {
+    const ButtonSpec back{t_(Text::Back), {Action::Back}, &icon_back_24};
+    const Rect r{body_.x, body_.y, natural_width(back), 44};
+    button(r, back);
+    p_.text(r.right() + 16, body_.y + 22, title, kTitle);
+    return {body_.x, body_.y + 54, body_.w, body_.h - 54};
+}
+
+void Screen::rows(const Rect& area, const std::string& key, std::size_t count, int row_height,
+                  const std::function<std::optional<Command>(std::size_t)>& command,
+                  const std::function<void(const Rect&, std::size_t)>& row) {
+    card(area);
+    const Rect inside{area.x + 1, area.y + 1, area.w - 2, area.h - 2};
+    p_.begin_scroll(inside, key);
+    for (std::size_t i = 0; i < count; ++i) {
+        const Rect r{area.x, inside.y + static_cast<int>(i) * row_height, area.w, row_height};
+        p_.box({inside.x, r.y, inside.w, row_height - 1}, {kSurfaceRaised, LV_OPA_COVER, std::nullopt, 0, 0, 7}, command(i));
+        p_.box({inside.x, r.bottom() - 1, inside.w, 1}, {kWhite, kSubtleBorder});
+        row(r, i);
+    }
+    p_.end_scroll();
+}
+
+void Screen::message(const Rect& r, const std::string& text) {
+    p_.text(r.x + r.w / 2, r.y + r.h / 2, text, kBody, {kWhite, kMutedText, Align::Center, r.w - 40});
+}
+
+std::vector<Reading> Screen::readings() const {
+    std::vector<Reading> result;
+    if (s_.extruder.present) {
+        result.push_back({"extruder", t_(Text::Hotend), &icon_nozzle_heat_20, &icon_nozzle_heat_24, kOrange,
+                          s_.extruder.temperature, s_.extruder.target, HeaterId::Extruder});
+    }
+    if (s_.bed.present) {
+        result.push_back({"heater_bed", t_(Text::Bed), &icon_heating_square_20, &icon_heating_square_24, kSkyBlue,
+                          s_.bed.temperature, s_.bed.target, HeaterId::Bed});
+    }
+    const Sensor* primary = primary_sensor(s_);
+    auto add = [&](const Sensor& sensor) {
+        const bool board = &sensor != primary;
+        result.push_back({sensor.object, sensor.name, board ? &icon_processor_20 : &icon_thermometer_half_20,
+                          board ? &icon_processor_24 : &icon_thermometer_half_24, board ? kWhite : kPurple,
+                          sensor.temperature, std::nullopt, std::nullopt});
+    };
+    if (primary != nullptr) add(*primary);
+    for (const Sensor& sensor : s_.sensors) {
+        if (&sensor != primary) add(sensor);
+    }
+    return result;
+}
+
+std::string Screen::target_suffix(const Reading& r) const {
+    if (!r.target) return {};
+    if (*r.target > 0) return " / " + degrees(*r.target);
+    std::string off = t_(Text::Off);
+    if (!off.empty() && off[0] >= 'A' && off[0] <= 'Z') off[0] = static_cast<char>(off[0] - 'A' + 'a');
+    return " / " + off;
+}
+
+void Screen::tile(const Rect& r, const lv_image_dsc_t& icon, Color color, std::uint8_t opacity, const std::string& label,
+          const std::string& value, const std::string& suffix, std::optional<Command> command) {
+    card(r, live_ ? command : std::nullopt);
+    const int middle = r.y + r.h / 2;
+    const int room = r.w - 26;
+    p_.icon(r.x + 13, middle - 25, icon, color, opacity);
+    p_.text(r.x + 40, middle - 15, label, kSmall, muted(room - 27));
+    const int width = p_.text(r.x + 13, middle + 13, value, kValue);
+    if (!suffix.empty() && width + kBody.width(suffix) <= room) {
+        p_.text(r.x + 13 + width, middle + 15, suffix, kBody, muted());
+    }
+}
+
+void Screen::tile(const Rect& r, const Reading& reading) {
+    const Command command = reading.heater ? Command{Action::EditTarget, static_cast<int>(*reading.heater)}
+                                           : Command{Action::ShowPage, static_cast<int>(Page::Heat)};
+    tile(r, *reading.small_icon, reading.color, LV_OPA_COVER, reading.name, degrees(reading.temperature),
+         target_suffix(reading), command);
+}
+
+void Screen::preset_buttons(const std::vector<Rect>& rects) {
+    const auto& presets = *view_.presets;
+    for (std::size_t i = 0; i < rects.size(); ++i) {
+        const bool active = view_.active_preset == static_cast<int>(i);
+        button(rects[i], {presets[i].name, {Action::Preset, static_cast<int>(i)}, nullptr,
+                          active ? ButtonKind::Primary : ButtonKind::Neutral,
+                          live_ && s_.job != JobState::Printing});
+    }
+}
+
+std::size_t Screen::preset_count() const { return std::min<std::size_t>(3, view_.presets ? view_.presets->size() : 0); }
+
+void Screen::rail() {
+    struct Entry {
+        Page page;
+        Text label;
+        const lv_image_dsc_t& icon;
+    };
+    const Entry entries[] = {
+        {Page::Home, Text::Home, icon_overview_24},     {Page::Heat, Text::Heat, icon_temperature_24},
+        {Page::Move, Text::Move, icon_move_24},         {Page::Filament, Text::Filament, icon_spool_24},
+        {Page::Files, Text::Files, icon_folder_24},     {Page::More, Text::More, icon_more_24},
+    };
+    p_.box({0, 0, kRail, height_}, {kSurfaceRaised});
+    p_.box({kRail - 1, 0, 1, height_}, {kWhite, kSubtleBorder});
+    const double step = (height_ - 12 + 2) / static_cast<double>(std::size(entries));
+    for (std::size_t i = 0; i < std::size(entries); ++i) {
+        const Entry& entry = entries[i];
+        const int top = round(6 + step * static_cast<double>(i));
+        const Rect r{6, top, kRail - 13, round(6 + step * static_cast<double>(i + 1)) - 2 - top};
+        const bool current = parent(parent(view_.page)) == entry.page;
+        Painter::BoxStyle style;
+        style.radius = 6;
+        if (current) {
+            style.fill = kSurfaceSoft;
+            style.border = kActionPrimary;
+        }
+        p_.box(r, style, Command{Action::ShowPage, static_cast<int>(entry.page)});
+        const int icon_top = r.y + r.h / 2 - 21;
+        p_.icon(r.x + (r.w - kIcon) / 2, icon_top, entry.icon, current ? kActionPrimary : kWhite,
+                current ? LV_OPA_COVER : kMutedText);
+        const std::string label = t_(entry.label);
+        const int width = std::min(r.w - 2, kRailLabel.width(label));
+        p_.text(r.x + (r.w - width) / 2, icon_top + 34, label, kRailLabel,
+                {kWhite, current ? std::uint8_t{LV_OPA_COVER} : kMutedText, Align::Left, r.w - 2});
+    }
+}
+
+Screen::Status Screen::status(bool known) const {
+    switch (view_.availability) {
+    case Availability::MoonrakerConnecting: return {kOrange, t_(Text::MoonrakerConnecting)};
+    case Availability::MoonrakerReconnecting: return {kOrange, t_(Text::MoonrakerReconnecting)};
+    case Availability::KlipperStarting: return {kOrange, t_(Text::KlipperStarting)};
+    case Availability::KlipperShutdown: return {kVermillion, t_(Text::KlipperShutdown)};
+    case Availability::KlipperError: return {kVermillion, t_(Text::KlipperError)};
+    case Availability::Ready: break;
+    }
+    if (!known || !has_active_job(s_)) return {kGreen, t_(Text::Ready)};
+    const bool paused = s_.job == JobState::Paused;
+    const std::string label = t_(paused ? Text::Paused : Text::Printing);
+    const Color color = paused ? kOrange : kSkyBlue;
+    if (view_.page == Page::Home) return {color, label};
+    const auto left = remaining_seconds(s_);
+    if (!left) return {color, format(t_(Text::StatusWithProgress), {{"status", label}, {"percent", percent()}})};
+    return {color, format(t_(Text::StatusWithTime),
+                          {{"status", label}, {"percent", percent()}, {"time", format_duration(t_, *left)}})};
+}
+
+void Screen::header(bool known) {
+    p_.box({kRail, 0, width_ - kRail, kHead - 1}, {kBlack});
+    p_.box({kRail, kHead - 1, width_ - kRail, 1}, {kWhite, kSubtleBorder});
+
+    std::string stop = t_(Text::Stop);
+    for (char& c : stop) {
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    }
+    const int stop_width = 1 + 16 + kIcon + 8 + kStop.width(stop) + 16;
+    const int stop_x = width_ - stop_width;
+    const int clock_width = view_.clock.empty() ? 0 : kControl.width(view_.clock);
+    const int right = stop_x - kPad - (clock_width ? clock_width + kPad : 0);
+
+    const Status state = status(known);
+    constexpr int kChipFrame = 13 + 11 + 8 + 13;
+    const int chip_width = kChipFrame + kChip.width(state.label);
+    const int name_x = kRail + 16;
+    // The status outranks the name when both do not fit.
+    const int name_room = right - name_x - kPad - chip_width;
+    int x = name_x;
+    if (name_room >= 40) x += p_.text(name_x, 26, view_.printer_name, kName, at_most(name_room)) + kPad;
+    const int chip_room = std::min(chip_width, right - x);
+    p_.box({x, 10, chip_room, 32}, {kSurfaceRaised, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 16});
+    p_.box({x + 13, 20, 11, 11}, {std::nullopt, 0, state.color, LV_OPA_COVER, 2, 6});
+    p_.text(x + 32, 26, state.label, kChip, at_most(chip_room - kChipFrame));
+
+    if (clock_width) p_.text(stop_x - kPad - clock_width, 26, view_.clock, kControl, muted());
+    p_.box({stop_x, 0, 1, kHead - 1}, {kWhite, kSubtleBorder});
+    p_.set_dimmed(!live_);
+    p_.box({stop_x + 1, 0, stop_width - 1, kHead - 1}, {kBlack}, Command{Action::EmergencyStop});
+    p_.icon(stop_x + 17, 14, icon_emergency_24, kCautionText);
+    p_.text(stop_x + 17 + kIcon + 8, 25, stop, kStop, colored(kCautionText));
+    p_.set_dimmed(false);
+}
+
+} // namespace alabaster_screen::ui

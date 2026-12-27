@@ -2,10 +2,26 @@
 
 #include "alabaster_screen/subscription.hpp"
 
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <utility>
 
 namespace alabaster_screen {
+
+namespace {
+
+/** Without trailing zeros, and never in the exponent form Klipper cannot read. */
+std::string number(double value) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%.3f", value);
+    std::string result = text;
+    result.erase(result.find_last_not_of('0') + 1);
+    if (result.back() == '.') result.pop_back();
+    return result == "-0" ? "0" : result;
+}
+
+} // namespace
 
 Session::Session(Transport& transport, ClientIdentity identity)
     : transport_(transport), rpc_(transport), identity_(std::move(identity)) {
@@ -89,26 +105,27 @@ void Session::discover_and_subscribe() {
     const std::uint32_t connection = connection_;
     rpc_.call("printer.objects.list", [this, connection](JsonVariantConst result, const RpcError*) {
         if (connection != connection_) return;
-        // On an error the list is empty, and the screen works without the sensors.
+        // On an error the list is empty, and the screen works without what it names.
+        std::vector<std::string> objects;
         std::vector<std::string> sensors;
         for (JsonVariantConst object : result["objects"].as<JsonArrayConst>()) {
-            const char* name = object | "";
-            if (is_sensor(name)) sensors.emplace_back(name);
+            objects.emplace_back(object | "");
+            if (is_sensor(objects.back())) sensors.push_back(objects.back());
         }
+        apply_objects(state_, objects);
         subscribe(sensors);
         fetch_limits();
         fetch_temperature_store();
         fetch_last_job();
+        fetch_spoolman();
+        if (browsing_) fetch_folder();
     });
 }
 
 void Session::subscribe(const std::vector<std::string>& sensors) {
     const std::uint32_t connection = connection_;
-    // A restart may have removed a sensor or the fan from the configuration.
-    state_.sensors.clear();
-    state_.fan_speed.reset();
     JsonDocument params;
-    write_subscription(params["objects"].to<JsonObject>(), sensors);
+    write_subscription(params["objects"].to<JsonObject>(), state_, sensors);
 
     rpc_.call("printer.objects.subscribe", params.as<JsonVariantConst>(),
               [this, connection](JsonVariantConst result, const RpcError* error) {
@@ -181,6 +198,13 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
             state_.last_job = std::move(job);
             changed();
         }
+    } else if (method == "notify_filelist_changed") {
+        if (browsing_) fetch_folder();
+    } else if (method == "notify_active_spool_set") {
+        JsonVariantConst id = params[0]["spool_id"];
+        fetch_active_spool(id.is<int>() ? std::optional<int>(id.as<int>()) : std::nullopt);
+    } else if (method == "notify_spoolman_status_changed") {
+        fetch_spoolman();
     } else if (method == "notify_klippy_disconnected") {
         set_availability(Availability::KlipperStarting);
     }
@@ -225,13 +249,16 @@ void Session::command(const char* method, CommandResult done) {
     });
 }
 
+void Session::command(const char* method, const JsonDocument& params, CommandResult done) {
+    rpc_.call(method, params.as<JsonVariantConst>(), [done = std::move(done)](JsonVariantConst, const RpcError* error) {
+        if (done) done(error);
+    });
+}
+
 void Session::gcode(const std::string& script, CommandResult done) {
     JsonDocument params;
     params["script"] = script;
-    rpc_.call("printer.gcode.script", params.as<JsonVariantConst>(),
-              [done = std::move(done)](JsonVariantConst, const RpcError* error) {
-                  if (done) done(error);
-              });
+    command("printer.gcode.script", params, std::move(done));
 }
 
 void Session::pause(CommandResult done) { command("printer.print.pause", std::move(done)); }
@@ -244,10 +271,7 @@ void Session::emergency_stop(CommandResult done) { command("printer.emergency_st
 void Session::start(const std::string& filename, CommandResult done) {
     JsonDocument params;
     params["filename"] = filename;
-    rpc_.call("printer.print.start", params.as<JsonVariantConst>(),
-              [done = std::move(done)](JsonVariantConst, const RpcError* error) {
-                  if (done) done(error);
-              });
+    command("printer.print.start", params, std::move(done));
 }
 
 void Session::set_targets(std::optional<int> extruder, std::optional<int> bed, CommandResult done) {
@@ -266,5 +290,182 @@ void Session::set_targets(std::optional<int> extruder, std::optional<int> bed, C
 
 void Session::cooldown(CommandResult done) { gcode("TURN_OFF_HEATERS", std::move(done)); }
 void Session::clear_job(CommandResult done) { gcode("SDCARD_RESET_FILE", std::move(done)); }
+
+void Session::home(const std::string& axes, CommandResult done) {
+    std::string script = "G28";
+    for (char axis : axes) script += std::string(" ") + axis;
+    // Klipper answers once the script has run, when the last moves are only queued.
+    gcode(script + "\nM400", std::move(done));
+}
+
+void Session::jog(Axis axis, double step, bool forward, CommandResult done) {
+    const double distance = jog_distance(state_, axis, step, forward);
+    if (!can_jog(state_, axis) || distance == 0) {
+        if (done) done(nullptr);
+        return;
+    }
+    const char letter = "XYZ"[static_cast<std::size_t>(axis)];
+    const int feedrate = axis == Axis::Z ? 600 : 6000;
+    gcode("SAVE_GCODE_STATE NAME=_alabaster_screen_move\nG91\nG1 " + std::string(1, letter) + number(distance) + " F" +
+              std::to_string(feedrate) + "\nRESTORE_GCODE_STATE NAME=_alabaster_screen_move",
+          [this, connection = connection_, done = std::move(done)](const RpcError* error) {
+              if (error != nullptr || connection != connection_) {
+                  if (done) done(error);
+                  return;
+              }
+              // The next press is cut short from here, so it must not see the old position.
+              JsonDocument params;
+              params["objects"]["gcode_move"] = nullptr;
+              rpc_.call("printer.objects.query", params.as<JsonVariantConst>(),
+                        [this, done](JsonVariantConst result, const RpcError* query_error) {
+                            if (query_error == nullptr) apply(result["status"]);
+                            if (done) done(nullptr);
+                        });
+          });
+}
+
+void Session::motors_off(CommandResult done) { gcode("M84", std::move(done)); }
+
+void Session::extrude(double length, CommandResult done) {
+    gcode("SAVE_GCODE_STATE NAME=_alabaster_screen_extrude\nM83\nG1 E" + number(length) +
+              " F300\nRESTORE_GCODE_STATE NAME=_alabaster_screen_extrude",
+          std::move(done));
+}
+
+void Session::set_speed_factor(int percent, CommandResult done) {
+    gcode("M220 S" + std::to_string(percent), std::move(done));
+}
+
+void Session::set_flow_factor(int percent, CommandResult done) {
+    gcode("M221 S" + std::to_string(percent), std::move(done));
+}
+
+void Session::set_z_offset(double offset, CommandResult done) {
+    gcode("SET_GCODE_OFFSET Z=" + number(offset) + " MOVE=1", std::move(done));
+}
+
+void Session::keep_z_offset(CommandResult done) {
+    if (state_.z_offset_home == ZOffsetHome::None) {
+        if (done) done(nullptr);
+        return;
+    }
+    gcode(state_.z_offset_home == ZOffsetHome::Probe ? "Z_OFFSET_APPLY_PROBE" : "Z_OFFSET_APPLY_ENDSTOP", std::move(done));
+}
+
+void Session::set_output(const Output& output, double value, CommandResult done) {
+    const std::string name = output.object.substr(output.object.find(' ') + 1);
+    switch (output.kind) {
+    case OutputKind::PartFan: gcode("M106 S" + std::to_string(std::lround(value * 255)), std::move(done)); break;
+    case OutputKind::Fan: gcode("SET_FAN_SPEED FAN=" + name + " SPEED=" + number(value), std::move(done)); break;
+    case OutputKind::Dimmer:
+        gcode("SET_PIN PIN=" + name + " VALUE=" + number(value * output.scale), std::move(done));
+        break;
+    case OutputKind::Switch: gcode("SET_PIN PIN=" + name + " VALUE=" + (value > 0 ? "1" : "0"), std::move(done)); break;
+    case OutputKind::Light: {
+        const bool on = value > 0;
+        const bool has_white = output.channels.find('W') != std::string::npos;
+        const std::string color = on && !has_white ? "1" : "0";
+        std::string script = "SET_LED LED=\"" + name + "\" RED=" + color + " GREEN=" + color + " BLUE=" + color;
+        if (has_white) script += std::string(" WHITE=") + (on ? "1" : "0");
+        gcode(script + " SYNC=0", std::move(done));
+        break;
+    }
+    case OutputKind::Automatic:
+        if (done) done(nullptr);
+        break;
+    }
+}
+
+void Session::run_macro(const std::string& name, CommandResult done) { gcode(name, std::move(done)); }
+
+void Session::calibrate_mesh(CommandResult done) {
+    gcode(all_homed(state_) ? "BED_MESH_CALIBRATE" : "G28\nBED_MESH_CALIBRATE", std::move(done));
+}
+
+void Session::load_mesh(const std::string& profile, CommandResult done) {
+    gcode("BED_MESH_PROFILE LOAD=\"" + profile + "\"", std::move(done));
+}
+
+void Session::clear_mesh(CommandResult done) { gcode("BED_MESH_CLEAR", std::move(done)); }
+
+void Session::browse(const std::string& path) {
+    if (!browsing_ || folder_.path != path) folder_ = Folder{path, false, {}, {}};
+    browsing_ = true;
+    fetch_folder();
+}
+
+void Session::fetch_folder() {
+    JsonDocument params;
+    params["path"] = folder_.path.empty() ? "gcodes" : "gcodes/" + folder_.path;
+    params["extended"] = true;
+    rpc_.call("server.files.get_directory", params.as<JsonVariantConst>(),
+              [this, path = folder_.path](JsonVariantConst result, const RpcError* error) {
+                  if (path != folder_.path) return;
+                  if (error == nullptr) {
+                      folder_ = parse_folder(path, result);
+                      changed();
+                  } else if (error->code != RpcClient::kConnectionLostCode && error->code != RpcClient::kNotSentCode &&
+                             !path.empty()) {
+                      browse(parent_folder(path)); // the folder is gone
+                  }
+              });
+}
+
+void Session::delete_file(const std::string& path, CommandResult done) {
+    JsonDocument params;
+    params["path"] = "gcodes/" + path;
+    command("server.files.delete_file", params, std::move(done));
+}
+
+void Session::fetch_spoolman() {
+    // A Moonraker without Spoolman answers with an error.
+    rpc_.call("server.spoolman.status", [this](JsonVariantConst result, const RpcError* error) {
+        state_.spoolman = error == nullptr && (result["spoolman_connected"] | false);
+        JsonVariantConst id = result["spool_id"];
+        fetch_active_spool(state_.spoolman && id.is<int>() ? std::optional<int>(id.as<int>()) : std::nullopt);
+    });
+}
+
+void Session::fetch_active_spool(std::optional<int> id) {
+    if (!id) {
+        state_.spool.reset();
+        changed();
+        return;
+    }
+    JsonDocument params;
+    params["request_method"] = "GET";
+    params["path"] = "/v1/spool/" + std::to_string(*id);
+    params["use_v2_response"] = true;
+    rpc_.call("server.spoolman.proxy", params.as<JsonVariantConst>(),
+              [this](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr) return;
+                  state_.spool = parse_spool(result["response"]);
+                  changed();
+              });
+}
+
+void Session::fetch_spools() {
+    JsonDocument params;
+    params["request_method"] = "GET";
+    params["path"] = "/v1/spool";
+    params["query"] = "archived=false";
+    params["use_v2_response"] = true;
+    rpc_.call("server.spoolman.proxy", params.as<JsonVariantConst>(),
+              [this](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr) return;
+                  spools_.clear();
+                  for (JsonObjectConst entry : result["response"].as<JsonArrayConst>()) {
+                      if (auto spool = parse_spool(entry)) spools_.push_back(std::move(*spool));
+                  }
+                  changed();
+              });
+}
+
+void Session::set_spool(std::optional<int> id, CommandResult done) {
+    JsonDocument params;
+    params.to<JsonObject>();
+    if (id) params["spool_id"] = *id;
+    command("server.spoolman.post_spool_id", params, std::move(done));
+}
 
 } // namespace alabaster_screen

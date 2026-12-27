@@ -96,3 +96,61 @@ TEST_CASE("filament grams follow the share of the file that was extruded") {
     metadata.filament_weight_total = 10;
     CHECK(filament_grams(metadata, 100) == 5);
 }
+
+TEST_CASE("a press moves no further than the axis goes, and never below the bed") {
+    PrinterState state;
+    state.job = JobState::Standby;
+    state.motion.homed = {true, true, true};
+    state.motion.minimum = {0, 0, -2};
+    state.motion.maximum = {305, 240, 305};
+    state.motion.toolhead = {300, 5, 1.5};
+    state.motion.position = {300, 5, 1.4};
+    CHECK(jog_distance(state, Axis::X, 10, true) == doctest::Approx(5));
+    CHECK(jog_distance(state, Axis::X, 10, false) == doctest::Approx(-10));
+    CHECK(jog_distance(state, Axis::Y, 50, false) == doctest::Approx(-5));
+    CHECK(jog_distance(state, Axis::Z, 10, false) == doctest::Approx(-1.4));
+    state.motion.position[2] = -0.1;
+    CHECK(jog_distance(state, Axis::Z, 1, false) == 0);
+    CHECK(jog_distance(state, Axis::Z, 1, true) == doctest::Approx(1));
+}
+
+TEST_CASE("extruding needs a hot nozzle, also where Klipper's own limit is off") {
+    PrinterState state;
+    state.job = JobState::Standby;
+    state.extruder = {true, 28, 0, 300.0};
+    state.min_extrude_temperature = 0;
+    CHECK_FALSE(can_extrude(state));
+    state.extruder.temperature = 171;
+    CHECK(can_extrude(state));
+    state.job = JobState::Printing;
+    CHECK_FALSE(can_extrude(state));
+}
+
+TEST_CASE("outputs and macros come from the printer's objects") {
+    PrinterState state;
+    apply_objects(state, {"heater_fan hotend_fan", "output_pin Beeper", "output_pin _hidden", "fan", "neopixel bar",
+                          "gcode_macro _HELPER", "gcode_macro PAUSE", "gcode_macro M109", "gcode_macro Park_Front",
+                          "gcode_macro LOAD_FILAMENT"});
+    REQUIRE(state.outputs.size() == 4);
+    CHECK(state.outputs[0].kind == OutputKind::PartFan);
+    CHECK_FALSE(state.outputs[1].known);
+    CHECK(state.outputs[3].kind == OutputKind::Automatic);
+    REQUIRE(state.macros.size() == 2);
+    CHECK(state.macros[1].name == "PARK_FRONT");
+    CHECK(state.macros[1].label == "Park Front");
+    CHECK(state.has_load_macro);
+
+    JsonDocument doc;
+    deserializeJson(doc, R"({"output_pin beeper":{"pwm":true,"scale":2},"neopixel bar":{"color_order":["GRBW"]},
+                             "bltouch":{},"gcode_macro park_front":{"description":"Front"}})");
+    apply_settings(state, doc.as<JsonObjectConst>());
+    CHECK(state.outputs[1].kind == OutputKind::Dimmer);
+    CHECK(state.outputs[1].scale == 2);
+    CHECK(state.outputs[2].channels == "GRBW");
+    CHECK(state.macros[1].description == "Front");
+    CHECK(state.z_offset_home == ZOffsetHome::Probe);
+    deserializeJson(doc, R"({"output_pin Beeper":{"value":1},"neopixel bar":{"color_data":[[0,0,0,0.8]]}})");
+    apply_status(state, doc.as<JsonObjectConst>());
+    CHECK(state.outputs[1].value == doctest::Approx(0.5));
+    CHECK(state.outputs[2].value == doctest::Approx(0.8));
+}

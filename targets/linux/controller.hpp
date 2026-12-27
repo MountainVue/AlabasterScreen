@@ -8,8 +8,10 @@
 #include <ctime>
 #include <functional>
 #include <future>
+#include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace alabaster_screen::app {
 
@@ -31,8 +33,29 @@ public:
     void tick(std::time_t now);
 
 private:
+    /** A value the user turns faster than the printer follows. Only the latest is sent. */
+    struct Turn {
+        double wanted = 0;
+        bool in_flight = false;
+        std::time_t settled_by = 0;
+        std::function<double()> reported;
+        std::function<void(double, CommandResult)> send;
+    };
+
+    /** Taps that name something by its place in a list, and pages that need fresh data. */
+    bool open(ui::Action action, int argument);
+    void entered(ui::Page from);
     void command(ui::Action action, int argument);
-    CommandResult track(ui::Action action);
+    void turn(const std::string& key, Turn next);
+    void send_turn(const std::string& key);
+    void drop_settled_turns();
+    bool is_pending(ui::Action action) const;
+    CommandResult track(ui::Action action, int argument = 0);
+    void report(ui::Action action, const RpcError& error);
+    void show_notice(std::string text);
+    std::string describe_time(double time) const;
+    const GcodeFile* chosen_file() const;
+    void update_row_pictures();
     void drop_stale_dialogs();
     void update_thumbnail();
     std::optional<int> active_preset() const;
@@ -46,8 +69,8 @@ private:
     Fetch fetch_;
 
     ui::Navigation navigation_;
-    std::optional<ui::Action> pending_;
-    unsigned command_id_ = 0;
+    std::vector<ui::Command> pending_;
+    std::map<std::string, Turn> turns_;
     std::string notice_;
     std::time_t notice_until_ = 0;
     std::time_t now_ = 0;
@@ -56,6 +79,10 @@ private:
     std::string thumbnail_path_;
     std::future<std::optional<std::string>> thumbnail_download_;
     ui::Thumbnail thumbnail_;
+
+    std::map<std::string, ui::Thumbnail> row_pictures_;
+    std::string row_key_;
+    std::future<std::optional<std::string>> row_download_;
 };
 
 } // namespace alabaster_screen::app

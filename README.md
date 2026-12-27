@@ -5,9 +5,9 @@ controls you reach for. The companion to
 [Alabaster](https://github.com/MountainVue/Alabaster), in its style, its
 language and its translations.
 
-> Early development. Home and Heat work: progress, temperatures, presets,
-> pause, resume, cancel, print again and emergency stop. Move, Filament, Files
-> and More are drawn but not built yet.
+> Early development. Home, Heat, Move, Filament, Files and Tune work, and under
+> More: outputs, macros and bed mesh. The other tiles under More are drawn but
+> not built yet.
 
 ## What you need
 

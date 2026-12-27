@@ -1,8 +1,12 @@
 #pragma once
 
 #include "touch/painter.hpp"
+#include "touch/screen.hpp"
 
 #include "alabaster_screen/ui/profile.hpp"
+
+#include <map>
+#include <set>
 
 namespace alabaster_screen::ui {
 
@@ -13,8 +17,7 @@ namespace alabaster_screen::ui {
  * profile reproduces its coordinates. Larger screens keep every size and give
  * the extra room to the cards. Change the mockup first, then this file.
  *
- * Only Home and Heat exist so far. Controls that lead to the other pages are
- * drawn disabled.
+ * The pages themselves are drawn by `Screen`, in ui/src/touch.
  */
 class TouchLandscapeProfile final : public Profile {
 public:
@@ -27,16 +30,9 @@ public:
     void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) override;
     void show(const ScreenView& view) override;
 
-    /** The thumbnail at the size a card shows it, kept until the picture or the size changes. */
-    struct Picture {
-        Thumbnail color;
-        Thumbnail grey;
-        lv_image_dsc_t color_image{};
-        lv_image_dsc_t grey_image{};
-    };
-
 private:
     const Picture* picture(const Thumbnail* source, int width, int height);
+    const lv_image_dsc_t* row_picture(const ScreenView& view, const GcodeFile& file, std::set<std::string>& shown);
 
     lv_obj_t* screen_ = nullptr;
     const Strings* strings_ = nullptr;
@@ -47,6 +43,7 @@ private:
     std::vector<std::uint8_t> picture_source_;
     int picture_width_ = 0;
     int picture_height_ = 0;
+    std::map<std::string, Picture> row_pictures_;
 };
 
 } // namespace alabaster_screen::ui

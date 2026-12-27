@@ -18,7 +18,9 @@ const ICONS = {
   24: [
     'overview', 'temperature', 'move', 'spool', 'folder', 'more', 'emergency', 'nozzleHeat', 'heatingSquare',
     'thermometerHalf', 'processor', 'check', 'close', 'warning', 'refresh', 'bulbOn', 'snowflake', 'edit', 'back',
-    'pause', 'play', 'adjust', 'console', 'stop',
+    'pause', 'play', 'adjust', 'console', 'stop', 'up', 'down', 'forward', 'home', 'bolt', 'lock', 'add', 'minus',
+    'trash', 'save', 'speed', 'zMovesNozzle', 'fan', 'bulb', 'function', 'mesh', 'probe', 'chartBars', 'camera',
+    'power', 'lan', 'systemUpdate', 'machine', 'bell', 'history', 'settings',
   ],
   20: ['nozzleHeat', 'heatingSquare', 'thermometerHalf', 'processor', 'fan'],
 }

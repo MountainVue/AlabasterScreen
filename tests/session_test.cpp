@@ -35,7 +35,7 @@ TEST_CASE("identifies as a display, then subscribes once Klipper is ready") {
     transport.respond("printer.objects.list", R"({"objects":["extruder","temperature_sensor chamber"]})");
     const JsonDocument subscribe = transport.last("printer.objects.subscribe");
     CHECK(subscribe["params"]["objects"]["print_stats"].size() == 5);
-    CHECK(subscribe["params"]["objects"]["toolhead"].isNull());
+    CHECK(subscribe["params"]["objects"]["bed_mesh"].isNull());
     CHECK(subscribe["params"]["objects"]["temperature_sensor chamber"][0] == "temperature");
 }
 

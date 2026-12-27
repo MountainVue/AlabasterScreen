@@ -33,7 +33,7 @@ bool Painter::Node::operator==(const Node& o) const {
     const auto same_point = [](const lv_point_precise_t& a, const lv_point_precise_t& b) {
         return a.x == b.x && a.y == b.y;
     };
-    return kind == o.kind && rect == o.rect && opacity == o.opacity && tie_style(box) == tie_style(o.box) &&
+    return kind == o.kind && parent == o.parent && rect == o.rect && opacity == o.opacity && tie_style(box) == tie_style(o.box) &&
            command == o.command && text == o.text && font == o.font && color == o.color && align == o.align &&
            wrap == o.wrap && line_space == o.line_space && image == o.image && tinted == o.tinted &&
            from_row == o.from_row && line_width == o.line_width &&
@@ -46,30 +46,48 @@ Painter::~Painter() {
 
 void Painter::begin(lv_obj_t* screen) {
     screen_ = screen;
+    // Without this, LVGL hands a touch that starts on the background to the first button it slides onto.
+    lv_obj_add_flag(screen, LV_OBJ_FLAG_PRESS_LOCK);
     next_ = 0;
     dimmed_ = false;
+    parent_ = nullptr;
 }
 
 void Painter::end() { drop_from(next_); }
 
 void Painter::drop_from(std::size_t index) {
-    for (std::size_t i = index; i < slots_.size(); ++i) lv_obj_delete(slots_[i]->object);
+    // Backwards, because a scroll area takes what is drawn in it along.
+    for (std::size_t i = slots_.size(); i-- > index;) {
+        if (slots_[i]->object == held_) {
+            // LVGL would otherwise press whatever takes its place under the finger.
+            for (lv_indev_t* finger = lv_indev_get_next(nullptr); finger; finger = lv_indev_get_next(finger)) {
+                lv_indev_wait_release(finger);
+            }
+            held_ = nullptr;
+        }
+        lv_obj_delete(slots_[i]->object);
+    }
     slots_.resize(std::min(index, slots_.size()));
 }
 
 void Painter::place(Node node) {
+    if (parent_ != nullptr) {
+        node.parent = parent_;
+        node.rect.x -= scroll_area_.x;
+        node.rect.y -= scroll_area_.y;
+    }
     if (next_ < slots_.size()) {
         const Node& current = slots_[next_]->node;
         // A button that now does something else is a new button, so a finger
         // already on it cannot trigger what it did not aim at.
-        if (current.kind != node.kind || !(current.command == node.command)) drop_from(next_);
+        if (current.kind != node.kind || current.parent != node.parent || !(current.command == node.command)) drop_from(next_);
     }
     if (next_ == slots_.size()) {
         auto slot = std::make_unique<Slot>();
         slot->object = create(node);
         lv_obj_set_user_data(slot->object, this);
         slot->node = std::move(node);
-        if (slot->node.command) lv_obj_add_event_cb(slot->object, on_click, LV_EVENT_CLICKED, slot.get());
+        listen(*slot);
         apply(slot->object, slot->node);
         slots_.push_back(std::move(slot));
     } else if (!(slots_[next_]->node == node)) {
@@ -80,28 +98,66 @@ void Painter::place(Node node) {
     ++next_;
 }
 
-void Painter::on_click(lv_event_t* event) {
+void Painter::listen(Slot& slot) {
+    const Node& node = slot.node;
+    if (node.command || node.box.modal || node.kind == Kind::Scroll) {
+        lv_obj_add_event_cb(slot.object, on_touch, LV_EVENT_ALL, &slot);
+    }
+}
+
+void Painter::on_touch(lv_event_t* event) {
     const auto* slot = static_cast<const Slot*>(lv_event_get_user_data(event));
-    const auto* painter = static_cast<const Painter*>(lv_obj_get_user_data(slot->object));
-    // Copied first: the handler may redraw, which can delete this very slot.
-    const Command command = *slot->node.command;
-    const ActionHandler handler = painter->on_action_;
-    if (handler) handler(command.action, command.argument);
+    lv_obj_t* object = slot->object;
+    auto* painter = static_cast<Painter*>(lv_obj_get_user_data(object));
+    const auto finger_is_here = [&] {
+        lv_point_t point;
+        lv_indev_get_point(lv_indev_active(), &point);
+        return lv_indev_search_obj(painter->screen_, &point) == object;
+    };
+    switch (lv_event_get_code(event)) {
+    case LV_EVENT_PRESSED: painter->held_ = object; break;
+    case LV_EVENT_PRESSING:
+        if (slot->node.command) lv_obj_set_state(object, LV_STATE_PRESSED, finger_is_here());
+        break;
+    case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST: painter->held_ = nullptr; break;
+    case LV_EVENT_CLICKED: {
+        if (!slot->node.command || !finger_is_here()) break;
+        // Copied first: the handler may redraw, which can delete this very slot.
+        const Command command = *slot->node.command;
+        const ActionHandler handler = painter->on_action_;
+        if (handler) handler(command.action, command.argument);
+        break;
+    }
+    default: break;
+    }
 }
 
 lv_obj_t* Painter::create(const Node& node) {
     lv_obj_t* object = nullptr;
+    lv_obj_t* parent = node.parent != nullptr ? node.parent : screen_;
     switch (node.kind) {
-    case Kind::Label: object = lv_label_create(screen_); break;
-    case Kind::Line: object = lv_line_create(screen_); break;
-    case Kind::Box: object = lv_obj_create(screen_); break;
+    case Kind::Label: object = lv_label_create(parent); break;
+    case Kind::Line: object = lv_line_create(parent); break;
+    case Kind::Box:
+    case Kind::Scroll: object = lv_obj_create(parent); break;
     case Kind::Image:
-        object = lv_obj_create(screen_); // clips the picture inside it
+        object = lv_obj_create(parent); // clips the picture inside it
         lv_obj_t* picture = lv_image_create(object);
         lv_obj_remove_flag(picture, LV_OBJ_FLAG_CLICKABLE);
         break;
     }
     lv_obj_remove_style_all(object);
+    if (node.kind == Kind::Scroll) {
+        lv_obj_set_scroll_dir(object, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(object, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_set_style_width(object, 4, LV_PART_SCROLLBAR);
+        lv_obj_set_style_pad_right(object, 3, LV_PART_SCROLLBAR);
+        lv_obj_set_style_radius(object, 2, LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_color(object, lv_color_hex(theme::kWhite), LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_opa(object, theme::opacity(33), LV_PART_SCROLLBAR);
+        return object;
+    }
     lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
     if (!node.command && !node.box.modal) lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
     return object;
@@ -151,6 +207,7 @@ void Painter::apply(lv_obj_t* object, const Node& node) {
         lv_obj_set_style_image_recolor_opa(picture, node.tinted ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         break;
     }
+    case Kind::Scroll: lv_obj_scroll_to_y(object, 0, LV_ANIM_OFF); break;
     case Kind::Line:
         lv_line_set_points(object, node.points.data(), static_cast<std::uint32_t>(node.points.size()));
         lv_obj_set_style_line_color(object, lv_color_hex(node.color), 0);
@@ -158,6 +215,16 @@ void Painter::apply(lv_obj_t* object, const Node& node) {
         lv_obj_set_style_line_rounded(object, true, 0);
         break;
     }
+}
+
+void Painter::begin_scroll(const Rect& area, const std::string& key) {
+    Node node;
+    node.kind = Kind::Scroll;
+    node.rect = area;
+    node.text = key;
+    place(std::move(node));
+    parent_ = slots_[next_ - 1]->object;
+    scroll_area_ = area;
 }
 
 void Painter::box(const Rect& rect, const BoxStyle& style, std::optional<Command> command) {

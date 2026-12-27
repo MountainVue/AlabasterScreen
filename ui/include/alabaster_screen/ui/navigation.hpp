@@ -1,5 +1,8 @@
 #pragma once
 
+#include "alabaster_screen/files.hpp"
+
+#include <array>
 #include <optional>
 #include <string>
 
@@ -29,11 +32,88 @@ enum class Action {
     /** Argument: degrees, 0 to turn the heater off. */
     SetExtruderTarget,
     SetBedTarget,
+
+    /** Argument: 2 x `Axis`, plus 1 to move forward. */
+    Jog,
+    /** Argument: a place in `kJogSteps`. */
+    ChooseJogStep,
+    /** Argument: a `HomeAxes`. */
+    HomeAxes,
+    MotorsOff,
+
+    LoadFilament,
+    UnloadFilament,
+    Extrude,
+    Retract,
+    /** Argument: a place in `kExtrudeLengths`. */
+    ChooseExtrudeLength,
+    /** Argument: a place in the list of spools, or -1 for none. */
+    ChooseSpool,
+
+    /** Argument: 2 x `Dial`, plus 1 to turn it up. */
+    TurnDial,
+    KeepZOffset,
+    /** Argument: 2 x the place in `PrinterState::outputs`, plus 1 to turn it up. */
+    TurnOutput,
+    /** Argument: a place in `PrinterState::outputs`. */
+    ToggleOutput,
+
+    /** Argument: a place in `sorted_files`. */
+    OpenFile,
+    /** Argument: a place in `Folder::folders`, or -1 for the one above. */
+    OpenFolder,
+    ChangeFileOrder,
+    ShowMoreFiles,
+    PrintFile,
+    DeleteFile,
+    ConfirmDeleteFile,
+
+    /** Argument: a place in `PrinterState::macros`. */
+    RunMacro,
+    ConfirmRunMacro,
+
+    CalibrateMesh,
+    /** Argument: a place in `BedMesh::profiles`, or -1 to use none. */
+    LoadMesh,
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop };
+/** Something a tap asks for. */
+struct Command {
+    Action action;
+    int argument = 0;
+    bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
+};
 
-enum class Page { Home, Heat, Move, Filament, Files, More };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro };
+
+enum class Page {
+    Home,
+    Heat,
+    Move,
+    Filament,
+    Files,
+    More,
+    // Below one of the above.
+    Tune,
+    Spools,
+    FileDetails,
+    Folders,
+    Outputs,
+    Macros,
+    BedMesh,
+    MeshProfiles,
+};
+
+/** Where Back leads. A page of the side bar is its own parent. */
+Page parent(Page page);
+
+enum class HomeAxes { All, XY, Z };
+
+enum class Dial { Speed, Flow, PartFan, ZOffset };
+
+inline constexpr std::array<double, 5> kJogSteps{0.1, 1, 10, 50, 100};
+inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
+inline constexpr int kFileRows = 50;
 
 enum class HeaterId { Extruder, Bed };
 
@@ -43,11 +123,24 @@ struct Keypad {
     std::string digits;
 };
 
+/** What the user picked on the pages, kept while they move between them. */
+struct Choices {
+    std::size_t jog_step = 2;
+    std::size_t extrude_length = 2;
+    FileOrder file_order = FileOrder::Newest;
+    int file_rows = kFileRows;
+    /** The path of the file whose details are open. */
+    std::string file;
+    /** The macro a dialog asks about. */
+    std::string macro;
+};
+
 /** What the user is looking at, as opposed to what the printer is doing. */
 struct Navigation {
     Page page = Page::Home;
     Overlay overlay = Overlay::None;
     std::optional<Keypad> keypad;
+    Choices choices;
 };
 
 /**

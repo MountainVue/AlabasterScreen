@@ -1,0 +1,140 @@
+#include "touch/screen.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace alabaster_screen::ui {
+
+void Screen::dialog() {
+    std::string title;
+    std::string detail;
+    ButtonSpec keep;
+    ButtonSpec confirm;
+    std::vector<double> shares{1, 1};
+    int button_height = 56;
+    switch (view_.overlay) {
+    case Overlay::None: return;
+    case Overlay::ConfirmCancel:
+        if (!has_active_job(s_)) return;
+        title = t_(Text::ConfirmCancelTitle);
+        detail = format(t_(Text::CancelDetail), {{"file", display_name(s_.filename)}, {"percent", percent()}});
+        keep = {t_(Text::KeepPrinting), {Action::Back}};
+        confirm = {t_(Text::CancelPrint), {Action::ConfirmCancel}, nullptr, ButtonKind::Critical};
+        break;
+    case Overlay::ConfirmStart: {
+        const std::optional<LastJob> last = finished_job(s_);
+        if (has_active_job(s_) || !last) return;
+        title = t_(Text::ConfirmStartTitle);
+        detail = display_name(last->filename);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::PrintAgain), {Action::ConfirmStart}, &icon_play_24, ButtonKind::Primary};
+        break;
+    }
+    case Overlay::ConfirmDeleteFile:
+        title = t_(Text::ConfirmDeleteTitle);
+        detail = display_name(view_.choices.file);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::DeleteFile), {Action::ConfirmDeleteFile}, &icon_trash_24, ButtonKind::Critical};
+        break;
+    case Overlay::ConfirmRunMacro: {
+        const auto macro = std::find_if(s_.macros.begin(), s_.macros.end(),
+                                        [&](const Macro& m) { return m.name == view_.choices.macro; });
+        if (macro == s_.macros.end()) return;
+        title = format(t_(Text::RunMacroTitle), {{"macro", macro->label}});
+        if (has_active_job(s_)) detail = std::string(t_(Text::MacroWhilePrinting)) + " ";
+        detail += macro->description.empty() ? macro->name : macro->description;
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::RunMacro), {Action::ConfirmRunMacro}, &icon_play_24, ButtonKind::Primary};
+        break;
+    }
+    case Overlay::ConfirmEmergencyStop:
+        title = t_(Text::EmergencyStopTitle);
+        detail = t_(has_active_job(s_) ? Text::EmergencyStopPrinting : Text::EmergencyStopDetail);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::StopNow), {Action::ConfirmEmergencyStop}, &icon_emergency_24, ButtonKind::Critical,
+                   true, &kHeading};
+        shares = {1, 1.6};
+        button_height = 84;
+        break;
+    }
+    constexpr int kWidth = 520;
+    constexpr int kFrame = 23;
+    constexpr int kRoom = kWidth - 2 * kFrame;
+    const int lines = std::min(4, Painter::count_lines(detail, kBody, kRoom));
+    const int height = 2 * kFrame + 28 + 14 + lines * kBodyLine + 14 + button_height;
+    const Rect box{(width_ - kWidth) / 2, (height_ - height) / 2, kWidth, height};
+
+    Painter::BoxStyle scrim{kBlack, opacity(72)};
+    scrim.modal = true;
+    p_.box({0, 0, width_, height_}, scrim);
+    card(box);
+    p_.text(box.x + kFrame, box.y + 36, title, kValue, at_most(kRoom));
+    p_.paragraph(box.x + kFrame, box.y + 76, kRoom, kBodyLine, lines, detail, kBody, muted());
+    // CSS grid tracks, not flex: here the shares cover the whole button.
+    const std::vector<Rect> actions =
+        cells(box.x + kFrame, box.bottom() - kFrame - button_height, kRoom, button_height, shares);
+    button(actions[0], keep);
+    button(actions[1], confirm);
+}
+
+void Screen::notice() {
+    if (view_.notice.empty()) return;
+    const Rect box{body_.x, body_.y, body_.w, 56};
+    p_.box(box, {kSurfaceSoft, LV_OPA_COVER, kCautionText, LV_OPA_COVER, 1, 8});
+    p_.icon(box.x + kInset, box.y + 16, icon_warning_24, kCautionText);
+    p_.text(box.x + kInset + 34, box.y + 28, view_.notice, kBody, at_most(box.w - 2 * kInset - 34));
+}
+
+void Screen::fault() {
+    const int actions_y = body_.bottom() - 60;
+    const Rect box{body_.x, body_.y, body_.w, actions_y - kGap - body_.y};
+    p_.box(box, {kSurfaceRaised, LV_OPA_COVER, kDangerBorder, LV_OPA_COVER, 1, 8});
+    const int x = box.x + 23;
+    const int room = box.w - 46;
+    const bool error = view_.availability == Availability::KlipperError;
+    p_.icon(x, box.y + 27, icon_warning_24, kDangerText);
+    p_.text(x + 34, box.y + 39, t_(error ? Text::KlipperError : Text::KlipperShutdown), kValue,
+            colored(kDangerText, room - 34));
+
+    // Klipper's message: its first line is the cause, the rest is advice.
+    const std::string& message = s_.klippy_message;
+    const auto split = message.find('\n');
+    const std::string cause = message.substr(0, split);
+    const std::string advice = split == std::string::npos ? std::string() : message.substr(split + 1);
+    const int cause_lines = std::min(3, Painter::count_lines(cause, kTitle, room));
+    p_.paragraph(x, box.y + 80, room, 26, cause_lines, cause, kTitle, {});
+
+    const bool interrupted = !s_.filename.empty() && (has_active_job(s_) || s_.job == JobState::Error);
+    const int advice_middle = box.y + 80 + cause_lines * 26 + 10;
+    const int advice_end = box.bottom() - 23 - (interrupted ? 30 : 0);
+    const int advice_lines = (advice_end - advice_middle + kBodyLine / 2) / kBodyLine;
+    if (!advice.empty()) p_.paragraph(x, advice_middle, room, kBodyLine, advice_lines, advice, kBody, muted());
+    if (interrupted) {
+        p_.text(x, box.bottom() - 33,
+                format(t_(Text::StoppedDuring), {{"file", display_name(s_.filename)}, {"percent", percent()}}),
+                kSmall, muted(room));
+    }
+
+    const std::vector<Rect> actions = buttons(body_.x, actions_y, body_.w, 60, {1, 1, 1.3});
+    button(actions[0], {t_(Text::OpenLog), {Action::ShowPage, static_cast<int>(Page::More)}, &icon_console_24,
+                        ButtonKind::Neutral, false});
+    button(actions[1], {t_(Text::RestartKlipper), {Action::RestartKlipper}});
+    button(actions[2], {t_(Text::FirmwareRestart), {Action::FirmwareRestart}, &icon_refresh_24, ButtonKind::Primary});
+}
+
+void Screen::connecting() {
+    card(body_);
+    const int center = body_.x + body_.w / 2;
+    const int middle = body_.y + body_.h / 2;
+    p_.icon(center - kIcon / 2, middle - 60, icon_refresh_24, kWhite, kMutedText);
+    const Painter::TextStyle title{kWhite, LV_OPA_COVER, Align::Center, body_.w - 40};
+    const Painter::TextStyle line{kWhite, kMutedText, Align::Center, body_.w - 40};
+    p_.text(center, middle - 5, status(false).label, kHeading, title);
+    p_.text(center, middle + 31, view_.moonraker_address, kBody, line);
+    if (!view_.device_address.empty()) {
+        p_.text(center, middle + 57, format(t_(Text::DeviceAddress), {{"address", view_.device_address}}), kSmall,
+                line);
+    }
+}
+
+} // namespace alabaster_screen::ui

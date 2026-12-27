@@ -10,7 +10,9 @@
 
 #include <lvgl.h>
 
+#include <algorithm>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -44,11 +46,39 @@ struct ScreenView {
     const TemperatureHistory* temperatures = nullptr;
     /** The slicer's picture of the file on Home, or null. */
     const Thumbnail* thumbnail = nullptr;
-    /** The action whose command is in flight, drawn as pending. */
-    std::optional<Action> pending;
+    Choices choices;
+    const Folder* folder = nullptr;
+    const std::vector<Spool>* spools = nullptr;
+    /** Pictures for the rows of the file list, by `row_picture_key`. */
+    const std::map<std::string, Thumbnail>* row_pictures = nullptr;
+    /** Reads a time since the epoch as "Today 11:20", "Yesterday" or a date. */
+    std::function<std::string(double)> describe_time;
+
+    /** Dials the user has turned further than the printer has reported. */
+    std::map<Dial, double> wanted_dials;
+    /** The same for `PrinterState::outputs`, by object. */
+    std::map<std::string, double> wanted_outputs;
+
+    /** The commands in flight, drawn as pending. */
+    std::vector<Command> pending;
+
+    bool is_pending(Action action) const {
+        return std::any_of(pending.begin(), pending.end(), [&](const Command& c) { return c.action == action; });
+    }
     /** Why the last command failed, or empty. */
     std::string notice;
 };
+
+constexpr int kRowPictureSize = 64;
+
+/** Changes with the file, so a new version never shows an old picture. */
+std::string row_picture_key(const GcodeFile& file);
+
+/** What a dial stands at: 1 is 100 % for all but the Z offset, which is in millimetres. */
+double dial_value(const PrinterState& state, Dial dial);
+
+/** One press of its button away from `value`, inside the dial's range. */
+double turn_dial(Dial dial, double value, bool up);
 
 using ActionHandler = std::function<void(Action action, int argument)>;
 

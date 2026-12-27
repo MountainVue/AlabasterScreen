@@ -23,6 +23,7 @@ FetchContent_MakeAvailable(ArduinoJson)
 # ---- core: Moonraker, printer state, config, strings. No UI, no platform. ----
 add_library(alabaster_screen_core
   core/src/config.cpp
+  core/src/files.cpp
   core/src/printer_state.cpp
   core/src/rpc_client.cpp
   core/src/session.cpp
@@ -47,9 +48,17 @@ FetchContent_MakeAvailable(lvgl)
 
 file(GLOB ALABASTER_SCREEN_FONTS CONFIGURE_DEPENDS ui/fonts/*.c)
 add_library(alabaster_screen_ui
+  ui/src/dials.cpp
   ui/src/navigation.cpp
   ui/src/thumbnail.cpp
   ui/src/touch/painter.cpp
+  ui/src/touch/screen.cpp
+  ui/src/touch/home.cpp
+  ui/src/touch/heat.cpp
+  ui/src/touch/controls.cpp
+  ui/src/touch/files.cpp
+  ui/src/touch/more.cpp
+  ui/src/touch/interruptions.cpp
   ui/src/touch/icons.c
   ui/src/profiles.cpp
   ui/src/profiles/touch_landscape.cpp

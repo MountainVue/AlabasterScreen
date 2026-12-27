@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 
 namespace alabaster_screen {
@@ -56,8 +57,15 @@ void apply_optional_int(std::optional<int>& target, JsonObjectConst object, cons
 
 constexpr std::string_view kSensorPrefixes[] = {"temperature_sensor ", "temperature_fan ", "heater_generic "};
 
-std::string sensor_name(std::string_view object) {
-    std::string name(object.substr(object.find(' ') + 1));
+std::string lower(std::string_view text) {
+    std::string result(text);
+    for (char& c : result) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return result;
+}
+
+/** "temperature_sensor raspberry_pi" and "gcode_macro RASPBERRY_PI" both read "Raspberry Pi". */
+std::string display_label(std::string_view object) {
+    std::string name = lower(object.substr(object.find(' ') + 1));
     bool start = true;
     for (char& c : name) {
         if (c == '_') c = ' ';
@@ -71,14 +79,120 @@ void apply_sensor(std::vector<Sensor>& sensors, std::string_view object, JsonVar
     if (!temperature.is<double>()) return;
     auto sensor = std::find_if(sensors.begin(), sensors.end(), [&](const Sensor& s) { return s.object == object; });
     if (sensor == sensors.end()) {
-        sensor = sensors.insert(sensors.end(), Sensor{std::string(object), sensor_name(object), 0});
+        sensor = sensors.insert(sensors.end(), Sensor{std::string(object), display_label(object), 0});
     }
     sensor->temperature = temperature;
 }
 
+bool starts_with(std::string_view text, std::string_view prefix) { return text.substr(0, prefix.size()) == prefix; }
+
+std::optional<OutputKind> output_kind(std::string_view object) {
+    if (object == "fan") return OutputKind::PartFan;
+    if (starts_with(object, "fan_generic ")) return OutputKind::Fan;
+    if (starts_with(object, "output_pin ")) return OutputKind::Switch;
+    for (std::string_view prefix : {"neopixel ", "dotstar ", "led ", "pca9533 ", "pca9632 "}) {
+        if (starts_with(object, prefix)) return OutputKind::Light;
+    }
+    if (starts_with(object, "heater_fan ") || starts_with(object, "controller_fan ")) return OutputKind::Automatic;
+    return std::nullopt;
+}
+
+/** Alabaster's rule: helpers, the print controls and overridden G-codes are not the user's to run. */
+bool is_user_macro(std::string_view name) {
+    if (name.empty() || name[0] == '_') return false;
+    for (std::string_view own : {"PAUSE", "RESUME", "CANCEL_PRINT", "SET_PAUSE_NEXT_LAYER", "SET_PAUSE_AT_LAYER",
+                                 "SET_PRINT_STATS_INFO"}) {
+        if (name == own) return false;
+    }
+    const bool overrides_gcode = (name[0] == 'G' || name[0] == 'M') && name.size() > 1 &&
+                                 name.find_first_not_of("0123456789.", 1) == std::string_view::npos;
+    return !overrides_gcode;
+}
+
+void apply_axes(std::array<double, 3>& target, JsonVariantConst values) {
+    for (std::size_t i = 0; i < 3; ++i) assign_if_number(target[i], values[i]);
+}
+
+void apply_axes(std::array<std::optional<double>, 3>& target, JsonVariantConst values) {
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (values[i].is<double>()) target[i] = values[i].as<double>();
+    }
+}
+
+void apply_output(Output& output, JsonObjectConst status) {
+    if (status.isNull()) return;
+    switch (output.kind) {
+    case OutputKind::Switch:
+    case OutputKind::Dimmer:
+        if (status["value"].is<double>()) output.value = status["value"].as<double>() / output.scale;
+        break;
+    case OutputKind::Light:
+        if (JsonArrayConst leds = status["color_data"]; !leds.isNull()) {
+            output.value = 0;
+            for (JsonArrayConst led : leds) {
+                for (JsonVariantConst channel : led) output.value = std::max(output.value, channel | 0.0);
+            }
+        }
+        break;
+    default: assign_if_number(output.value, status["speed"]);
+    }
+}
+
+void apply_mesh(BedMesh& mesh, JsonObjectConst status) {
+    if (status.isNull()) return;
+    if (status["profile_name"].is<const char*>()) mesh.profile = status["profile_name"].as<const char*>();
+    if (JsonArrayConst rows = status["probed_matrix"]; !rows.isNull()) {
+        mesh.points.clear();
+        for (JsonArrayConst row : rows) {
+            std::vector<double> values;
+            for (JsonVariantConst value : row) values.push_back(value | 0.0);
+            if (!values.empty()) mesh.points.push_back(std::move(values));
+        }
+    }
+    if (JsonObjectConst profiles = status["profiles"]; !profiles.isNull()) {
+        mesh.profiles.clear();
+        for (JsonPairConst entry : profiles) mesh.profiles.emplace_back(entry.key().c_str());
+    }
+}
+
+std::size_t index(Axis axis) { return static_cast<std::size_t>(axis); }
+
 double clamp01(double value) { return std::clamp(value, 0.0, 1.0); }
 
 } // namespace
+
+void apply_objects(PrinterState& state, const std::vector<std::string>& objects) {
+    state.sensors.clear();
+    state.fan_speed.reset();
+    state.outputs.clear();
+    state.macros.clear();
+    state.has_load_macro = state.has_unload_macro = false;
+    state.mesh.reset();
+    for (const std::string& object : objects) {
+        constexpr std::string_view kMacro = "gcode_macro ";
+        if (object == "bed_mesh") state.mesh.emplace();
+        if (starts_with(object, kMacro)) {
+            std::string name = object.substr(kMacro.size());
+            for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            state.has_load_macro |= name == "LOAD_FILAMENT";
+            state.has_unload_macro |= name == "UNLOAD_FILAMENT";
+            if (is_user_macro(name)) state.macros.push_back({name, display_label(object), {}});
+        } else if (const auto kind = output_kind(object); kind && object.find(" _") == std::string::npos) {
+            Output output;
+            output.object = object;
+            if (*kind != OutputKind::PartFan) output.name = display_label(object);
+            output.kind = *kind;
+            output.known = *kind != OutputKind::Switch;
+            state.outputs.push_back(std::move(output));
+        }
+    }
+    std::sort(state.macros.begin(), state.macros.end(), [](const Macro& a, const Macro& b) { return a.name < b.name; });
+    const auto rank = [](const Output& o) {
+        return o.kind == OutputKind::PartFan ? 0 : o.kind == OutputKind::Automatic ? 2 : 1;
+    };
+    std::stable_sort(state.outputs.begin(), state.outputs.end(),
+                     [&](const Output& a, const Output& b) { return rank(a) < rank(b); });
+}
 
 void apply_status(PrinterState& state, JsonObjectConst status) {
     if (JsonObjectConst stats = status["print_stats"]; !stats.isNull()) {
@@ -105,6 +219,23 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
     apply_heater(state.extruder, status["extruder"]);
     apply_heater(state.bed, status["heater_bed"]);
     if (status["fan"]["speed"].is<double>()) state.fan_speed = status["fan"]["speed"].as<double>();
+    for (Output& output : state.outputs) apply_output(output, status[output.object]);
+    if (state.mesh) apply_mesh(*state.mesh, status["bed_mesh"]);
+    if (JsonObjectConst toolhead = status["toolhead"]; !toolhead.isNull()) {
+        if (toolhead["homed_axes"].is<const char*>()) {
+            const std::string_view homed = toolhead["homed_axes"].as<const char*>();
+            for (std::size_t i = 0; i < 3; ++i) state.motion.homed[i] = homed.find("xyz"[i]) != std::string_view::npos;
+        }
+        apply_axes(state.motion.minimum, toolhead["axis_minimum"]);
+        apply_axes(state.motion.maximum, toolhead["axis_maximum"]);
+    }
+    if (JsonObjectConst move = status["gcode_move"]; !move.isNull()) {
+        assign_if_number(state.speed_factor, move["speed_factor"]);
+        assign_if_number(state.flow_factor, move["extrude_factor"]);
+        assign_if_number(state.z_offset, move["homing_origin"][2]);
+        apply_axes(state.motion.toolhead, move["position"]);
+        apply_axes(state.motion.position, move["gcode_position"]);
+    }
     for (JsonPairConst entry : status) {
         const std::string_view object = entry.key().c_str();
         if (is_sensor(object)) apply_sensor(state.sensors, object, entry.value()["temperature"]);
@@ -129,18 +260,27 @@ FileMetadata parse_metadata(JsonObjectConst metadata) {
     }
     if (metadata["filament_type"].is<const char*>()) result.filament_type = metadata["filament_type"].as<const char*>();
 
-    // The smallest picture that still fills a card, else the largest there is.
-    constexpr int kCardWidth = 300;
-    int chosen = 0;
-    for (JsonObjectConst thumbnail : metadata["thumbnails"].as<JsonArrayConst>()) {
-        const int width = thumbnail["width"] | 0;
-        const char* path = thumbnail["relative_path"] | "";
-        const bool better = chosen < kCardWidth ? width > chosen : width >= kCardWidth && width < chosen;
-        if (*path != '\0' && better) {
-            chosen = width;
-            result.thumbnail = path;
+    if (metadata["layer_height"].is<double>()) result.layer_height = metadata["layer_height"];
+    if (metadata["first_layer_extr_temp"].is<double>()) result.extruder_temperature = metadata["first_layer_extr_temp"];
+    if (metadata["first_layer_bed_temp"].is<double>()) result.bed_temperature = metadata["first_layer_bed_temp"];
+
+    // The smallest picture that still fills the space, else the largest there is.
+    const auto thumbnail_for = [&](int space) {
+        std::string result_path;
+        int chosen = 0;
+        for (JsonObjectConst thumbnail : metadata["thumbnails"].as<JsonArrayConst>()) {
+            const int width = thumbnail["width"] | 0;
+            const char* path = thumbnail["relative_path"] | "";
+            const bool better = chosen < space ? width > chosen : width >= space && width < chosen;
+            if (*path != '\0' && better) {
+                chosen = width;
+                result_path = path;
+            }
         }
-    }
+        return result_path;
+    };
+    result.thumbnail = thumbnail_for(300);
+    result.small_thumbnail = thumbnail_for(64);
     return result;
 }
 
@@ -151,6 +291,54 @@ void apply_settings(PrinterState& state, JsonObjectConst settings) {
     };
     limit(state.extruder, "extruder");
     limit(state.bed, "heater_bed");
+    assign_if_number(state.min_extrude_temperature, settings["extruder"]["min_extrude_temp"]);
+
+    state.z_offset_home = settings["stepper_z"]["position_endstop"].is<double>() ||
+                                  settings["printer"]["kinematics"] == "delta"
+                              ? ZOffsetHome::Endstop
+                              : ZOffsetHome::None;
+    for (const char* probe : {"probe", "bltouch", "smart_effector", "dockable_probe", "beacon", "cartographer", "scanner",
+                              "probe_eddy_current", "load_cell_probe"}) {
+        if (!settings[probe].isNull()) state.z_offset_home = ZOffsetHome::Probe;
+    }
+
+    // Klipper lists the settings under lower-case names.
+    for (Output& output : state.outputs) {
+        JsonObjectConst section = settings[lower(output.object)];
+        if (section.isNull()) continue;
+        if (output.kind == OutputKind::Light) {
+            JsonVariantConst order = section["color_order"];
+            output.channels = order.is<JsonArrayConst>() ? order[0] | "RGB" : order | "RGBW";
+        }
+        if (output.known) continue;
+        output.known = true;
+        const double scale = section["scale"] | 1.0;
+        if (section["pwm"] | false) {
+            output.kind = OutputKind::Dimmer;
+            output.scale = scale > 0 ? scale : 1;
+            output.value /= output.scale;
+        }
+    }
+    for (Macro& macro : state.macros) {
+        const std::string_view description = settings["gcode_macro " + lower(macro.name)]["description"] | "";
+        if (description != "G-Code macro") macro.description = description;
+    }
+}
+
+std::optional<Spool> parse_spool(JsonObjectConst spool) {
+    if (!spool["id"].is<int>()) return std::nullopt;
+    Spool result;
+    result.id = spool["id"];
+    JsonObjectConst filament = spool["filament"];
+    result.name = filament["name"] | "";
+    result.vendor = filament["vendor"]["name"] | "";
+    result.material = filament["material"] | "";
+    const std::string hex = filament["color_hex"] | "";
+    if (hex.size() >= 6 && hex.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos) {
+        result.color = static_cast<std::uint32_t>(std::stoul(hex.substr(0, 6), nullptr, 16));
+    }
+    if (spool["remaining_weight"].is<double>()) result.remaining_grams = spool["remaining_weight"].as<double>();
+    return result;
 }
 
 std::optional<LastJob> parse_last_job(JsonObjectConst job) {
@@ -202,6 +390,41 @@ std::optional<double> filament_grams(const FileMetadata& metadata, double filame
 
 bool has_active_job(const PrinterState& state) {
     return state.job == JobState::Printing || state.job == JobState::Paused;
+}
+
+bool all_homed(const PrinterState& state) {
+    return std::all_of(state.motion.homed.begin(), state.motion.homed.end(), [](bool homed) { return homed; });
+}
+
+bool can_jog(const PrinterState& state, Axis axis) {
+    return state.job != JobState::Printing && state.job != JobState::Unknown && state.motion.homed[index(axis)];
+}
+
+double jog_distance(const PrinterState& state, Axis axis, double step, bool forward) {
+    const std::size_t i = index(axis);
+    const double at = state.motion.toolhead[i];
+    double room = step;
+    if (forward) {
+        if (state.motion.maximum[i]) room = std::min(room, *state.motion.maximum[i] - at);
+    } else {
+        if (state.motion.minimum[i]) room = std::min(room, at - *state.motion.minimum[i]);
+        if (axis == Axis::Z) room = std::min(room, state.motion.position[i]);
+    }
+    const double distance = std::floor(std::max(0.0, room) * 1000 + 1e-6) / 1000;
+    return forward ? distance : -distance;
+}
+
+double extrude_floor(const PrinterState& state) {
+    constexpr double kKlipperDefault = 170;
+    return state.min_extrude_temperature > 0 ? state.min_extrude_temperature : kKlipperDefault;
+}
+
+bool hot_enough(const PrinterState& state) {
+    return state.extruder.present && state.extruder.temperature >= extrude_floor(state);
+}
+
+bool can_extrude(const PrinterState& state) {
+    return state.job != JobState::Printing && state.job != JobState::Unknown && hot_enough(state);
 }
 
 double progress(const PrinterState& state) {

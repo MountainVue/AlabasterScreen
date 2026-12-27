@@ -4,12 +4,33 @@ namespace alabaster_screen::ui {
 
 namespace {
 constexpr std::size_t kMaxDigits = 3;
+
+void go(Navigation& navigation, Page page) {
+    navigation.page = page;
+    navigation.overlay = Overlay::None;
+    navigation.keypad.reset();
+}
+
+} // namespace
+
+Page parent(Page page) {
+    switch (page) {
+    case Page::Tune: return Page::Home;
+    case Page::Spools: return Page::Filament;
+    case Page::FileDetails:
+    case Page::Folders: return Page::Files;
+    case Page::Outputs:
+    case Page::Macros:
+    case Page::BedMesh: return Page::More;
+    case Page::MeshProfiles: return Page::BedMesh;
+    default: return page;
+    }
 }
 
 bool navigate(Navigation& navigation, Action action, int argument) {
     switch (action) {
     case Action::ShowPage:
-        navigation = {static_cast<Page>(argument), Overlay::None, std::nullopt};
+        go(navigation, static_cast<Page>(argument));
         return true;
     case Action::Cancel: navigation.overlay = Overlay::ConfirmCancel; return true;
     case Action::PrintAgain: navigation.overlay = Overlay::ConfirmStart; return true;
@@ -17,12 +38,15 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::Back:
         if (navigation.overlay != Overlay::None) {
             navigation.overlay = Overlay::None;
-        } else {
+        } else if (navigation.keypad) {
             navigation.keypad.reset();
+        } else {
+            navigation.page = parent(navigation.page);
         }
         return true;
     case Action::EditTarget:
-        navigation = {Page::Heat, Overlay::None, Keypad{static_cast<HeaterId>(argument), {}}};
+        go(navigation, Page::Heat);
+        navigation.keypad = Keypad{static_cast<HeaterId>(argument), {}};
         return true;
     case Action::Digit:
         if (navigation.keypad) {
@@ -38,7 +62,23 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::SetBedTarget: navigation.keypad.reset(); return false;
     case Action::ConfirmStart:
     case Action::ConfirmCancel:
-    case Action::ConfirmEmergencyStop: navigation = {}; return false;
+    case Action::PrintFile:
+    case Action::ConfirmEmergencyStop: go(navigation, Page::Home); return false;
+    case Action::ChooseJogStep: navigation.choices.jog_step = static_cast<std::size_t>(argument); return true;
+    case Action::ChooseExtrudeLength:
+        navigation.choices.extrude_length = static_cast<std::size_t>(argument);
+        return true;
+    case Action::ChangeFileOrder:
+        navigation.choices.file_order =
+            navigation.choices.file_order == FileOrder::Newest ? FileOrder::Name : FileOrder::Newest;
+        navigation.choices.file_rows = kFileRows;
+        return true;
+    case Action::ShowMoreFiles: navigation.choices.file_rows += kFileRows; return true;
+    case Action::DeleteFile: navigation.overlay = Overlay::ConfirmDeleteFile; return true;
+    case Action::ConfirmDeleteFile: go(navigation, Page::Files); return false;
+    case Action::ConfirmRunMacro: navigation.overlay = Overlay::None; return false;
+    case Action::ChooseSpool: go(navigation, Page::Filament); return false;
+    case Action::LoadMesh: go(navigation, Page::BedMesh); return false;
     default: return false;
     }
 }

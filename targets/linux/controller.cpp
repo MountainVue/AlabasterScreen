@@ -1,8 +1,10 @@
 #include "controller.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <utility>
 
 namespace alabaster_screen::app {
@@ -11,6 +13,7 @@ namespace {
 
 constexpr std::time_t kNoticeSeconds = 8;
 constexpr std::time_t kRefreshSeconds = 3;
+constexpr std::time_t kSettleSeconds = 3;
 
 std::string local_time(std::time_t time, const char* pattern) {
     std::tm parts{};
@@ -18,6 +21,10 @@ std::string local_time(std::time_t time, const char* pattern) {
     char text[32];
     return std::string(text, std::strftime(text, sizeof text, pattern, &parts));
 }
+
+std::string dial_key(ui::Dial dial) { return "dial " + std::to_string(static_cast<int>(dial)); }
+
+const char* date_format(const Strings& strings) { return std::string(strings.code()) == "nb" ? "%d.%m.%Y" : "%Y-%m-%d"; }
 
 bool same_day(std::time_t a, std::time_t b) { return local_time(a, "%F") == local_time(b, "%F"); }
 
@@ -32,42 +39,143 @@ Controller::Controller(Session& session, const PrinterEntry& printer, std::vecto
 
 void Controller::on_action(ui::Action action, int argument) {
     dirty_ = true;
-    if (!ui::navigate(navigation_, action, argument)) command(action, argument);
+    const ui::Page from = navigation_.page;
+    if (!open(action, argument) && !ui::navigate(navigation_, action, argument)) command(action, argument);
+    entered(from);
 }
 
-CommandResult Controller::track(ui::Action action) {
-    pending_ = action;
-    const unsigned id = ++command_id_;
-    return [this, action, id](const RpcError* error) {
-        if (id == command_id_) pending_.reset();
+bool Controller::open(ui::Action action, int argument) {
+    const auto place = static_cast<std::size_t>(argument);
+    switch (action) {
+    case ui::Action::OpenFile: {
+        const auto files = sorted_files(session_.folder(), navigation_.choices.file_order);
+        if (place < files.size()) {
+            navigation_.choices.file = files[place]->path;
+            navigation_.page = ui::Page::FileDetails;
+        }
+        return true;
+    }
+    case ui::Action::OpenFolder: {
+        const Folder& folder = session_.folder();
+        if (argument < 0) {
+            session_.browse(parent_folder(folder.path));
+        } else if (place < folder.folders.size()) {
+            session_.browse((folder.path.empty() ? "" : folder.path + "/") + folder.folders[place]);
+        }
+        navigation_.choices.file_rows = ui::kFileRows;
+        navigation_.page = ui::Page::Files;
+        return true;
+    }
+    case ui::Action::RunMacro:
+        if (place < session_.state().macros.size()) {
+            navigation_.choices.macro = session_.state().macros[place].name;
+            navigation_.overlay = ui::Overlay::ConfirmRunMacro;
+        }
+        return true;
+    default: return false;
+    }
+}
+
+void Controller::entered(ui::Page from) {
+    const ui::Page page = navigation_.page;
+    if (page == from) return;
+    if (page == ui::Page::Files && ui::parent(from) != ui::Page::Files) session_.browse(session_.folder().path);
+    if (page == ui::Page::Filament || page == ui::Page::FileDetails) session_.fetch_spoolman();
+    if (page == ui::Page::Spools) session_.fetch_spools();
+}
+
+bool Controller::is_pending(ui::Action action) const {
+    return std::any_of(pending_.begin(), pending_.end(), [&](const ui::Command& c) { return c.action == action; });
+}
+
+void Controller::show_notice(std::string text) {
+    notice_ = std::move(text);
+    notice_until_ = now_ + kNoticeSeconds;
+}
+
+void Controller::report(ui::Action action, const RpcError& error) {
+    // A restart or an emergency stop takes the connection down with it.
+    const bool lost = error.code == RpcClient::kConnectionLostCode || error.code == RpcClient::kNotSentCode;
+    const bool expected = action == ui::Action::ConfirmEmergencyStop || action == ui::Action::FirmwareRestart ||
+                          action == ui::Action::RestartKlipper;
+    std::cerr << "command failed: " << error.message << "\n";
+    if (expected && error.code == RpcClient::kConnectionLostCode) return;
+    show_notice(lost ? strings_(Text::CommandLost) : error.message.substr(0, error.message.find('\n')));
+}
+
+CommandResult Controller::track(ui::Action action, int argument) {
+    const ui::Command tracked{action, argument};
+    pending_.push_back(tracked);
+    return [this, tracked](const RpcError* error) {
+        const auto found = std::find(pending_.begin(), pending_.end(), tracked);
+        if (found != pending_.end()) pending_.erase(found);
         dirty_ = true;
-        if (error == nullptr) return;
-        // A restart or an emergency stop takes the connection down with it.
-        const bool lost = error->code == RpcClient::kConnectionLostCode || error->code == RpcClient::kNotSentCode;
-        const bool expected = action == ui::Action::ConfirmEmergencyStop || action == ui::Action::FirmwareRestart ||
-                              action == ui::Action::RestartKlipper;
-        std::cerr << "command failed: " << error->message << "\n";
-        if (lost && expected && error->code == RpcClient::kConnectionLostCode) return;
-        notice_ = lost ? strings_(Text::CommandLost) : error->message.substr(0, error->message.find('\n'));
-        notice_until_ = now_ + kNoticeSeconds;
+        if (error != nullptr) {
+            report(tracked.action, *error);
+        } else if (tracked.action == ui::Action::KeepZOffset) {
+            show_notice(strings_(Text::ZOffsetKept));
+        }
     };
 }
 
+void Controller::turn(const std::string& key, Turn next) {
+    Turn& turn = turns_[key];
+    next.in_flight = turn.in_flight;
+    turn = std::move(next);
+    if (!turn.in_flight) send_turn(key);
+}
+
+void Controller::send_turn(const std::string& key) {
+    Turn& turn = turns_[key];
+    turn.in_flight = true;
+    const double sent = turn.wanted;
+    const auto send = turn.send;
+    send(sent, [this, key, sent](const RpcError* error) {
+        const auto found = turns_.find(key);
+        if (found == turns_.end()) return;
+        dirty_ = true;
+        if (error != nullptr) {
+            turns_.erase(found);
+            report(ui::Action::TurnDial, *error);
+        } else if (found->second.wanted != sent) {
+            send_turn(key);
+        } else {
+            found->second.in_flight = false;
+            found->second.settled_by = now_ + kSettleSeconds;
+        }
+    });
+}
+
+/** Klipper reports a fan or a pin once the move it belongs to has run, a little after its answer. */
+void Controller::drop_settled_turns() {
+    for (auto it = turns_.begin(); it != turns_.end();) {
+        const Turn& turn = it->second;
+        const double tolerance = it->first == dial_key(ui::Dial::ZOffset) ? 0.0004 : 0.004;
+        const bool settled = !turn.in_flight && (now_ >= turn.settled_by ||
+                                                 std::abs(turn.reported() - turn.wanted) < tolerance);
+        it = settled ? turns_.erase(it) : std::next(it);
+        dirty_ |= settled;
+    }
+}
+
+const GcodeFile* Controller::chosen_file() const { return find_file(session_.folder(), navigation_.choices.file); }
+
 void Controller::command(ui::Action action, int argument) {
     using ui::Action;
+    const PrinterState& state = session_.state();
+    const bool active = has_active_job(state);
+    const auto place = static_cast<std::size_t>(argument);
+    // The screen draws these rules too. They are checked again here because a tap must never outrun them.
     switch (action) {
     case Action::Pause: session_.pause(track(action)); break;
     case Action::Resume: session_.resume(track(action)); break;
     case Action::ConfirmCancel: session_.cancel(track(action)); break;
     case Action::ConfirmStart:
-        if (const auto job = finished_job(session_.state()); job && !has_active_job(session_.state())) {
-            session_.start(job->filename, track(action));
-        }
+        if (const auto job = finished_job(state); job && !active) session_.start(job->filename, track(action));
         break;
     case Action::Preset:
-        if (argument >= 0 && static_cast<std::size_t>(argument) < presets_.size()) {
-            const Preset& preset = presets_[static_cast<std::size_t>(argument)];
-            session_.set_targets(preset.extruder, preset.bed, track(action));
+        if (place < presets_.size()) {
+            session_.set_targets(presets_[place].extruder, presets_[place].bed, track(action, argument));
         }
         break;
     case Action::Cooldown: session_.cooldown(track(action)); break;
@@ -76,6 +184,120 @@ void Controller::command(ui::Action action, int argument) {
     case Action::FirmwareRestart: session_.firmware_restart(track(action)); break;
     case Action::RestartKlipper: session_.restart_klipper(track(action)); break;
     case Action::ConfirmEmergencyStop: session_.emergency_stop(track(action)); break;
+
+    case Action::Jog: {
+        const auto axis = static_cast<Axis>(argument / 2);
+        if (is_pending(Action::Jog) || !can_jog(state, axis)) break;
+        session_.jog(axis, ui::kJogSteps[navigation_.choices.jog_step], argument % 2 == 1, track(action));
+        break;
+    }
+    case Action::HomeAxes: {
+        if (active) break;
+        const auto axes = static_cast<ui::HomeAxes>(argument);
+        session_.home(axes == ui::HomeAxes::XY ? "XY" : axes == ui::HomeAxes::Z ? "Z" : "", track(action, argument));
+        break;
+    }
+    case Action::MotorsOff:
+        if (!active) session_.motors_off(track(action));
+        break;
+
+    case Action::LoadFilament:
+        if (can_extrude(state) && state.has_load_macro) session_.run_macro("LOAD_FILAMENT", track(action));
+        break;
+    case Action::UnloadFilament:
+        if (can_extrude(state) && state.has_unload_macro) session_.run_macro("UNLOAD_FILAMENT", track(action));
+        break;
+    case Action::Extrude:
+    case Action::Retract: {
+        if (is_pending(Action::Extrude) || is_pending(Action::Retract) || !can_extrude(state)) break;
+        const int length = ui::kExtrudeLengths[navigation_.choices.extrude_length];
+        session_.extrude(action == Action::Extrude ? length : -length, track(action));
+        break;
+    }
+    case Action::ChooseSpool:
+        if (argument < 0) {
+            session_.set_spool(std::nullopt, track(action, argument));
+        } else if (place < session_.spools().size()) {
+            session_.set_spool(session_.spools()[place].id, track(action, argument));
+        }
+        break;
+
+    case Action::TurnDial: {
+        const auto dial = static_cast<ui::Dial>(argument / 2);
+        if (dial == ui::Dial::ZOffset && !state.motion.homed[2]) break;
+        const std::string key = dial_key(dial);
+        const auto turned = turns_.find(key);
+        const double value = turned != turns_.end() ? turned->second.wanted : dial_value(state, dial);
+        Turn next;
+        next.wanted = ui::turn_dial(dial, value, argument % 2 == 1);
+        next.reported = [this, dial] { return ui::dial_value(session_.state(), dial); };
+        next.send = [this, dial](double wanted, CommandResult done) {
+            const int percent = static_cast<int>(std::lround(wanted * 100));
+            switch (dial) {
+            case ui::Dial::Speed: session_.set_speed_factor(percent, std::move(done)); break;
+            case ui::Dial::Flow: session_.set_flow_factor(percent, std::move(done)); break;
+            case ui::Dial::ZOffset: session_.set_z_offset(wanted, std::move(done)); break;
+            case ui::Dial::PartFan:
+                session_.set_output({"fan", "", OutputKind::PartFan, 0, 1, "", true}, wanted, std::move(done));
+                break;
+            }
+        };
+        turn(key, std::move(next));
+        break;
+    }
+    case Action::KeepZOffset: session_.keep_z_offset(track(action)); break;
+    case Action::TurnOutput:
+    case Action::ToggleOutput: {
+        const bool toggle = action == Action::ToggleOutput;
+        const std::size_t which = toggle ? place : place / 2;
+        if (which >= state.outputs.size() || !state.outputs[which].known) break;
+        const Output output = state.outputs[which];
+        const auto turned = turns_.find(output.object);
+        const double value = turned != turns_.end() ? turned->second.wanted : output.value;
+        Turn next;
+        next.wanted = toggle ? (value > 0 ? 0 : 1)
+                             : std::clamp(std::round((value + (argument % 2 == 1 ? 0.1 : -0.1)) * 100) / 100, 0.0, 1.0);
+        next.reported = [this, object = output.object] {
+            for (const Output& o : session_.state().outputs) {
+                if (o.object == object) return o.value;
+            }
+            return 0.0;
+        };
+        next.send = [this, output](double wanted, CommandResult done) {
+            session_.set_output(output, wanted, std::move(done));
+        };
+        turn(output.object, std::move(next));
+        break;
+    }
+
+    case Action::PrintFile:
+        if (chosen_file() != nullptr && !active) session_.start(navigation_.choices.file, track(action));
+        break;
+    case Action::ConfirmDeleteFile:
+        if (chosen_file() != nullptr && !(active && state.filename == navigation_.choices.file)) {
+            session_.delete_file(navigation_.choices.file, track(action));
+        }
+        break;
+
+    case Action::ConfirmRunMacro:
+        for (std::size_t i = 0; i < state.macros.size(); ++i) {
+            if (state.macros[i].name != navigation_.choices.macro) continue;
+            session_.run_macro(state.macros[i].name, track(Action::RunMacro, static_cast<int>(i)));
+            break;
+        }
+        break;
+
+    case Action::CalibrateMesh:
+        if (!active) session_.calibrate_mesh(track(action));
+        break;
+    case Action::LoadMesh:
+        if (active || !state.mesh) break;
+        if (argument < 0) {
+            session_.clear_mesh(track(action, argument));
+        } else if (place < state.mesh->profiles.size()) {
+            session_.load_mesh(state.mesh->profiles[place], track(action, argument));
+        }
+        break;
     default: break;
     }
 }
@@ -88,17 +310,62 @@ void Controller::drop_stale_dialogs() {
         (navigation_.overlay == ui::Overlay::ConfirmStart && active)) {
         navigation_.overlay = ui::Overlay::None;
     }
+    if (navigation_.page == ui::Page::Tune && session_.availability() == Availability::Ready && !active) {
+        navigation_.page = ui::Page::Home;
+    }
+    if (navigation_.page == ui::Page::FileDetails && session_.folder().loaded && chosen_file() == nullptr) {
+        navigation_.page = ui::Page::Files;
+        navigation_.overlay = ui::Overlay::None;
+    }
+}
+
+void Controller::update_row_pictures() {
+    if (row_download_.valid()) {
+        if (row_download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        ui::Thumbnail& picture = row_pictures_[row_key_];
+        if (const auto png = row_download_.get()) {
+            picture = ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(png->data()), png->size())
+                          .scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+        }
+        dirty_ = true;
+    }
+    if (navigation_.page != ui::Page::Files || session_.availability() == Availability::MoonrakerReconnecting) return;
+    int rows = navigation_.choices.file_rows;
+    for (const GcodeFile* file : sorted_files(session_.folder(), navigation_.choices.file_order)) {
+        if (rows-- <= 0) return;
+        const std::string key = ui::row_picture_key(*file);
+        if (file->metadata.small_thumbnail.empty() || row_pictures_.count(key)) continue;
+        row_key_ = key;
+        row_download_ = fetch_(beside(file->path, file->metadata.small_thumbnail));
+        return;
+    }
+}
+
+std::string Controller::describe_time(double time) const {
+    const auto at = static_cast<std::time_t>(time);
+    if (same_day(at, now_)) return std::string(strings_(Text::Today)) + " " + local_time(at, "%H:%M");
+    // Noon today, less a day, is yesterday whatever the clocks did in between.
+    std::tm noon{};
+    localtime_r(&now_, &noon);
+    noon.tm_hour = 12;
+    noon.tm_mday -= 1;
+    noon.tm_isdst = -1;
+    if (same_day(at, std::mktime(&noon))) return strings_(Text::Yesterday);
+    return local_time(at, date_format(strings_));
 }
 
 void Controller::update_thumbnail() {
     const PrinterState& state = session_.state();
     std::string path;
-    if (has_active_job(state)) {
+    if (navigation_.page == ui::Page::FileDetails) {
+        const GcodeFile* file = chosen_file();
+        if (file != nullptr && !file->metadata.thumbnail.empty()) path = beside(file->path, file->metadata.thumbnail);
+    } else if (has_active_job(state)) {
         if (state.metadata && !state.metadata->thumbnail.empty()) {
-            path = state.filename.substr(0, state.filename.rfind('/') + 1) + state.metadata->thumbnail;
+            path = beside(state.filename, state.metadata->thumbnail);
         }
     } else if (const auto job = finished_job(state); job && !job->metadata.thumbnail.empty()) {
-        path = job->filename.substr(0, job->filename.rfind('/') + 1) + job->metadata.thumbnail;
+        path = beside(job->filename, job->metadata.thumbnail);
     }
 
     if (thumbnail_download_.valid()) {
@@ -142,6 +409,8 @@ void Controller::tick(std::time_t now) {
         dirty_ = true;
     }
     update_thumbnail();
+    update_row_pictures();
+    drop_settled_turns();
     if (!dirty_) return;
     dirty_ = false;
     drop_stale_dialogs();
@@ -167,12 +436,22 @@ void Controller::show(std::time_t now) {
     if (state.last_job && state.last_job->end_time) {
         const auto ended = static_cast<std::time_t>(*state.last_job->end_time);
         view.last_job_today = same_day(ended, now);
-        const char* date = std::string(strings_.code()) == "nb" ? "%d.%m.%Y" : "%Y-%m-%d";
-        view.last_job_time = local_time(ended, view.last_job_today ? "%H:%M" : date);
+        view.last_job_time = local_time(ended, view.last_job_today ? "%H:%M" : date_format(strings_));
     }
     view.temperatures = &session_.temperatures();
     view.thumbnail = thumbnail_.empty() ? nullptr : &thumbnail_;
     view.pending = pending_;
+    view.choices = navigation_.choices;
+    view.folder = &session_.folder();
+    view.spools = &session_.spools();
+    view.row_pictures = &row_pictures_;
+    view.describe_time = [this](double time) { return describe_time(time); };
+    for (ui::Dial dial : {ui::Dial::Speed, ui::Dial::Flow, ui::Dial::PartFan, ui::Dial::ZOffset}) {
+        if (const auto found = turns_.find(dial_key(dial)); found != turns_.end()) {
+            view.wanted_dials[dial] = found->second.wanted;
+        }
+    }
+    for (const auto& [key, turn] : turns_) view.wanted_outputs[key] = turn.wanted;
     view.notice = notice_;
     profile_.show(view);
 }

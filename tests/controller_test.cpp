@@ -46,9 +46,31 @@ struct App {
         controller.tick(++now);
     }
 
+    /** Klipper with something of everything, homed and hot. */
+    void equipped(const char* job, const char* homed = "xyz") {
+        transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_ready"})");
+        transport.respond("printer.objects.list", R"({"objects":["fan","output_pin light","neopixel bar","bed_mesh",
+            "gcode_macro LOAD_FILAMENT","gcode_macro PARK"]})");
+        transport.respond("printer.objects.query",
+                          R"({"status":{"configfile":{"settings":{"probe":{},"output_pin light":{},
+                              "neopixel bar":{"color_order":["GRB"]}}}}})");
+        transport.respond("printer.objects.subscribe", std::string(R"({"status":{"webhooks":{"state":"ready"},
+            "print_stats":{"state":")") + job + R"(","filename":"a.gcode"},"fan":{"speed":0.4},
+            "extruder":{"temperature":240,"target":240},"output_pin light":{"value":1},
+            "toolhead":{"homed_axes":")" + homed + R"(","axis_minimum":[0,0,-2,0],"axis_maximum":[300,300,300,0]},
+            "gcode_move":{"speed_factor":1,"extrude_factor":1,"homing_origin":[0,0,0,0],
+                          "position":[100,100,5,0],"gcode_position":[100,100,5,0]},
+            "bed_mesh":{"profile_name":"","probed_matrix":[[]],"profiles":{"cold":{}}}}})");
+        controller.tick(++now);
+        transport.sent.clear();
+    }
+
+    std::string script() { return transport.last("printer.gcode.script")["params"]["script"] | ""; }
+
     bool sent(const char* method) { return !transport.last(method).isNull(); }
 };
 
+constexpr int kUp = 1;
 constexpr const char* kPrinting = R"({"state":"printing","filename":"dir/part.gcode"})";
 constexpr const char* kStandby = R"({"state":"standby","filename":""})";
 
@@ -64,10 +86,10 @@ TEST_CASE("cancelling asks first, and only the answer reaches the printer") {
     app.controller.on_action(Action::ConfirmCancel, 0);
     app.controller.tick(app.now);
     CHECK(app.sent("printer.print.cancel"));
-    CHECK(app.profile.view.pending == Action::ConfirmCancel);
+    CHECK(app.profile.view.is_pending(Action::ConfirmCancel));
     app.transport.respond("printer.print.cancel", "\"ok\"");
     app.controller.tick(app.now);
-    CHECK_FALSE(app.profile.view.pending.has_value());
+    CHECK(app.profile.view.pending.empty());
 }
 
 TEST_CASE("an unanswered question does not come back for another print") {
@@ -115,7 +137,7 @@ TEST_CASE("a command cut off by a lost connection is reported and not sent again
     app.controller.on_action(Action::Pause, 0);
     app.transport.close();
     app.controller.tick(app.now);
-    CHECK_FALSE(app.profile.view.pending.has_value());
+    CHECK(app.profile.view.pending.empty());
     CHECK(app.profile.view.notice == app.strings(Text::CommandLost));
     CHECK(app.profile.view.availability == Availability::MoonrakerReconnecting);
 }
@@ -133,4 +155,127 @@ TEST_CASE("Klipper's reason is fetched when it had already failed") {
 
 TEST_CASE("file names are escaped in URLs") {
     CHECK(app::gcode_url("a b/ø#1.png") == "/server/files/gcodes/a%20b/%C3%B8%231.png");
+}
+
+TEST_CASE("one press moves once, and the next one waits for the new position") {
+    App app;
+    app.equipped("standby");
+    const int z_down = 2 * static_cast<int>(Axis::Z);
+    app.controller.on_action(Action::Jog, z_down);
+    CHECK(app.script() == "SAVE_GCODE_STATE NAME=_alabaster_screen_move\nG91\nG1 Z-5 F600\n"
+                          "RESTORE_GCODE_STATE NAME=_alabaster_screen_move");
+    app.controller.on_action(Action::Jog, z_down);
+    CHECK(app.transport.sent.size() == 1);
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+    app.controller.on_action(Action::Jog, z_down);
+    CHECK(app.transport.sent.size() == 2);
+    app.transport.respond("printer.objects.query",
+                          R"({"status":{"gcode_move":{"position":[100,100,0,0],"gcode_position":[100,100,0,0]}}})");
+    app.controller.on_action(Action::Jog, z_down);
+    CHECK(app.transport.sent.size() == 2);
+    app.controller.on_action(Action::Jog, z_down + kUp);
+    CHECK(app.script().find("G1 Z10 F600") != std::string::npos);
+}
+
+TEST_CASE("what a loaded print forbids is never sent, whatever the screen drew") {
+    for (const char* job : {"paused", "printing"}) {
+        App app;
+        app.equipped(job);
+        for (const auto& [action, argument] : std::initializer_list<std::pair<Action, int>>{
+                 {Action::HomeAxes, 0}, {Action::HomeAxes, 2}, {Action::MotorsOff, 0}, {Action::CalibrateMesh, 0},
+                 {Action::LoadMesh, 0}, {Action::LoadMesh, -1}}) {
+            app.controller.on_action(action, argument);
+        }
+        CHECK(app.transport.sent.empty());
+    }
+    App app;
+    app.equipped("printing");
+    for (Action action : {Action::Jog, Action::Extrude, Action::Retract, Action::LoadFilament}) {
+        app.controller.on_action(action, 0);
+    }
+    CHECK(app.transport.sent.empty());
+}
+
+TEST_CASE("homing, extruding and the mesh send Klipper's own commands") {
+    App app;
+    app.equipped("standby", "x");
+    app.controller.on_action(Action::HomeAxes, static_cast<int>(ui::HomeAxes::XY));
+    CHECK(app.script() == "G28 X Y\nM400");
+    app.controller.on_action(Action::Jog, 2 * static_cast<int>(Axis::Y) + kUp);
+    CHECK(app.script() == "G28 X Y\nM400");
+    app.controller.on_action(Action::Retract, 0);
+    CHECK(app.script().find("M83\nG1 E-25 F300\n") != std::string::npos);
+    app.controller.on_action(Action::CalibrateMesh, 0);
+    CHECK(app.script() == "G28\nBED_MESH_CALIBRATE");
+    app.controller.on_action(Action::LoadMesh, 0);
+    CHECK(app.script() == "BED_MESH_PROFILE LOAD=\"cold\"");
+}
+
+TEST_CASE("quick presses on a dial add up, and only the last value follows the first") {
+    App app;
+    app.equipped("printing");
+    const int faster = 2 * static_cast<int>(ui::Dial::Speed) + kUp;
+    for (int i = 0; i < 4; ++i) app.controller.on_action(Action::TurnDial, faster);
+    CHECK(app.transport.sent.size() == 1);
+    CHECK(app.script() == "M220 S105");
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.wanted_dials[ui::Dial::Speed] == doctest::Approx(1.2));
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+    CHECK(app.script() == "M220 S120");
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+    CHECK(app.transport.sent.size() == 2);
+    app.transport.receive(
+        R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"gcode_move":{"speed_factor":1.2}},1]})");
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.wanted_dials.empty());
+
+    app.controller.on_action(Action::TurnDial, 2 * static_cast<int>(ui::Dial::ZOffset));
+    CHECK(app.script() == "SET_GCODE_OFFSET Z=-0.005 MOVE=1");
+}
+
+TEST_CASE("outputs are switched the way each kind needs") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ToggleOutput, 1);
+    CHECK(app.script() == "SET_PIN PIN=light VALUE=0");
+    app.controller.on_action(Action::ToggleOutput, 2);
+    CHECK(app.script() == "SET_LED LED=\"bar\" RED=1 GREEN=1 BLUE=1 SYNC=0");
+    app.controller.on_action(Action::TurnOutput, kUp);
+    CHECK(app.script() == "M106 S128");
+}
+
+TEST_CASE("a macro runs only after it is confirmed") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::RunMacro, 1);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmRunMacro);
+    CHECK(app.transport.sent.empty());
+    app.controller.on_action(Action::ConfirmRunMacro, 0);
+    CHECK(app.script() == "PARK");
+}
+
+TEST_CASE("files are listed, opened, printed and deleted by name") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Files));
+    CHECK(app.transport.last("server.files.get_directory")["params"]["path"] == "gcodes");
+    app.transport.respond("server.files.get_directory",
+                          R"({"dirs":[{"dirname":"sub"}],"files":[{"filename":"old.gcode","modified":1},
+                              {"filename":"new.gcode","modified":2},{"filename":"notes.txt","modified":3}]})");
+    app.controller.on_action(Action::OpenFile, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.choices.file == "new.gcode");
+
+    app.controller.on_action(Action::DeleteFile, 0);
+    CHECK_FALSE(app.sent("server.files.delete_file"));
+    app.controller.on_action(Action::ConfirmDeleteFile, 0);
+    CHECK(app.transport.last("server.files.delete_file")["params"]["path"] == "gcodes/new.gcode");
+
+    app.controller.on_action(Action::OpenFolder, 0);
+    CHECK(app.transport.last("server.files.get_directory")["params"]["path"] == "gcodes/sub");
+    app.transport.respond("server.files.get_directory", R"({"files":[{"filename":"in.gcode","modified":1}]})");
+    app.controller.on_action(Action::OpenFile, 0);
+    app.controller.on_action(Action::PrintFile, 0);
+    CHECK(app.transport.last("printer.print.start")["params"]["filename"] == "sub/in.gcode");
 }

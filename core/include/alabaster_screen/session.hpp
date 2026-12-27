@@ -1,5 +1,6 @@
 #pragma once
 
+#include "alabaster_screen/files.hpp"
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/rpc_client.hpp"
 #include "alabaster_screen/temperature_history.hpp"
@@ -44,6 +45,10 @@ public:
     const PrinterState& state() const { return state_; }
     const TemperatureHistory& temperatures() const { return temperatures_; }
     Availability availability() const { return availability_; }
+    /** The folder last asked for with `browse`. */
+    const Folder& folder() const { return folder_; }
+    /** Spoolman's spools, once `fetch_spools` has been answered. */
+    const std::vector<Spool>& spools() const { return spools_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
@@ -72,6 +77,36 @@ public:
     /** Returns a finished job's printer to Ready. */
     void clear_job(CommandResult done);
 
+    /** `axes` is "XY", "Z" and so on; empty homes them all. Answered when the machine has stopped. */
+    void home(const std::string& axes, CommandResult done);
+    /** Moves by up to `step` mm, see `jog_distance`. Answered once `state()` has the new position. */
+    void jog(Axis axis, double step, bool forward, CommandResult done);
+    void motors_off(CommandResult done);
+    /** Millimetres of filament; negative retracts. */
+    void extrude(double length, CommandResult done);
+    void set_speed_factor(int percent, CommandResult done);
+    void set_flow_factor(int percent, CommandResult done);
+    void set_z_offset(double offset, CommandResult done);
+    /** Makes the live Z offset part of the configuration Klipper writes at the next `SAVE_CONFIG`. */
+    void keep_z_offset(CommandResult done);
+    /** `value` is 0-1; lights and switches are on above 0. */
+    void set_output(const Output& output, double value, CommandResult done);
+    void run_macro(const std::string& name, CommandResult done);
+    /** Homes first when needed. */
+    void calibrate_mesh(CommandResult done);
+    void load_mesh(const std::string& profile, CommandResult done);
+    void clear_mesh(CommandResult done);
+
+    /** Lists a folder below `gcodes`, and keeps the list current until another is asked for. */
+    void browse(const std::string& path);
+    void delete_file(const std::string& path, CommandResult done);
+
+    /** Reads the loaded spool again; Spoolman does not announce how much is left. */
+    void fetch_spoolman();
+    void fetch_spools();
+    /** No id: no spool is loaded. */
+    void set_spool(std::optional<int> id, CommandResult done);
+
 private:
     void on_open();
     void on_close();
@@ -79,6 +114,8 @@ private:
     void query_server();
     void discover_and_subscribe();
     void subscribe(const std::vector<std::string>& sensors);
+    void fetch_folder();
+    void fetch_active_spool(std::optional<int> id);
     void fetch_klippy_message();
     void fetch_limits();
     void fetch_temperature_store();
@@ -89,6 +126,7 @@ private:
     void klippy_state_changed();
     void gcode(const std::string& script, CommandResult done);
     void command(const char* method, CommandResult done);
+    void command(const char* method, const JsonDocument& params, CommandResult done);
     void changed();
 
     Transport& transport_;
@@ -98,6 +136,9 @@ private:
     TemperatureHistory temperatures_;
     Availability availability_ = Availability::MoonrakerConnecting;
     std::string hostname_;
+    Folder folder_;
+    bool browsing_ = false;
+    std::vector<Spool> spools_;
     bool reached_ = false;
     std::uint32_t connection_ = 0;
     std::function<void()> on_change_;
