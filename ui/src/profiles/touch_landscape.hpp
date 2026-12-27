@@ -29,6 +29,7 @@ public:
 
     void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) override;
     void show(const ScreenView& view) override;
+    void show_build(const BuildLog& log) override;
 
 private:
     const Picture* picture(const Thumbnail* source, int width, int height);

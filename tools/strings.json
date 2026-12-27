@@ -144,6 +144,14 @@
       "en": "{heater} target",
       "nb": "Mål for {heater}"
     },
+    "buildingTitle": {
+      "en": "Updating AlabasterScreen",
+      "nb": "Oppdaterer AlabasterScreen"
+    },
+    "buildingDetail": {
+      "en": "This can take a few minutes.",
+      "nb": "Dette kan ta noen minutter."
+    },
     "currentTemperature": {
       "en": "Now",
       "nb": "Nå"

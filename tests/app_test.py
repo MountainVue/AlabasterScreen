@@ -160,6 +160,18 @@ class AppTest(unittest.TestCase):
         self.assertEqual(moonraker.websockets, 2)
         self.assertEqual(moonraker.methods.count("printer.objects.subscribe"), 2)
 
+    def test_it_shows_a_build_until_the_build_ends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = pathlib.Path(folder) / "screen.png"
+            app = subprocess.Popen([APP, "--build-log", "/dev/stdin", "--screenshot", image], stdin=subprocess.PIPE)
+            app.stdin.write(b"[ 40%] Building CXX object main.cpp.o\n")
+            app.stdin.flush()
+            time.sleep(0.5)
+            self.assertIsNone(app.poll())
+            app.stdin.close()
+            self.assertEqual(app.wait(timeout=5), 0)
+            self.assertTrue(image.read_bytes().startswith(b"\x89PNG"))
+
     def test_an_unknown_layout_is_an_error(self):
         result, _ = run(1, 1, "[main]\nscreen: nope\n")
         self.assertEqual(result.returncode, 1)

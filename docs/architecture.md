@@ -154,7 +154,10 @@ before turning it off, and it never uninstalls it.
 The update section is `type: git_repo`. Moonraker pulls the source, installs
 the packages in `scripts/system-dependencies.json` and restarts the service. It
 has no step for compiling, so `scripts/launch.sh`, which the service runs,
-compiles when the checkout is not the revision it last built. That runs at the
+compiles when the checkout is not the revision it last built. Meanwhile the
+previous version shows the percentage and the compiler's output
+(`--build-log`); without a usable one the output goes to the screen as plain
+text. The build runs at the
 lowest priority and leaves the previous version in place when it fails. The
 installer refuses to run during a print, and Moonraker refuses to update then.
 

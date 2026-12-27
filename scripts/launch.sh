@@ -30,6 +30,7 @@ parallel_jobs() {
 }
 
 compile() {
+    export LC_ALL=C
     # At the lowest priority, so Klipper keeps its timing.
     nice -n 19 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release \
         -DALABASTER_SCREEN_TESTS=OFF -DALABASTER_SCREEN_SIMULATOR=OFF &&
@@ -40,11 +41,28 @@ compile() {
         echo "$revision" >"$installed/revision"
 }
 
+# The previous version draws the progress. Where there is none, or it is too
+# old to know how, the output goes to the screen as plain text.
+compile_on_screen() {
+    exec 4<&0
+    compile 2>&1 4<&- | tee >(cat >&2) | {
+        { [ -x "$program" ] && "$program" --build-log /dev/fd/3 "$@" 3<&0 <&4; } ||
+            cat >/dev/tty || cat >/dev/null
+    }
+    local result=${PIPESTATUS[0]}
+    exec 4<&-
+    return "$result"
+}
+
+build() {
+    if [ -t 0 ]; then compile_on_screen "$@"; else compile; fi
+}
+
 revision="$(git -C "$root" rev-parse HEAD)"
 if [ ! -x "$program" ] || [ "$(cat "$installed/revision" 2>/dev/null)" != "$revision" ]; then
     if [ -t 0 ]; then chvt "$(tty | tr -dc '0-9')" 2>/dev/null || true; fi
     say "Building AlabasterScreen. This takes a few minutes."
-    if ! compile; then
+    if ! build "$@"; then
         if [ "${1:-}" = "--build-only" ] || [ ! -x "$program" ]; then
             say "AlabasterScreen could not be built."
             exit 1

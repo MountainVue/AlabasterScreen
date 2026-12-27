@@ -48,7 +48,7 @@ sudo systemctl enable --now KlipperScreen
 ```
 
 After an update the screen compiles the new version before it starts, which
-takes a few minutes.
+takes a few minutes. It shows how far it has come meanwhile.
 
 ## Settings
 

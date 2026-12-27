@@ -1,5 +1,6 @@
 #include "profiles/touch_landscape.hpp"
 
+#include "touch/build.hpp"
 #include "touch/screen.hpp"
 
 #include <iterator>
@@ -70,6 +71,14 @@ const lv_image_dsc_t* TouchLandscapeProfile::row_picture(const ScreenView& view,
         entry->second.color_image = describe(entry->second.color);
     }
     return &entry->second.color_image;
+}
+
+void TouchLandscapeProfile::show_build(const BuildLog& log) {
+    lv_display_t* display = lv_obj_get_display(screen_);
+    painter_->begin(screen_);
+    draw_build(*painter_, *strings_, log, lv_display_get_horizontal_resolution(display),
+               lv_display_get_vertical_resolution(display));
+    painter_->end();
 }
 
 void TouchLandscapeProfile::show(const ScreenView& view) {

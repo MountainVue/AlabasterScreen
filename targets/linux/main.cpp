@@ -3,8 +3,11 @@
 //   alabaster-screen [--config AlabasterScreen.conf]
 //   alabaster-screen --config ... --screenshot out.png [--size 800x480] [--seconds 5]
 //
+//   alabaster-screen --config ... --build-log /dev/fd/3
+//
 // The second form needs no screen: it connects, waits, and saves what the
-// screen would show.
+// screen would show. The third shows the output of a running build, read from
+// that file, until it ends; launch.sh uses it to compile an update.
 
 #include "controller.hpp"
 #include "hardware.hpp"
@@ -13,15 +16,19 @@
 
 #include "../common/png.hpp"
 
+#include "alabaster_screen/build_log.hpp"
 #include "alabaster_screen/config.hpp"
 #include "alabaster_screen/session.hpp"
 #include "alabaster_screen/text.hpp"
 #include "alabaster_screen/ui/profile.hpp"
 
+#include <fcntl.h>
 #include <lvgl.h>
 #include <poll.h>
+#include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +48,7 @@ namespace {
 struct Options {
     std::string config;
     std::string screenshot;
+    std::string build_log;
     int width = 800;
     int height = 480;
     int seconds = 5;
@@ -57,6 +65,8 @@ bool parse_args(int argc, char** argv, Options& options) {
             options.config = value;
         } else if (arg == "--screenshot") {
             options.screenshot = value;
+        } else if (arg == "--build-log") {
+            options.build_log = value;
         } else if (arg == "--size") {
             if (std::sscanf(value, "%dx%d", &options.width, &options.height) != 2) return false;
         } else if (arg == "--seconds") {
@@ -148,12 +158,37 @@ bool open_real_screen(const Config& config, Screen& screen) {
     return false;
 }
 
+/** False when the output cannot be read. */
+bool show_build(const std::string& path, ui::Profile& profile) {
+    const int output = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (output < 0) {
+        std::cerr << path << ": " << std::strerror(errno) << "\n";
+        return false;
+    }
+    BuildLog log;
+    bool ended = false;
+    while (!g_quit && !ended) {
+        profile.show_build(log);
+        lv_timer_handler();
+        pollfd wait{output, POLLIN, 0};
+        poll(&wait, 1, 100);
+        char buffer[4096];
+        const ssize_t size = read(output, buffer, sizeof buffer);
+        if (size > 0) log.add({buffer, static_cast<std::size_t>(size)});
+        ended = size == 0 || (size < 0 && errno != EAGAIN && errno != EINTR);
+    }
+    close(output);
+    profile.show_build(log);
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     Options options;
     if (!parse_args(argc, argv, options)) {
-        std::cerr << "usage: alabaster-screen [--config file] [--screenshot out.png [--size WxH] [--seconds n]]\n";
+        std::cerr << "usage: alabaster-screen [--config file] [--screenshot out.png [--size WxH] [--seconds n]]"
+                     " [--build-log file]\n";
         return 2;
     }
     const Config config = read_config(options.config);
@@ -172,13 +207,25 @@ int main(int argc, char** argv) {
     sigaction(SIGTERM, &action, nullptr);
     sigaction(SIGINT, &action, nullptr);
 
+    const auto save_screenshot = [&] {
+        lv_refr_now(screen.display);
+        if (write_png(options.screenshot, options.width, options.height, screen.pixels)) return true;
+        std::cerr << "could not write " << options.screenshot << "\n";
+        return false;
+    };
+
+    const auto profile = screen.profile->create();
+    if (!options.build_log.empty()) {
+        profile->attach(lv_display_get_screen_active(screen.display), strings, [](ui::Action, int) {});
+        return show_build(options.build_log, *profile) && (live || save_screenshot()) ? 0 : 1;
+    }
+
     app::WebSocket socket(printer.moonraker_host, printer.moonraker_port);
     ClientIdentity identity;
     identity.version = ALABASTER_SCREEN_VERSION;
     identity.api_key = printer.moonraker_api_key;
     Session session(socket, identity);
 
-    const auto profile = screen.profile->create();
     app::Controller controller(session, printer, config.presets, strings, *profile, [&](const std::string& path) {
         return std::async(std::launch::async, app::http_get, printer, app::gcode_url(path));
     });
@@ -195,12 +242,5 @@ int main(int argc, char** argv) {
         poll(&wait, 1, static_cast<int>(idle));
     }
 
-    if (!live) {
-        lv_refr_now(screen.display);
-        if (!write_png(options.screenshot, options.width, options.height, screen.pixels)) {
-            std::cerr << "could not write " << options.screenshot << "\n";
-            return 1;
-        }
-    }
-    return 0;
+    return live || save_screenshot() ? 0 : 1;
 }

@@ -22,6 +22,7 @@ FetchContent_MakeAvailable(ArduinoJson)
 
 # ---- core: Moonraker, printer state, config, strings. No UI, no platform. ----
 add_library(alabaster_screen_core
+  core/src/build_log.cpp
   core/src/config.cpp
   core/src/files.cpp
   core/src/printer_state.cpp
@@ -51,6 +52,7 @@ add_library(alabaster_screen_ui
   ui/src/dials.cpp
   ui/src/navigation.cpp
   ui/src/thumbnail.cpp
+  ui/src/touch/build.cpp
   ui/src/touch/painter.cpp
   ui/src/touch/screen.cpp
   ui/src/touch/home.cpp
@@ -98,6 +100,7 @@ if(ALABASTER_SCREEN_TESTS)
   enable_testing()
   add_executable(alabaster_screen_tests
     tests/main.cpp
+    tests/build_log_test.cpp
     tests/config_test.cpp
     tests/printer_state_test.cpp
     tests/rpc_client_test.cpp

@@ -87,6 +87,8 @@ enum class Text : std::uint16_t {
     Took,
     TookAndUsed,
     HeaterTarget,
+    BuildingTitle,
+    BuildingDetail,
     CurrentTemperature,
     TemperatureLimit,
     AboveLimit,

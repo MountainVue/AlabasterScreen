@@ -15,6 +15,7 @@ class RecordingProfile final : public ui::Profile {
 public:
     void attach(lv_obj_t*, const Strings&, ui::ActionHandler) override {}
     void show(const ui::ScreenView& shown) override { view = shown; }
+    void show_build(const BuildLog&) override {}
     ui::ScreenView view;
 };
 

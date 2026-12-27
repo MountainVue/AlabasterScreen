@@ -1,5 +1,6 @@
 #pragma once
 
+#include "alabaster_screen/build_log.hpp"
 #include "alabaster_screen/config.hpp"
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/session.hpp"
@@ -92,6 +93,8 @@ public:
     virtual ~Profile() = default;
     virtual void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) = 0;
     virtual void show(const ScreenView& view) = 0;
+    /** Shows the next version being compiled, in place of everything else. */
+    virtual void show_build(const BuildLog& log) = 0;
 };
 
 struct ProfileInfo {
