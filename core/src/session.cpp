@@ -60,12 +60,28 @@ void Session::query_server() {
         if (std::strcmp(klippy, "ready") == 0) {
             discover_and_subscribe();
         } else if (std::strcmp(klippy, "shutdown") == 0) {
+            fetch_klippy_message();
             set_availability(Availability::KlipperShutdown);
         } else if (std::strcmp(klippy, "error") == 0) {
+            fetch_klippy_message();
             set_availability(Availability::KlipperError);
         } else {
             set_availability(Availability::KlipperStarting);
         }
+    });
+}
+
+void Session::refresh() {
+    if (transport_.is_open() && reached_) query_server();
+}
+
+void Session::fetch_klippy_message() {
+    const std::uint32_t connection = connection_;
+    rpc_.call("printer.info", [this, connection](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr || connection != connection_) return;
+        if (result["hostname"].is<const char*>()) hostname_ = result["hostname"].as<const char*>();
+        if (result["state_message"].is<const char*>()) state_.klippy_message = result["state_message"].as<const char*>();
+        changed();
     });
 }
 

@@ -1,0 +1,206 @@
+// AlabasterScreen for a touchscreen on a Linux host.
+//
+//   alabaster-screen [--config AlabasterScreen.conf]
+//   alabaster-screen --config ... --screenshot out.png [--size 800x480] [--seconds 5]
+//
+// The second form needs no screen: it connects, waits, and saves what the
+// screen would show.
+
+#include "controller.hpp"
+#include "hardware.hpp"
+#include "http.hpp"
+#include "websocket.hpp"
+
+#include "../common/png.hpp"
+
+#include "alabaster_screen/config.hpp"
+#include "alabaster_screen/session.hpp"
+#include "alabaster_screen/text.hpp"
+#include "alabaster_screen/ui/profile.hpp"
+
+#include <lvgl.h>
+#include <poll.h>
+
+#include <algorithm>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace alabaster_screen;
+
+namespace {
+
+struct Options {
+    std::string config;
+    std::string screenshot;
+    int width = 800;
+    int height = 480;
+    int seconds = 5;
+};
+
+volatile std::sig_atomic_t g_quit = 0;
+
+bool parse_args(int argc, char** argv, Options& options) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (i + 1 >= argc) return false;
+        const char* value = argv[++i];
+        if (arg == "--config") {
+            options.config = value;
+        } else if (arg == "--screenshot") {
+            options.screenshot = value;
+        } else if (arg == "--size") {
+            if (std::sscanf(value, "%dx%d", &options.width, &options.height) != 2) return false;
+        } else if (arg == "--seconds") {
+            options.seconds = std::atoi(value);
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+Config read_config(const std::string& path) {
+    std::stringstream text;
+    if (!path.empty()) {
+        std::ifstream file(path);
+        if (file) {
+            text << file.rdbuf();
+        } else {
+            std::cerr << path << ": not readable, using the defaults\n";
+        }
+    }
+    Config config = parse_config(text.str());
+    for (const std::string& warning : config.warnings) std::cerr << path << ": " << warning << "\n";
+    return config;
+}
+
+std::string system_language() {
+    for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        const char* value = std::getenv(name);
+        if (value != nullptr && *value != '\0') return value;
+    }
+    return "en";
+}
+
+struct Screen {
+    lv_display_t* display = nullptr;
+    const ui::ProfileInfo* profile = nullptr;
+    std::unique_ptr<app::Touch> touch;
+    std::vector<std::uint32_t> pixels; // screenshots only
+};
+
+bool open_memory_screen(const Options& options, const Config& config, Screen& screen) {
+    const ui::ProfileChoice choice = ui::choose_profile({options.width, options.height}, config.screen);
+    if (choice.profile == nullptr) {
+        std::cerr << choice.reason << "\n";
+        return false;
+    }
+    lv_tick_set_cb([] {
+        timespec now{};
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        return static_cast<std::uint32_t>(now.tv_sec * 1000 + now.tv_nsec / 1000000);
+    });
+    screen.profile = choice.profile;
+    screen.pixels.resize(static_cast<std::size_t>(options.width) * options.height);
+    screen.display = lv_display_create(options.width, options.height);
+    lv_display_set_color_format(screen.display, LV_COLOR_FORMAT_XRGB8888);
+    lv_display_set_buffers(screen.display, screen.pixels.data(), nullptr,
+                           static_cast<std::uint32_t>(screen.pixels.size() * 4), LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(screen.display,
+                            [](lv_display_t* display, const lv_area_t*, std::uint8_t*) { lv_display_flush_ready(display); });
+    return true;
+}
+
+bool open_real_screen(const Config& config, Screen& screen) {
+    const auto framebuffers = app::find_framebuffers();
+    if (framebuffers.empty()) {
+        std::cerr << "no usable screen: no framebuffer in /dev. Is the display connected and switched on?\n";
+        return false;
+    }
+    const bool sideways = config.rotation == 90 || config.rotation == 270;
+    std::string reason;
+    for (const app::Framebuffer& framebuffer : framebuffers) {
+        const ui::DisplayInfo info{sideways ? framebuffer.height : framebuffer.width,
+                                   sideways ? framebuffer.width : framebuffer.height};
+        const ui::ProfileChoice choice = ui::choose_profile(info, config.screen);
+        reason = framebuffer.path + ": " + choice.reason;
+        if (choice.profile == nullptr) continue;
+        if (framebuffer.bits_per_pixel != 16 && framebuffer.bits_per_pixel != 24 && framebuffer.bits_per_pixel != 32) {
+            reason = framebuffer.path + ": unsupported colour depth " + std::to_string(framebuffer.bits_per_pixel);
+            continue;
+        }
+        std::cerr << reason << ", layout " << choice.profile->id << "\n";
+        screen.profile = choice.profile;
+        screen.display = app::open_framebuffer(framebuffer, config.rotation);
+        screen.touch = std::make_unique<app::Touch>(screen.display, framebuffer.width, framebuffer.height);
+        return true;
+    }
+    std::cerr << reason << "\n";
+    return false;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    Options options;
+    if (!parse_args(argc, argv, options)) {
+        std::cerr << "usage: alabaster-screen [--config file] [--screenshot out.png [--size WxH] [--seconds n]]\n";
+        return 2;
+    }
+    const Config config = read_config(options.config);
+    const PrinterEntry printer = config.printers.empty() ? PrinterEntry{} : config.printers.front();
+    const Strings strings(config.language.empty() ? system_language() : config.language);
+
+    lv_init();
+    Screen screen;
+    const bool live = options.screenshot.empty();
+    if (!(live ? open_real_screen(config, screen) : open_memory_screen(options, config, screen))) return 1;
+    std::unique_ptr<app::Console> console;
+    if (live) console = std::make_unique<app::Console>();
+
+    struct sigaction action {};
+    action.sa_handler = [](int) { g_quit = 1; };
+    sigaction(SIGTERM, &action, nullptr);
+    sigaction(SIGINT, &action, nullptr);
+
+    app::WebSocket socket(printer.moonraker_host, printer.moonraker_port);
+    ClientIdentity identity;
+    identity.version = ALABASTER_SCREEN_VERSION;
+    identity.api_key = printer.moonraker_api_key;
+    Session session(socket, identity);
+
+    const auto profile = screen.profile->create();
+    app::Controller controller(session, printer, config.presets, strings, *profile, [&](const std::string& path) {
+        return std::async(std::launch::async, app::http_get, printer, app::gcode_url(path));
+    });
+    profile->attach(lv_display_get_screen_active(screen.display), strings,
+                    [&](ui::Action tapped, int argument) { controller.on_action(tapped, argument); });
+
+    const std::time_t started = std::time(nullptr);
+    while (!g_quit && (live || std::time(nullptr) - started < options.seconds)) {
+        socket.service();
+        controller.tick(std::time(nullptr));
+        const std::uint32_t idle = std::min<std::uint32_t>(lv_timer_handler(), 100);
+        // A negative descriptor is skipped, which leaves a plain sleep.
+        pollfd wait{socket.fd(), socket.events(), 0};
+        poll(&wait, 1, static_cast<int>(idle));
+    }
+
+    if (!live) {
+        lv_refr_now(screen.display);
+        if (!write_png(options.screenshot, options.width, options.height, screen.pixels)) {
+            std::cerr << "could not write " << options.screenshot << "\n";
+            return 1;
+        }
+    }
+    return 0;
+}

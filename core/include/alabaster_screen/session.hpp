@@ -52,6 +52,13 @@ public:
     /** Extends the temperature graph. Call once a second; ignored while the readings are not current. */
     void sample_temperatures();
 
+    /**
+     * Asks Moonraker how Klipper is doing. It does not announce every change on
+     * the way to Ready, so call this now and then while Klipper is starting or
+     * has failed to.
+     */
+    void refresh();
+
     void pause(CommandResult done);
     void resume(CommandResult done);
     void cancel(CommandResult done);
@@ -72,6 +79,7 @@ private:
     void query_server();
     void discover_and_subscribe();
     void subscribe(const std::vector<std::string>& sensors);
+    void fetch_klippy_message();
     void fetch_limits();
     void fetch_temperature_store();
     void fetch_last_job();

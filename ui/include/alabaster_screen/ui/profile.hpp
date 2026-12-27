@@ -18,15 +18,10 @@
 
 namespace alabaster_screen::ui {
 
-enum class ColorDepth { Mono, Grey, Color };
-
-/** What a target knows about its panel, used to pick a profile. */
+/** What a target knows about its screen, used to pick a profile. */
 struct DisplayInfo {
     int width = 0;
     int height = 0;
-    ColorDepth depth = ColorDepth::Color;
-    /** E-paper: every redraw costs a visible refresh, so nothing may animate. */
-    bool slow_refresh = false;
 };
 
 /** Everything a profile draws, assembled by the controller. */
@@ -51,6 +46,8 @@ struct ScreenView {
     const Thumbnail* thumbnail = nullptr;
     /** The action whose command is in flight, drawn as pending. */
     std::optional<Action> pending;
+    /** Why the last command failed, or empty. */
+    std::string notice;
 };
 
 using ActionHandler = std::function<void(Action action, int argument)>;

@@ -38,7 +38,7 @@ public:
             data->point = self->point_;
             data->state = self->down_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
         });
-        profile_ = choose_profile({kWidth, kHeight, ColorDepth::Color, false}, "auto").profile->create();
+        profile_ = choose_profile({kWidth, kHeight}, "auto").profile->create();
         profile_->attach(lv_display_get_screen_active(display_), strings_,
                          [this](Action action, int argument) { taps.emplace_back(action, argument); });
 

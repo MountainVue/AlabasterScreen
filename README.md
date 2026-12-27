@@ -1,53 +1,66 @@
 # AlabasterScreen
 
-Your Klipper printer's state on a screen beside it: progress, temperatures
-and system health at a glance. The companion to
-[Alabaster](https://github.com/MountainVue/Alabaster), in its language and its
-translations.
+Your Klipper printer on a touchscreen beside it: progress, temperatures and the
+controls you reach for. The companion to
+[Alabaster](https://github.com/MountainVue/Alabaster), in its style, its
+language and its translations.
 
-It runs on two kinds of hardware:
+> Early development. Home and Heat work: progress, temperatures, presets,
+> pause, resume, cancel, print again and emergency stop. Move, Filament, Files
+> and More are drawn but not built yet.
 
-- **A touchscreen on the printer's Raspberry Pi**, installed and updated like
-  KlipperScreen.
-- **An e-paper panel on a Raspberry Pi Pico 2 W**, which joins your Wi-Fi and
-  talks to Moonraker on its own. It keeps showing the last state with the
-  power off.
+## What you need
 
-AlabasterScreen picks a layout for the screen it finds, or the one you name in
-`AlabasterScreen.conf`.
+- A printer whose Linux host runs Klipper and Moonraker, with a Debian-based
+  system such as Raspberry Pi OS.
+- A landscape touchscreen of at least 800×480, connected to that host.
 
-> Early development. The e-paper layout and the first touchscreen pages (Home
-> and Heat) render in the simulator, but there is nothing to install on a
-> Raspberry Pi yet. An experimental MicroPython target is available for the Waveshare
-> Pico-CapTouch-ePaper-2.9 on a Pico 2 W. See
-> [targets/pico_micropython](targets/pico_micropython/README.md).
+## Install
 
-## Pico 2 W e-paper target
-
-The first hardware target runs on official Pico 2 W MicroPython. It connects
-directly to Moonraker in one of two roles: **Glance**, which shows when the
-print will be done and whether anything is wrong, readable from across the
-room; or **Console**, with pause, cancel, preheat, reprint and machine
-controls for a printer that has no other interface. Installation
-and configuration are documented in the
-[target README](targets/pico_micropython/README.md).
-
-## Building
+Log in to the printer's host as the user that runs Klipper:
 
 ```bash
-docker build -t alabaster-screen-dev -f tools/dev.Dockerfile tools
-docker run --rm -v "$PWD":/src -v alabaster-screen-build:/build alabaster-screen-dev \
-  sh -c "cmake -S /src -B /build -G Ninja && cmake --build /build && ctest --test-dir /build --output-on-failure"
+cd ~
+git clone https://github.com/MountainVue/AlabasterScreen.git
+./AlabasterScreen/scripts/install.sh
 ```
 
-Render every screen state to PNG:
+The script compiles the program, which takes a few minutes, starts it as a
+service, and adds this to `moonraker.conf`, so it updates from Alabaster,
+Mainsail or Fluidd like the rest:
+
+```ini
+[update_manager AlabasterScreen]
+type: git_repo
+path: ~/AlabasterScreen
+origin: https://github.com/MountainVue/AlabasterScreen.git
+primary_branch: main
+managed_services: AlabasterScreen
+system_dependencies: scripts/system-dependencies.json
+```
+
+If KlipperScreen is running, the script asks before turning it off, because only
+one program can use the screen. To go back:
 
 ```bash
-docker run --rm -v "$PWD":/src -v alabaster-screen-build:/build -w /src alabaster-screen-dev \
-  /build/alabaster-screen-sim --lang en --scale 3 --out out fixtures/*.json
-docker run --rm -v "$PWD":/src -v alabaster-screen-build:/build -w /src alabaster-screen-dev \
-  /build/alabaster-screen-sim --size 800x480 --depth color --scale 1 --lang en --out out fixtures/touch/*.json
+./AlabasterScreen/scripts/install.sh --uninstall
+sudo systemctl enable --now KlipperScreen
 ```
+
+After an update the screen compiles the new version before it starts, which
+takes a few minutes.
+
+## Settings
+
+`AlabasterScreen.conf` is in `printer_data/config`, with the language, the
+rotation and your material presets. Restart AlabasterScreen after a change.
+
+If the screen stays dark, see why with `journalctl -u AlabasterScreen -n 50`.
+
+## Development
+
+[docs/architecture.md](docs/architecture.md) describes how it is built and how
+to run the tests and the simulator without a printer.
 
 ## License
 

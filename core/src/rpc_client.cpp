@@ -8,8 +8,8 @@ namespace alabaster_screen {
 namespace {
 
 // Moonraker pushes this to every socket once a second and it cannot be
-// declined. Recognising it from the first bytes keeps a microcontroller from
-// parsing a kilobyte of host CPU statistics nobody asked for.
+// declined. Recognising it from the first bytes saves parsing a kilobyte of host
+// CPU statistics nobody asked for.
 constexpr std::string_view kProcStatMethod = "\"notify_proc_stat_update\"";
 constexpr std::size_t kMethodScanBytes = 64;
 

@@ -10,20 +10,20 @@
 #include <utility>
 
 extern "C" {
-LV_FONT_DECLARE(scp_500_14_aa)
-LV_FONT_DECLARE(scp_500_15_aa)
-LV_FONT_DECLARE(scp_500_32_aa)
-LV_FONT_DECLARE(scp_600_13_aa)
-LV_FONT_DECLARE(scp_600_14_aa)
-LV_FONT_DECLARE(scp_600_16_aa)
-LV_FONT_DECLARE(scp_600_17_aa)
-LV_FONT_DECLARE(scp_600_18_aa)
-LV_FONT_DECLARE(scp_600_20_aa)
-LV_FONT_DECLARE(scp_600_22_aa)
-LV_FONT_DECLARE(scp_600_26_aa)
-LV_FONT_DECLARE(scp_600_46_aa)
-LV_FONT_DECLARE(scp_600_64_aa)
-LV_FONT_DECLARE(scp_700_15_aa)
+LV_FONT_DECLARE(scp_500_14)
+LV_FONT_DECLARE(scp_500_15)
+LV_FONT_DECLARE(scp_500_32)
+LV_FONT_DECLARE(scp_600_13)
+LV_FONT_DECLARE(scp_600_14)
+LV_FONT_DECLARE(scp_600_16)
+LV_FONT_DECLARE(scp_600_17)
+LV_FONT_DECLARE(scp_600_18)
+LV_FONT_DECLARE(scp_600_20)
+LV_FONT_DECLARE(scp_600_22)
+LV_FONT_DECLARE(scp_600_26)
+LV_FONT_DECLARE(scp_600_46)
+LV_FONT_DECLARE(scp_600_64)
+LV_FONT_DECLARE(scp_700_15)
 }
 
 namespace alabaster_screen::ui {
@@ -32,20 +32,20 @@ namespace {
 
 using namespace theme;
 
-constexpr Face kSmall{&scp_500_14_aa, 14};
-constexpr Face kBody{&scp_500_15_aa, 15};
-constexpr Face kUnit{&scp_500_32_aa, 32};
-constexpr Face kRailLabel{&scp_600_13_aa, 13};
-constexpr Face kChip{&scp_600_14_aa, 14};
-constexpr Face kControl{&scp_600_16_aa, 16};
-constexpr Face kTitle{&scp_600_17_aa, 17};
-constexpr Face kName{&scp_600_18_aa, 18};
-constexpr Face kHeading{&scp_600_20_aa, 20};
-constexpr Face kValue{&scp_600_22_aa, 22};
-constexpr Face kDigitKey{&scp_600_26_aa, 26};
-constexpr Face kHero{&scp_600_46_aa, 46};
-constexpr Face kEntry{&scp_600_64_aa, 64};
-constexpr Face kStop{&scp_700_15_aa, 15};
+constexpr Face kSmall{&scp_500_14, 14};
+constexpr Face kBody{&scp_500_15, 15};
+constexpr Face kUnit{&scp_500_32, 32};
+constexpr Face kRailLabel{&scp_600_13, 13};
+constexpr Face kChip{&scp_600_14, 14};
+constexpr Face kControl{&scp_600_16, 16};
+constexpr Face kTitle{&scp_600_17, 17};
+constexpr Face kName{&scp_600_18, 18};
+constexpr Face kHeading{&scp_600_20, 20};
+constexpr Face kValue{&scp_600_22, 22};
+constexpr Face kDigitKey{&scp_600_26, 26};
+constexpr Face kHero{&scp_600_46, 46};
+constexpr Face kEntry{&scp_600_64, 64};
+constexpr Face kStop{&scp_700_15, 15};
 
 constexpr int kRail = 84;
 constexpr int kHead = 52;
@@ -130,24 +130,30 @@ public:
         header(known);
         if (halted) {
             fault();
-            return;
-        }
-        if (!known) {
+        } else if (!known) {
             connecting();
-            return;
+        } else {
+            page();
+            if (live_) dialog();
         }
+        notice();
+    }
+
+private:
+    void page() {
         if (view_.page == Page::Heat) {
-            if (view_.keypad) keypad(*view_.keypad);
-            else heat();
+            if (view_.keypad) {
+                keypad(*view_.keypad);
+            } else {
+                heat();
+            }
         } else if (has_active_job(s_)) {
             job();
         } else {
             idle();
         }
-        if (live_) dialog();
     }
 
-private:
     // ---- shared parts ----
 
     void card(const Rect& r, std::optional<Command> command = std::nullopt) {
@@ -451,19 +457,6 @@ private:
         button(actions[2], {t_(Text::Cancel), {Action::Cancel}, &icon_close_24, ButtonKind::Danger, live_});
     }
 
-    /** The job Home offers to repeat: the one just finished, else the newest in the history. */
-    std::optional<LastJob> finished_job() const {
-        if (s_.job == JobState::Standby || s_.filename.empty()) return s_.last_job;
-        if (s_.last_job && s_.last_job->filename == s_.filename && s_.last_job->outcome == s_.job) return s_.last_job;
-        LastJob job;
-        job.filename = s_.filename;
-        job.outcome = s_.job;
-        job.print_duration = s_.print_duration;
-        job.filament_used = s_.filament_used;
-        if (s_.metadata) job.metadata = *s_.metadata;
-        return job;
-    }
-
     std::string outcome_line(const LastJob& last) const {
         std::string line = t_(last.outcome == JobState::Complete    ? Text::LastPrintFinished
                               : last.outcome == JobState::Cancelled ? Text::LastPrintCancelled
@@ -499,7 +492,7 @@ private:
         const int presets_y = body_.bottom() - 56;
         const Rect main{body_.x, body_.y + 92 + kGap, body_.w, presets_y - kGap - (body_.y + 92 + kGap)};
         card(main);
-        const std::optional<LastJob> last = finished_job();
+        const std::optional<LastJob> last = finished_job(s_);
         picture({main.x + kInset, main.y + kInset, 172, main.h - 2 * kInset}, std::nullopt);
         const int x = main.x + 207;
         const int room = main.right() - kInset - x;
@@ -694,7 +687,7 @@ private:
             confirm = {t_(Text::CancelPrint), {Action::ConfirmCancel}, nullptr, ButtonKind::Critical};
             break;
         case Overlay::ConfirmStart: {
-            const std::optional<LastJob> last = finished_job();
+            const std::optional<LastJob> last = finished_job(s_);
             if (has_active_job(s_) || !last) return;
             title = t_(Text::ConfirmStartTitle);
             detail = display_name(last->filename);
@@ -730,6 +723,14 @@ private:
             cells(box.x + kFrame, box.bottom() - kFrame - button_height, kRoom, button_height, shares);
         button(actions[0], keep);
         button(actions[1], confirm);
+    }
+
+    void notice() {
+        if (view_.notice.empty()) return;
+        const Rect box{body_.x, body_.y, body_.w, 56};
+        p_.box(box, {kSurfaceSoft, LV_OPA_COVER, kCautionText, LV_OPA_COVER, 1, 8});
+        p_.icon(box.x + kInset, box.y + 16, icon_warning_24, kCautionText);
+        p_.text(box.x + kInset + 34, box.y + 28, view_.notice, kBody, at_most(box.w - 2 * kInset - 34));
     }
 
     void fault() {
@@ -811,7 +812,6 @@ lv_image_dsc_t describe(const Thumbnail& thumbnail) {
 } // namespace
 
 int TouchLandscapeProfile::fit(const DisplayInfo& display) {
-    if (display.depth != ColorDepth::Color) return 0;
     if (display.width < kMinWidth || display.height < kMinHeight || display.width <= display.height) return 0;
     return 100;
 }

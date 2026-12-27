@@ -1,18 +1,19 @@
-# AlabasterScreen configuration. Same shape as KlipperScreen.conf.
+# AlabasterScreen configuration. Restart AlabasterScreen after a change.
 
 [main]
-# Empty follows the system language, then English.
+# en or nb. Empty follows the system language.
 language:
-# "auto" picks a layout from the display; or name one, e.g. epaper-strip.
+# "auto" picks a layout from the display.
 screen: auto
-# 0 or 180 for landscape mounting.
+# 0, 90, 180 or 270. Touch follows along.
 rotation: 0
 
-[printer printer]
-moonraker_host: 127.0.0.1
-moonraker_port: 7125
+# Without a [printer] section, the screen shows the printer on this host.
+#[printer My printer]
+#moonraker_host: 127.0.0.1
+#moonraker_port: 7125
 # Only needed when this screen's address is not in Moonraker's trusted_clients.
-moonraker_api_key:
+#moonraker_api_key:
 
 # Material presets. Leave a heater out to leave it alone.
 # Without any [preset] sections, PLA, PETG and ABS are used.

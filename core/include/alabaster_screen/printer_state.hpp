@@ -39,6 +39,8 @@ struct FileMetadata {
     std::optional<int> layer_count;
     std::optional<double> filament_weight_total;
     std::string filament_type;
+    /** The slicer's picture, relative to the file's own folder; empty when there is none. */
+    std::string thumbnail;
 };
 
 /** The most recent finished job in Moonraker's history. */
@@ -103,6 +105,9 @@ const Sensor* primary_sensor(const PrinterState& state);
 std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used);
 
 bool has_active_job(const PrinterState& state);
+
+/** The job "Print again" repeats: the one just finished, else the newest in the history. */
+std::optional<LastJob> finished_job(const PrinterState& state);
 
 /** Fraction of the G-code done, bracketed by the slicer's byte range when known. */
 double progress(const PrinterState& state);

@@ -1,0 +1,8 @@
+{
+  "debian": [
+    "build-essential",
+    "cmake",
+    "git",
+    "python3"
+  ]
+}

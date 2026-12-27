@@ -1,10 +1,13 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.16)
 project(AlabasterScreen VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
 
 option(ALABASTER_SCREEN_TESTS "Build the unit tests" ON)
 option(ALABASTER_SCREEN_SIMULATOR "Build the PNG simulator" ON)
@@ -44,21 +47,36 @@ FetchContent_MakeAvailable(lvgl)
 
 file(GLOB ALABASTER_SCREEN_FONTS CONFIGURE_DEPENDS ui/fonts/*.c)
 add_library(alabaster_screen_ui
-  ui/src/icons.cpp
   ui/src/navigation.cpp
   ui/src/thumbnail.cpp
   ui/src/touch/painter.cpp
   ui/src/touch/icons.c
   ui/src/profiles.cpp
-  ui/src/profiles/epaper_strip.cpp
   ui/src/profiles/touch_landscape.cpp
   ${ALABASTER_SCREEN_FONTS})
 target_include_directories(alabaster_screen_ui PUBLIC ui/include PRIVATE ui/src)
 target_link_libraries(alabaster_screen_ui PUBLIC alabaster_screen_core lvgl)
 
 if(ALABASTER_SCREEN_SIMULATOR)
-  add_executable(alabaster-screen-sim targets/simulator/main.cpp targets/simulator/png.cpp)
+  add_executable(alabaster-screen-sim targets/simulator/main.cpp targets/common/png.cpp)
   target_link_libraries(alabaster-screen-sim PRIVATE alabaster_screen_ui)
+endif()
+
+# ---- the touchscreen application, Linux only ----
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(Threads REQUIRED)
+  add_library(alabaster_screen_app
+    targets/linux/controller.cpp
+    targets/linux/http.cpp
+    targets/linux/websocket.cpp)
+  target_include_directories(alabaster_screen_app PUBLIC targets/linux)
+  target_link_libraries(alabaster_screen_app PUBLIC alabaster_screen_ui Threads::Threads)
+  target_compile_options(alabaster_screen_app PRIVATE -Wall -Wextra)
+
+  add_executable(alabaster-screen targets/linux/main.cpp targets/linux/hardware.cpp targets/common/png.cpp)
+  target_link_libraries(alabaster-screen PRIVATE alabaster_screen_app)
+  target_compile_options(alabaster-screen PRIVATE -Wall -Wextra)
+  target_compile_definitions(alabaster-screen PRIVATE ALABASTER_SCREEN_VERSION="${PROJECT_VERSION}")
 endif()
 
 if(ALABASTER_SCREEN_TESTS)
@@ -85,7 +103,17 @@ if(ALABASTER_SCREEN_TESTS)
 
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
-    add_test(NAME alabaster_screen_micropython_tests
-      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/micropython_test.py)
+    add_test(NAME moonraker_conf_tests
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/moonraker_conf_test.py)
+  endif()
+
+  if(TARGET alabaster-screen)
+    target_sources(alabaster_screen_tests PRIVATE tests/controller_test.cpp)
+    target_link_libraries(alabaster_screen_tests PRIVATE alabaster_screen_app)
+
+    if(Python3_Interpreter_FOUND)
+      add_test(NAME alabaster_screen_app_tests
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/app_test.py $<TARGET_FILE:alabaster-screen>)
+    endif()
   endif()
 endif()

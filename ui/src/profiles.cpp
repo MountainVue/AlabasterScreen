@@ -1,14 +1,11 @@
 #include "alabaster_screen/ui/profile.hpp"
 
-#include "profiles/epaper_strip.hpp"
 #include "profiles/touch_landscape.hpp"
 
 namespace alabaster_screen::ui {
 
 const std::vector<ProfileInfo>& profiles() {
     static const std::vector<ProfileInfo> registry = {
-        {"epaper-strip", "small landscape black-and-white e-paper, 200-420 x 96-180", &EpaperStripProfile::fit,
-         &EpaperStripProfile::create},
         {"touch-landscape", "landscape colour touchscreen, 800x480 and up", &TouchLandscapeProfile::fit,
          &TouchLandscapeProfile::create},
     };

@@ -1,5 +1,7 @@
 {
   "availability": "connecting",
-  "device_address": "192.168.1.57",
+  "printer_name": "FrankenForge",
+  "moonraker_address": "frankenforge.local:7125",
+  "clock": "14:50",
   "status": {}
 }

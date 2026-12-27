@@ -1,0 +1,23 @@
+[Unit]
+Description=AlabasterScreen
+Documentation=https://github.com/MountainVue/AlabasterScreen
+After=systemd-user-sessions.service plymouth-quit-wait.service moonraker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=%USER%
+SupplementaryGroups=video input tty
+WorkingDirectory=%ROOT%
+ExecStart=%ROOT%/scripts/launch.sh --config %CONFIG%
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+StandardInput=tty-force
+StandardOutput=journal
+StandardError=journal
+TTYPath=/dev/tty8
+TTYReset=yes
+
+[Install]
+WantedBy=multi-user.target

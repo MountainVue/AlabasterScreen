@@ -1,11 +1,9 @@
 // Renders a profile to PNG from fixture files, without hardware or a printer.
 //
-//   alabaster-screen-sim [--screen auto|<profile>] [--size 296x128] [--depth mono|grey|color]
-//                        [--lang nb] [--scale 3] [--out out] fixtures/*.json
-//
-// The touchscreen states are in fixtures/touch: --size 800x480 --depth color --scale 1.
+//   alabaster-screen-sim [--screen auto|<profile>] [--size 800x480] [--lang nb]
+//                        [--out out] fixtures/*.json
 
-#include "png.hpp"
+#include "../common/png.hpp"
 
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/text.hpp"
@@ -30,9 +28,8 @@ namespace {
 
 struct Options {
     std::string screen = "auto";
-    ui::DisplayInfo display{296, 128, ui::ColorDepth::Mono, true};
+    ui::DisplayInfo display{800, 480};
     std::string language = "en";
-    int scale = 3;
     std::filesystem::path out = "out";
     std::vector<std::filesystem::path> fixtures;
 };
@@ -110,16 +107,8 @@ bool parse_args(int argc, char** argv, Options& options) {
             options.screen = next();
         } else if (arg == "--size") {
             if (std::sscanf(next().c_str(), "%dx%d", &options.display.width, &options.display.height) != 2) return false;
-        } else if (arg == "--depth") {
-            const std::string depth = next();
-            options.display.depth = depth == "mono"   ? ui::ColorDepth::Mono
-                                    : depth == "grey" ? ui::ColorDepth::Grey
-                                                      : ui::ColorDepth::Color;
-            options.display.slow_refresh = depth != "color";
         } else if (arg == "--lang") {
             options.language = next();
-        } else if (arg == "--scale") {
-            options.scale = std::max(1, std::atoi(next().c_str()));
         } else if (arg == "--out") {
             options.out = next();
         } else if (!arg.empty() && arg[0] == '-') {
@@ -136,8 +125,8 @@ bool parse_args(int argc, char** argv, Options& options) {
 int main(int argc, char** argv) {
     Options options;
     if (!parse_args(argc, argv, options)) {
-        std::cerr << "usage: alabaster-screen-sim [--screen auto|<profile>] [--size WxH] [--depth mono|grey|color]\n"
-                     "                            [--lang code] [--scale n] [--out dir] fixture.json...\n";
+        std::cerr << "usage: alabaster-screen-sim [--screen auto|<profile>] [--size WxH] [--lang code]\n"
+                     "                            [--out dir] fixture.json...\n";
         return 2;
     }
 
@@ -159,7 +148,6 @@ int main(int argc, char** argv) {
     lv_display_set_buffers(display, buffer.data(), nullptr, static_cast<std::uint32_t>(buffer.size()),
                            LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(display, flush);
-    if (options.display.depth != ui::ColorDepth::Color) lv_display_set_antialiasing(display, false);
 
     const Strings strings(options.language);
     auto profile = choice.profile->create();
@@ -222,32 +210,16 @@ int main(int argc, char** argv) {
                        : overlay == "confirm_start" ? ui::Overlay::ConfirmStart
                        : overlay == "confirm_stop"  ? ui::Overlay::ConfirmEmergencyStop
                                                     : ui::Overlay::None;
+        view.notice = fixture["notice"] | "";
         view.pending = parse_action(fixture["pending"]);
 
         profile->show(view);
         lv_obj_invalidate(lv_display_get_screen_active(display));
         lv_refr_now(display);
 
-        const int s = options.scale;
-        std::vector<std::uint8_t> rgb(static_cast<std::size_t>(w) * s * h * s * 3);
-        for (int y = 0; y < h * s; ++y) {
-            for (int x = 0; x < w * s; ++x) {
-                const std::uint32_t p = g_frame[static_cast<std::size_t>(y / s) * w + x / s];
-                std::uint8_t r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
-                if (options.display.depth == ui::ColorDepth::Mono) {
-                    // What the panel shows: every pixel is ink or paper.
-                    const int luminance = (r * 299 + g * 587 + b * 114) / 1000;
-                    r = g = b = luminance < 128 ? 0 : 255;
-                }
-                std::uint8_t* out = &rgb[(static_cast<std::size_t>(y) * w * s + x) * 3];
-                out[0] = r;
-                out[1] = g;
-                out[2] = b;
-            }
-        }
         const auto target = options.out / (path.stem().string() + "-" + std::to_string(w) + "x" +
                                            std::to_string(h) + "-" + strings.code() + ".png");
-        if (!simulator::write_png(target.string(), w * s, h * s, rgb)) {
+        if (!write_png(target.string(), w, h, g_frame)) {
             std::cerr << "could not write " << target << "\n";
             return 1;
         }

@@ -9,7 +9,7 @@ TEST_CASE("reads the KlipperScreen.conf shape") {
 # comment
 [main]
 language: nb
-screen = epaper-strip
+screen = touch-landscape
 rotation: 180
 
 [printer frankenforge]
@@ -23,7 +23,7 @@ heater_bed: 60
 )");
     CHECK(config.warnings.empty());
     CHECK(config.language == "nb");
-    CHECK(config.screen == "epaper-strip");
+    CHECK(config.screen == "touch-landscape");
     CHECK(config.rotation == 180);
     REQUIRE(config.printers.size() == 1);
     CHECK(config.printers[0].name == "frankenforge");

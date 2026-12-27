@@ -13,7 +13,6 @@ enum class Action {
     PrintAgain,
     ConfirmStart,
     Back,
-    Clear,
     Preset,
     Cooldown,
     FirmwareRestart,

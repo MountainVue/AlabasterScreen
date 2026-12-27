@@ -22,4 +22,8 @@
 /* Slicer thumbnails are PNG. */
 #define LV_USE_LODEPNG 1
 
+#ifdef __linux__
+#define LV_USE_LINUX_FBDEV 1
+#endif
+
 #endif

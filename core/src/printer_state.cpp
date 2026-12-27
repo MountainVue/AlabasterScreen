@@ -128,6 +128,19 @@ FileMetadata parse_metadata(JsonObjectConst metadata) {
         result.filament_weight_total = metadata["filament_weight_total"];
     }
     if (metadata["filament_type"].is<const char*>()) result.filament_type = metadata["filament_type"].as<const char*>();
+
+    // The smallest picture that still fills a card, else the largest there is.
+    constexpr int kCardWidth = 200;
+    int chosen = 0;
+    for (JsonObjectConst thumbnail : metadata["thumbnails"].as<JsonArrayConst>()) {
+        const int width = thumbnail["width"] | 0;
+        const char* path = thumbnail["relative_path"] | "";
+        const bool better = chosen < kCardWidth ? width > chosen : width >= kCardWidth && width < chosen;
+        if (*path != '\0' && better) {
+            chosen = width;
+            result.thumbnail = path;
+        }
+    }
     return result;
 }
 
@@ -165,6 +178,19 @@ const Sensor* primary_sensor(const PrinterState& state) {
         if (sensor.object.find("chamber") != std::string::npos) return &sensor;
     }
     return state.sensors.empty() ? nullptr : &state.sensors.front();
+}
+
+std::optional<LastJob> finished_job(const PrinterState& state) {
+    const std::optional<LastJob>& last = state.last_job;
+    if (state.job == JobState::Standby || state.filename.empty()) return last;
+    if (last && last->filename == state.filename && last->outcome == state.job) return last;
+    LastJob job;
+    job.filename = state.filename;
+    job.outcome = state.job;
+    job.print_duration = state.print_duration;
+    job.filament_used = state.filament_used;
+    if (state.metadata) job.metadata = *state.metadata;
+    return job;
 }
 
 std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used) {
