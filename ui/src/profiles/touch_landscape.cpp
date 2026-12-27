@@ -97,6 +97,8 @@ void TouchLandscapeProfile::show_build(const BuildLog& log) {
 
 void TouchLandscapeProfile::show(const ScreenView& view) {
     lv_display_t* display = lv_obj_get_display(screen_);
+    if (view.page != page_ && view.page != parent(page_)) painter_->forget_scrolling();
+    page_ = view.page;
     painter_->begin(screen_);
     std::set<std::string> shown;
     const PictureSources pictures{

@@ -90,6 +90,7 @@ enum class Text : std::uint16_t {
     BuildingTitle,
     BuildingDetail,
     LanguageName,
+    General,
     Language,
     Picture,
     FlipScreen,

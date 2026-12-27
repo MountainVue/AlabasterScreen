@@ -16,7 +16,6 @@ void go(Navigation& navigation, Page page) {
 Page parent(Page page) {
     switch (page) {
     case Page::Tune: return Page::Home;
-    case Page::Graph: return Page::Heat;
     case Page::Spools: return Page::Filament;
     case Page::FileDetails:
     case Page::Folders: return Page::Files;
@@ -24,7 +23,6 @@ Page parent(Page page) {
     case Page::Macros:
     case Page::Settings:
     case Page::BedMesh: return Page::More;
-    case Page::Presets: return Page::Settings;
     case Page::MeshProfiles:
     case Page::MeshFullscreen: return Page::BedMesh;
     default: return page;
@@ -52,6 +50,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         go(navigation, Page::Heat);
         navigation.keypad = Keypad{static_cast<HeaterId>(argument), {}, {}};
         return true;
+    case Action::OpenLanguages: navigation.overlay = Overlay::Languages; return true;
     case Action::EditPreset:
         navigation.keypad = Keypad{static_cast<HeaterId>(argument % 2), {}, static_cast<std::size_t>(argument / 2)};
         return true;

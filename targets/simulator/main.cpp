@@ -77,7 +77,7 @@ ui::Page parse_page(const std::string& value) {
         {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
-        {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"graph", ui::Page::Graph}, {"presets", ui::Page::Presets},
+        {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -266,6 +266,7 @@ int main(int argc, char** argv) {
                        : overlay == "confirm_start" ? ui::Overlay::ConfirmStart
                        : overlay == "confirm_stop"  ? ui::Overlay::ConfirmEmergencyStop
                        : overlay == "confirm_delete" ? ui::Overlay::ConfirmDeleteFile
+                       : overlay == "languages"      ? ui::Overlay::Languages
                        : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro
                                                     : ui::Overlay::None;
         view.notice = fixture["notice"] | "";

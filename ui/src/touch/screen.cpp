@@ -48,8 +48,6 @@ void Screen::page() {
     case Page::MeshFullscreen: return mesh();
     case Page::MeshProfiles: return mesh_profiles();
     case Page::Settings: return settings();
-    case Page::Presets: return presets();
-    case Page::Graph: return graph_settings();
     }
 }
 

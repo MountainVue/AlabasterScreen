@@ -54,8 +54,8 @@ takes a few minutes. It shows how far it has come meanwhile.
 
 More > Settings has the language, turning the picture 180°, inverting the Z
 direction for a printer whose bed moves, and the temperatures of your material
-presets. They take effect at once. Tap the graph on Heat to choose its
-lines, time span and scale, and whether it shows heater power.
+presets, and what the graph on Heat draws: its lines, time span and scale, and
+heater power. They take effect at once.
 
 They are saved in `AlabasterScreen.conf` in `printer_data/config`, where you can
 also add presets or rotate by 90°. Restart AlabasterScreen after a change there.

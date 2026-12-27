@@ -53,6 +53,17 @@ void Painter::begin(lv_obj_t* screen) {
     parent_ = nullptr;
 }
 
+void Painter::end_scroll() {
+    // Only now does it hold enough to scroll that far.
+    const auto found = scrolled_.find(scroll_key_);
+    if (new_area_ && found != scrolled_.end()) {
+        lv_obj_update_layout(parent_);
+        const int furthest = std::max(0, static_cast<int>(lv_obj_get_scroll_bottom(parent_)));
+        lv_obj_scroll_to_y(parent_, std::min(found->second, furthest), LV_ANIM_OFF);
+    }
+    parent_ = nullptr;
+}
+
 void Painter::end() { drop_from(next_); }
 
 void Painter::drop_from(std::size_t index) {
@@ -64,6 +75,9 @@ void Painter::drop_from(std::size_t index) {
                 lv_indev_wait_release(finger);
             }
             held_ = nullptr;
+        }
+        if (slots_[i]->node.kind == Kind::Scroll) {
+            scrolled_[slots_[i]->node.text] = lv_obj_get_scroll_y(slots_[i]->object);
         }
         lv_obj_delete(slots_[i]->object);
     }
@@ -85,6 +99,7 @@ void Painter::place(Node node) {
     if (next_ == slots_.size()) {
         auto slot = std::make_unique<Slot>();
         slot->object = create(node);
+        if (node.kind == Kind::Scroll) new_area_ = true;
         lv_obj_set_user_data(slot->object, this);
         slot->node = std::move(node);
         listen(*slot);
@@ -222,6 +237,8 @@ void Painter::begin_scroll(const Rect& area, const std::string& key) {
     node.kind = Kind::Scroll;
     node.rect = area;
     node.text = key;
+    new_area_ = false;
+    scroll_key_ = key;
     place(std::move(node));
     parent_ = slots_[next_ - 1]->object;
     scroll_area_ = area;

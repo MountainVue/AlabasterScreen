@@ -19,7 +19,7 @@ invert_z: false
 # Only needed when this screen's address is not in Moonraker's trusted_clients.
 #moonraker_api_key:
 
-# The graph on Heat. Tap it on the screen to change these.
+# The graph on Heat.
 #[graph]
 # 1 to 20.
 #minutes: 10

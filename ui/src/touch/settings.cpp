@@ -1,105 +1,114 @@
 #include "touch/screen.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace alabaster_screen::ui {
 
 void Screen::settings() {
-    constexpr int kRow = 80;
+    constexpr int kControlRow = 76;
+    constexpr int kSwitchRow = 60;
+    constexpr int kHeadingRow = 40;
     constexpr int kControlHeight = 52;
+    constexpr int kLanguageWidth = 240;
+    constexpr int kPresetWidth = 180;
+
     const Rect area = subpage(t_(Text::Settings));
-    const auto row = [&](int place, Text label, std::optional<Command> command = std::nullopt) {
-        const Rect r{area.x, area.y + place * (kRow + kGap), area.w, kRow};
-        card(r, command);
-        p_.text(r.x + kInset, r.y + kRow / 2, t_(label), kTitle);
-        return r;
+    p_.begin_scroll(area, "settings");
+    int top = area.y;
+
+    /** A heading and the card its rows go on. */
+    const auto group = [&](const std::string& title, int height) {
+        if (top > area.y) top += kGap;
+        p_.text(area.x + 2, top + kHeadingRow / 2 - 2, title, kControl, muted(area.w));
+        top += kHeadingRow;
+        card({area.x, top, area.w, height});
     };
-    const auto control = [&](const Rect& r, int width) {
-        return Rect{r.right() - kInset - width, r.y + (kRow - kControlHeight) / 2, width, kControlHeight};
-    };
-
-    std::vector<std::string> names;
-    std::size_t current = 0;
-    for (const Strings& language : languages()) {
-        if (std::string(language.code()) == t_.code()) current = names.size();
-        names.push_back(language(Text::LanguageName));
-    }
-    segments(control(row(0, Text::Language), 160 * static_cast<int>(names.size())), names, current,
-             Action::ChooseLanguage);
-
-    const ButtonSpec flip{t_(Text::FlipScreen), {Action::FlipScreen}};
-    button(control(row(1, Text::Picture), 160), flip);
-
-    const Rect invert = row(2, Text::InvertZ, Command{Action::ToggleInvertZ});
-    toggle(invert.right() - 71, invert.y + kRow / 2, view_.invert_z);
-
-    const Rect presets = row(3, Text::MaterialPresets, Command{Action::ShowPage, static_cast<int>(Page::Presets)});
-    p_.icon(presets.right() - 39, presets.y + (kRow - kIcon) / 2, icon_forward_24, kWhite, kMutedText);
-}
-
-void Screen::presets() {
-    constexpr int kButton = 200;
-    const Rect area = subpage(t_(Text::MaterialPresets));
-    rows(area, "presets", view_.presets->size(), 84, [](std::size_t) { return std::nullopt; },
-         [&](const Rect& r, std::size_t i) {
-             const Preset& preset = view_.presets->at(i);
-             const auto temperature = [&](int x, HeaterId heater, Text label, const std::optional<int>& value) {
-                 button({x, r.y + 14, kButton, 56},
-                        {std::string(t_(label)) + " " + (value ? degrees(*value) : "-"),
-                         {Action::EditPreset, 2 * static_cast<int>(i) + static_cast<int>(heater)}});
-             };
-             const int bed_x = r.right() - kInset - kButton;
-             const int extruder_x = bed_x - kGap - kButton;
-             p_.text(r.x + kInset, r.y + r.h / 2, preset.name, kTitle, at_most(extruder_x - r.x - kInset - kGap));
-             temperature(extruder_x, HeaterId::Extruder, Text::Hotend, preset.extruder);
-             temperature(bed_x, HeaterId::Bed, Text::Bed, preset.bed);
-         });
-}
-
-void Screen::graph_settings() {
-    constexpr int kChoiceRow = 76;
-    constexpr int kToggleRow = 60;
-    const Rect area = subpage(t_(Text::TemperatureGraph));
-    card(area);
-    p_.begin_scroll({area.x + 1, area.y + 1, area.w - 2, area.h - 2}, "graph");
-    int top = area.y + 1;
     const auto row = [&](int height, std::optional<Command> command = std::nullopt) {
         const Rect r{area.x, top, area.w, height};
-        if (command) p_.box({r.x + 1, r.y, r.w - 2, r.h - 1}, {kSurfaceRaised, LV_OPA_COVER, std::nullopt, 0, 0, 7}, command);
-        p_.box({r.x + 1, r.bottom() - 1, r.w - 2, 1}, {kWhite, kSubtleBorder});
+        if (command) {
+            p_.box({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, {kSurfaceRaised, LV_OPA_COVER, std::nullopt, 0, 0, 7}, command);
+        }
         top = r.bottom();
         return r;
     };
+    const auto divider = [&] { p_.box({area.x + 1, top, area.w - 2, 1}, {kWhite, kSubtleBorder}); };
+    const auto control = [&](const Rect& r, const std::string& label, int width) {
+        p_.text(r.x + kInset, r.y + r.h / 2, label, kTitle, at_most(r.w - 2 * kInset - width - kGap));
+        return Rect{r.right() - kInset - width, r.y + (r.h - kControlHeight) / 2, width, kControlHeight};
+    };
     const auto choice = [&](Text label, const std::vector<std::string>& labels, std::size_t chosen, Action action) {
-        const Rect r = row(kChoiceRow);
-        const int width = 84 * static_cast<int>(labels.size());
-        p_.text(r.x + kInset, r.y + r.h / 2, t_(label), kTitle, at_most(r.w - 2 * kInset - width - kGap));
-        segments({r.right() - kInset - width, r.y + 12, width, 52}, labels, chosen, action);
+        segments(control(row(kControlRow), t_(label), 84 * static_cast<int>(labels.size())), labels, chosen, action);
     };
     const auto place = [](const auto& values, int value) {
         return static_cast<std::size_t>(std::find(values.begin(), values.end(), value) - values.begin());
     };
 
+    group(t_(Text::General), 2 * kControlRow);
+    const Rect language = control(row(kControlRow), t_(Text::Language), kLanguageWidth);
+    button(language, {"", {Action::OpenLanguages}});
+    p_.text(language.x + kInset, language.y + language.h / 2, t_(Text::LanguageName), kControl);
+    p_.icon(language.right() - kInset - kIcon, language.y + (language.h - kIcon) / 2, icon_down_24, kWhite);
+    divider();
+    const Rect picture = control(row(kControlRow), t_(Text::Picture), kLanguageWidth);
+    button(picture, {t_(Text::FlipScreen), {Action::FlipScreen}});
+
+    group(t_(Text::Move), kSwitchRow);
+    const Rect invert = row(kSwitchRow, Command{Action::ToggleInvertZ});
+    p_.text(invert.x + kInset, invert.y + invert.h / 2, t_(Text::InvertZ), kTitle);
+    toggle(invert.right() - 71, invert.y + invert.h / 2, view_.invert_z);
+
+    const std::vector<Preset>& presets = *view_.presets;
+    group(t_(Text::MaterialPresets), static_cast<int>(presets.size()) * kControlRow);
+    for (std::size_t i = 0; i < presets.size(); ++i) {
+        if (i > 0) divider();
+        const Rect both = control(row(kControlRow), presets[i].name, 2 * kPresetWidth + kGap);
+        const auto temperature = [&](int x, HeaterId heater, Text label, const std::optional<int>& value) {
+            button({x, both.y, kPresetWidth, both.h},
+                   {std::string(t_(label)) + " " + (value ? degrees(*value) : "-"),
+                    {Action::EditPreset, 2 * static_cast<int>(i) + static_cast<int>(heater)}});
+        };
+        temperature(both.x, HeaterId::Extruder, Text::Hotend, presets[i].extruder);
+        temperature(both.x + kPresetWidth + kGap, HeaterId::Bed, Text::Bed, presets[i].bed);
+    }
+
+    const std::vector<Reading> lines = readings();
+    group(t_(Text::TemperatureGraph), 2 * kControlRow + (1 + static_cast<int>(lines.size())) * kSwitchRow);
     std::vector<std::string> minutes, maximums;
     for (int value : kGraphMinutes) minutes.push_back(std::to_string(value));
     for (int value : kGraphMaximums) maximums.push_back(value == 0 ? t_(Text::GraphAuto) : degrees(value));
     choice(Text::GraphMinutes, minutes, place(kGraphMinutes, view_.graph.minutes), Action::ChooseGraphMinutes);
+    divider();
     choice(Text::GraphMaximum, maximums, place(kGraphMaximums, view_.graph.maximum), Action::ChooseGraphMaximum);
+    const auto line = [&](const lv_image_dsc_t& icon, Color color, const std::string& name, bool on, Command command) {
+        divider();
+        const Rect r = row(kSwitchRow, command);
+        const int middle = r.y + r.h / 2;
+        p_.icon(r.x + kInset, middle - kIcon / 2, icon, color, on ? std::uint8_t{LV_OPA_COVER} : kMutedText);
+        p_.text(r.x + 51, middle, name, kTitle, at_most(r.w - 51 - 71 - kGap));
+        toggle(r.right() - 71, middle, on);
+    };
+    line(icon_bolt_24, kWhite, t_(Text::HeaterPower), view_.graph.power, {Action::ToggleGraphPower});
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        line(*lines[i].icon, lines[i].color, lines[i].name, lines[i].drawn, {Action::ToggleGraphLine, static_cast<int>(i)});
+    }
 
-    const Rect power = row(kToggleRow, Command{Action::ToggleGraphPower});
-    p_.icon(power.x + kInset, power.y + (power.h - kIcon) / 2, icon_bolt_24, kWhite);
-    p_.text(power.x + 51, power.y + power.h / 2, t_(Text::HeaterPower), kTitle);
-    toggle(power.right() - 71, power.y + power.h / 2, view_.graph.power);
-
-    int line = 0;
-    for (const Reading& reading : readings()) {
-        const Rect r = row(kToggleRow, Command{Action::ToggleGraphLine, line++});
-        p_.icon(r.x + kInset, r.y + (r.h - kIcon) / 2, *reading.icon, reading.color,
-                reading.drawn ? std::uint8_t{LV_OPA_COVER} : kMutedText);
-        p_.text(r.x + 51, r.y + r.h / 2, reading.name, kTitle, at_most(r.w - 51 - 71 - kGap));
-        toggle(r.right() - 71, r.y + r.h / 2, reading.drawn);
+    if (view_.overlay == Overlay::Languages) {
+        // Part of the page, so it stays under its button and a long list scrolls with it.
+        p_.box({area.x, area.y, area.w, top - area.y}, {}, Command{Action::Back});
+        const std::vector<Strings> all = languages();
+        const Rect list{language.x, language.bottom() + 4, language.w, static_cast<int>(all.size()) * kControlHeight + 2};
+        p_.box(list, {kSurfaceSoft, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 4});
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            const Rect r{list.x + 1, list.y + 1 + static_cast<int>(i) * kControlHeight, list.w - 2, kControlHeight};
+            p_.box(r, {kSurfaceSoft, LV_OPA_COVER, std::nullopt, 0, 0, 3}, Command{Action::ChooseLanguage, static_cast<int>(i)});
+            p_.text(r.x + kInset, r.y + r.h / 2, all[i](Text::LanguageName), kControl, at_most(r.w - 2 * kInset - kIcon));
+            if (std::string(all[i].code()) == t_.code()) {
+                p_.icon(r.right() - kInset - kIcon, r.y + (r.h - kIcon) / 2, icon_check_24, kGreen);
+            }
+        }
     }
     p_.end_scroll();
 }

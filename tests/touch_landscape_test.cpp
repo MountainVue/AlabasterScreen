@@ -72,6 +72,14 @@ public:
     void press(int x, int y) { finger(x, y, true); }
     void drag(int x, int y) { finger(x, y, true); }
     void release() { finger(point_.x, point_.y, false); }
+    /** Lets a thrown list come to rest and its scrollbar fade. */
+    void settle() {
+        for (int i = 0; i < 100; ++i) {
+            now_ += 50;
+            lv_indev_read(finger_);
+            lv_timer_handler();
+        }
+    }
     void tap(int x, int y) {
         press(x, y);
         release();
@@ -418,4 +426,41 @@ TEST_CASE("inverting Z swaps what the arrows do") {
         screen.tap(512, 351);
         CHECK(screen.taps == Taps{{Action::Jog, z + !invert}, {Action::Jog, z + invert}});
     }
+}
+
+TEST_CASE("the language list opens under its button and closes when anything else is touched") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    screen.show();
+    screen.tap(650, 196);
+    CHECK(screen.taps == Taps{{Action::OpenLanguages, 0}});
+    screen.taps.clear();
+    screen.view.overlay = Overlay::Languages;
+    screen.show();
+    screen.tap(650, 310);
+    screen.tap(200, 380);
+    CHECK(screen.taps == Taps{{Action::ChooseLanguage, 1}, {Action::Back, 0}});
+}
+
+TEST_CASE("Settings is where it was after a preset is changed, and at the top when opened again") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    const auto top = screen.pixels();
+    screen.press(150, 440);
+    for (int y = 430; y >= 200; y -= 10) {
+        screen.drag(150, y);
+        screen.show();
+    }
+    screen.release();
+    screen.settle();
+    const auto scrolled = screen.pixels();
+    CHECK(scrolled != top);
+    screen.view.keypad = Keypad{HeaterId::Bed, "", 0};
+    screen.show();
+    screen.view.keypad.reset();
+    CHECK(screen.pixels() == scrolled);
+    screen.view.page = Page::Home;
+    screen.show();
+    screen.view.page = Page::Settings;
+    CHECK(screen.pixels() == top);
 }

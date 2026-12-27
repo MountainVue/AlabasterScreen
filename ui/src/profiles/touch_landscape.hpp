@@ -39,6 +39,7 @@ private:
     lv_obj_t* screen_ = nullptr;
     const Strings* strings_ = nullptr;
     std::unique_ptr<Painter> painter_;
+    Page page_ = Page::Home;
 
     std::unique_ptr<Picture> picture_;
     std::unique_ptr<Picture> retired_;

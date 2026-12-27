@@ -78,6 +78,8 @@ enum class Action {
     /** Argument: 1 for the 3D view, 0 for the flat one. */
     ChooseMeshView,
 
+    /** Opens the list of languages under its button. */
+    OpenLanguages,
     /** Argument: a place in `languages()`. */
     ChooseLanguage,
     FlipScreen,
@@ -102,7 +104,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, Languages };
 
 enum class Page {
     Home,
@@ -112,7 +114,6 @@ enum class Page {
     Files,
     More,
     // Below one of the above.
-    Graph,
     Tune,
     Spools,
     FileDetails,
@@ -124,7 +125,6 @@ enum class Page {
     /** The mesh over the whole screen. */
     MeshFullscreen,
     Settings,
-    Presets,
 };
 
 /** Where Back leads. A page of the side bar is its own parent. */

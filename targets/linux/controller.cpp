@@ -89,6 +89,7 @@ bool Controller::change_setting(ui::Action action, int argument) {
     switch (action) {
     case ui::Action::ChooseLanguage: {
         const auto all = languages();
+        navigation_.overlay = ui::Overlay::None;
         if (static_cast<std::size_t>(argument) >= all.size()) return true;
         const std::string code = all[static_cast<std::size_t>(argument)].code();
         saved = settings_.save([&](const std::string& text) { return with_main_option(text, "language", code); });

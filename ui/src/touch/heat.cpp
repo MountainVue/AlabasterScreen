@@ -70,7 +70,7 @@ int Screen::graph_top(const std::vector<Reading>& all, std::size_t seconds) cons
 }
 
 void Screen::graph(const Rect& r, const std::vector<Reading>& all) {
-    card(r, Command{Action::ShowPage, static_cast<int>(Page::Graph)});
+    card(r);
     const bool power = view_.graph.power;
     const Rect plot{r.x + 55, r.y + 15, r.w - (power ? 110 : 70), r.h - 55};
     const auto seconds = static_cast<std::size_t>(view_.graph.minutes) * 60;
@@ -91,7 +91,6 @@ void Screen::graph(const Rect& r, const std::vector<Reading>& all) {
     }
     const int below = r.bottom() - 25;
     p_.text(plot.x, below, format(t_(Text::MinutesAgo), {{"minutes", std::to_string(view_.graph.minutes)}}), kSmall, muted());
-    p_.icon(plot.x + (plot.w - kIcon) / 2, below - kIcon / 2, icon_settings_24, kWhite, kMutedText);
     p_.text(plot.right(), below, t_(Text::NowLabel), kSmall, {kWhite, kMutedText, Align::Right});
 
     if (view_.temperatures == nullptr) return;

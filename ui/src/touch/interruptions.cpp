@@ -13,7 +13,8 @@ void Screen::dialog() {
     std::vector<double> shares{1, 1};
     int button_height = 56;
     switch (view_.overlay) {
-    case Overlay::None: return;
+    case Overlay::None:
+    case Overlay::Languages: return; // drawn by the Settings page
     case Overlay::ConfirmCancel:
         if (!has_active_job(s_)) return;
         title = t_(Text::ConfirmCancelTitle);

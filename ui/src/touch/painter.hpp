@@ -7,6 +7,7 @@
 #include <lvgl.h>
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -100,7 +101,9 @@ public:
      * starts from the top again when `key`, which names the content, changes.
      */
     void begin_scroll(const Rect& area, const std::string& key);
-    void end_scroll() { parent_ = nullptr; }
+    /** Areas that come back, after a dialog or a page below theirs, start from the top again. */
+    void forget_scrolling() { scrolled_.clear(); }
+    void end_scroll();
 
     /** Draws everything until the next call at half strength, the disabled look. */
     void set_dimmed(bool dimmed) { dimmed_ = dimmed; }
@@ -149,6 +152,11 @@ private:
     /** What the finger touched first, until it lifts. */
     const lv_obj_t* held_ = nullptr;
     Rect scroll_area_;
+    /** How far each area was scrolled when it was last taken down, by its key. */
+    std::map<std::string, int> scrolled_;
+    std::string scroll_key_;
+    /** The current area was made this frame, not kept from the last one. */
+    bool new_area_ = false;
     std::vector<std::unique_ptr<Slot>> slots_;
     std::size_t next_ = 0;
     bool dimmed_ = false;

@@ -233,8 +233,6 @@ private:
 
     // ---- Settings: settings.cpp ----
     void settings();
-    void presets();
-    void graph_settings();
 
     // ---- interruptions: interruptions.cpp ----
     void dialog();

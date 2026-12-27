@@ -156,6 +156,10 @@
       "en": "English",
       "nb": "Norsk"
     },
+    "general": {
+      "en": "General",
+      "nb": "Generelt"
+    },
     "language": {
       "en": "Language",
       "nb": "Språk"
