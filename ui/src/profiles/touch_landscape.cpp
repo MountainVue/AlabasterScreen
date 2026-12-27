@@ -365,6 +365,9 @@ private:
 
     std::string percent() const { return std::to_string(static_cast<int>(std::floor(progress(s_) * 100))); }
 
+    /** Half of what a card gained in height over the mockup goes to its picture. */
+    static int extra_picture_width(int height, int mockup_height) { return std::max(0, height - mockup_height) / 2; }
+
     void picture(const Rect& area, std::optional<double> printed) {
         const TouchLandscapeProfile::Picture* picture = picture_(area.w, area.h);
         if (picture == nullptr) {
@@ -390,11 +393,11 @@ private:
         const int actions_y = body_.bottom() - 60;
         const int tiles_y = actions_y - kGap - 76;
         const int top_height = tiles_y - kGap - body_.y;
-        const Rect left{body_.x, body_.y, 228, top_height};
+        const Rect left{body_.x, body_.y, 228 + extra_picture_width(top_height, 248), top_height};
         card(left);
         picture({left.x + kInset, left.y + kInset, left.w - 2 * kInset, left.h - 2 * kInset}, progress(s_));
 
-        const Rect right{left.right() + kGap, body_.y, body_.w - 228 - kGap, top_height};
+        const Rect right{left.right() + kGap, body_.y, body_.w - left.w - kGap, top_height};
         card(right);
         const int x = right.x + kInset;
         const int room = right.w - 2 * kInset;
@@ -493,8 +496,9 @@ private:
         const Rect main{body_.x, body_.y + 92 + kGap, body_.w, presets_y - kGap - (body_.y + 92 + kGap)};
         card(main);
         const std::optional<LastJob> last = finished_job(s_);
-        picture({main.x + kInset, main.y + kInset, 172, main.h - 2 * kInset}, std::nullopt);
-        const int x = main.x + 207;
+        const int picture_width = 172 + extra_picture_width(main.h, 236);
+        picture({main.x + kInset, main.y + kInset, picture_width, main.h - 2 * kInset}, std::nullopt);
+        const int x = main.x + kInset + picture_width + 20;
         const int room = main.right() - kInset - x;
         const int actions_y = main.bottom() - kInset - 56;
         if (last) {

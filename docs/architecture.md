@@ -96,7 +96,8 @@ starting a print always ask first. While the readings are not current, every
 control that commands the printer is disabled. Controls whose page is not built
 yet are drawn disabled.
 
-On a larger screen, text and controls keep their size and the cards grow.
+On a larger screen, text and controls keep their size, and the cards and the
+picture of the print grow.
 
 ## The Linux target
 

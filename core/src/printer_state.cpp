@@ -130,7 +130,7 @@ FileMetadata parse_metadata(JsonObjectConst metadata) {
     if (metadata["filament_type"].is<const char*>()) result.filament_type = metadata["filament_type"].as<const char*>();
 
     // The smallest picture that still fills a card, else the largest there is.
-    constexpr int kCardWidth = 200;
+    constexpr int kCardWidth = 300;
     int chosen = 0;
     for (JsonObjectConst thumbnail : metadata["thumbnails"].as<JsonArrayConst>()) {
         const int width = thumbnail["width"] | 0;
