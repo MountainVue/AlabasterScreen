@@ -1,0 +1,96 @@
+#pragma once
+
+#include "alabaster_screen/config.hpp"
+#include "alabaster_screen/printer_state.hpp"
+#include "alabaster_screen/session.hpp"
+#include "alabaster_screen/text.hpp"
+
+#include <lvgl.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace alabaster_screen::ui {
+
+enum class ColorDepth { Mono, Grey, Color };
+
+/** What a target knows about its panel, used to pick a profile. */
+struct DisplayInfo {
+    int width = 0;
+    int height = 0;
+    ColorDepth depth = ColorDepth::Color;
+    /** E-paper: every redraw costs a visible refresh, so nothing may animate. */
+    bool slow_refresh = false;
+};
+
+enum class Action {
+    Pause,
+    Resume,
+    Cancel,
+    ConfirmCancel,
+    PrintAgain,
+    ConfirmStart,
+    Back,
+    Clear,
+    Preset,
+    Cooldown,
+    FirmwareRestart,
+};
+
+enum class Overlay { None, ConfirmCancel, ConfirmStart };
+
+/** Everything a profile draws, assembled by the controller. */
+struct ScreenView {
+    const PrinterState* state = nullptr;
+    Availability availability = Availability::MoonrakerConnecting;
+    std::string printer_name;
+    std::string moonraker_address;
+    std::string device_address;
+    std::string finish_clock; // empty when no wall clock is known
+    const std::vector<Preset>* presets = nullptr;
+    std::optional<int> active_preset;
+    Overlay overlay = Overlay::None;
+    /** The action whose command is in flight, drawn as pending. */
+    std::optional<Action> pending;
+};
+
+using ActionHandler = std::function<void(Action action, int argument)>;
+
+/**
+ * One layout for one class of display. A profile owns the widgets on the
+ * screen it is given and redraws them from a ScreenView; it never talks to
+ * Moonraker.
+ */
+class Profile {
+public:
+    virtual ~Profile() = default;
+    virtual void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) = 0;
+    virtual void show(const ScreenView& view) = 0;
+};
+
+struct ProfileInfo {
+    const char* id;
+    const char* description;
+    /** 0 = cannot drive this display; higher = better fit. */
+    int (*fit)(const DisplayInfo& display);
+    std::unique_ptr<Profile> (*create)();
+};
+
+const std::vector<ProfileInfo>& profiles();
+
+struct ProfileChoice {
+    const ProfileInfo* profile = nullptr;
+    std::string reason;
+};
+
+/**
+ * `requested` is the config's `screen` option: "auto" picks the best fit for
+ * the display, anything else names a profile and wins even when it does not
+ * fit, so the user can always override detection.
+ */
+ProfileChoice choose_profile(const DisplayInfo& display, std::string_view requested);
+
+} // namespace alabaster_screen::ui

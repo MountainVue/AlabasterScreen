@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build
+      - run: ./build/alabaster_screen_tests
+      - name: Render every fixture
+        run: |
+          for size in 296x128 250x122 212x104 296x152; do
+            for lang in en nb; do
+              ./build/alabaster-screen-sim --size "$size" --lang "$lang" --scale 3 --out out fixtures/*.json
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: out/

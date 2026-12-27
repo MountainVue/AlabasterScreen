@@ -1,0 +1,45 @@
+#pragma once
+
+#include "alabaster_screen/text_ids.hpp"
+
+#include <cstddef>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace alabaster_screen {
+
+namespace detail {
+struct LanguageTable {
+    const char* code;
+    const char* const* rows;
+};
+extern const LanguageTable kLanguages[];
+extern const std::size_t kLanguageCount;
+} // namespace detail
+
+/**
+ * The strings of one language. An unknown code falls back to English, and so
+ * does a region-qualified one ("nb_NO" finds "nb").
+ */
+class Strings {
+public:
+    explicit Strings(std::string_view language);
+
+    const char* operator()(Text id) const;
+    const char* code() const { return table_->code; }
+
+private:
+    const detail::LanguageTable* table_;
+};
+
+using Arguments = std::initializer_list<std::pair<std::string_view, std::string>>;
+
+/** Fills `{name}` placeholders, the syntax Alabaster's catalogue uses. */
+std::string format(std::string_view pattern, Arguments arguments);
+
+/** "1 t 12 min" / "1h 12m", from the catalogue's duration patterns. */
+std::string format_duration(const Strings& strings, double seconds);
+
+} // namespace alabaster_screen

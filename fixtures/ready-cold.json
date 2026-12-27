@@ -1,0 +1,30 @@
+{
+  "availability": "ready",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": ""
+    },
+    "virtual_sdcard": {
+      "progress": 0.47,
+      "file_position": 2412000,
+      "is_active": false
+    },
+    "display_status": {
+      "progress": 0.47,
+      "message": null
+    },
+    "extruder": {
+      "temperature": 24,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 23,
+      "target": 0
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    }
+  }
+}

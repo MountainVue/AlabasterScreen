@@ -1,0 +1,22 @@
+/* LVGL configuration shared by every target. Options not set here take
+ * LVGL's defaults from lv_conf_internal.h. */
+#ifndef LV_CONF_H
+#define LV_CONF_H
+
+#define LV_COLOR_DEPTH 32
+
+#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB
+#define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
+#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
+
+#define LV_USE_OS LV_OS_NONE
+#define LV_USE_LOG 0
+
+/* The UI ships its own fonts; Montserrat 14 is LVGL's required default. */
+#define LV_FONT_MONTSERRAT_14 1
+#define LV_FONT_DEFAULT &lv_font_montserrat_14
+
+/* Three dots, as Alabaster truncates. */
+#define LV_LABEL_DOT_NUM 3
+
+#endif

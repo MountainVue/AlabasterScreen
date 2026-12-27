@@ -1,0 +1,50 @@
+{
+  "alabaster_tag": "v0.8.5",
+  "alabaster": {
+    "printing": "status.printing",
+    "paused": "status.paused",
+    "ready": "status.ready",
+    "complete": "dashboard.print.state.complete",
+    "cancelled": "dashboard.print.state.cancelled",
+    "jobError": "dashboard.print.state.error",
+    "klipperShutdown": "availability.klipperShutdown",
+    "klipperStarting": "availability.klipperStarting",
+    "klipperError": "availability.klipperError",
+    "moonrakerReconnecting": "availability.moonrakerReconnecting",
+    "moonrakerConnecting": "availability.moonrakerConnecting",
+    "lastKnownData": "availability.lastKnownData",
+    "remaining": "dashboard.print.remaining",
+    "printTime": "printFiles.detail.printTime",
+    "layer": "dashboard.print.layer",
+    "layerOf": "dashboard.print.layerOf",
+    "hotend": "dashboard.hotend",
+    "bed": "dashboard.bed",
+    "pause": "dashboard.print.pause",
+    "resume": "dashboard.print.resume",
+    "cancel": "dashboard.print.cancel",
+    "confirmCancelTitle": "dashboard.print.confirmCancelTitle",
+    "cancelPrint": "dashboard.print.cancelPrint",
+    "keepPrinting": "dashboard.print.keepPrinting",
+    "confirmStartTitle": "dashboard.print.confirmStartTitle",
+    "dismiss": "dashboard.cancel",
+    "cooldown": "dashboard.temperature.cooldown",
+    "clear": "dashboard.print.clear",
+    "printAgain": "dashboard.print.printAgain",
+    "firmwareRestart": "header.power.firmwareRestart",
+    "lastPrinted": "printFiles.detail.lastPrinted",
+    "outcomeCompleted": "printFiles.detail.outcome.completed",
+    "outcomeCancelled": "printFiles.detail.outcome.cancelled",
+    "hoursMinutes": "dashboard.duration.hoursMinutes",
+    "minutes": "dashboard.duration.minutes"
+  },
+  "local": {
+    "finishesAt": {
+      "en": "Done {time}",
+      "nb": "Ferdig {time}"
+    },
+    "deviceAddress": {
+      "en": "This screen {address}",
+      "nb": "Denne skjermen {address}"
+    }
+  }
+}

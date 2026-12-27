@@ -1,0 +1,44 @@
+{
+  "availability": "ready",
+  "finish_clock": "14:05",
+  "status": {
+    "print_stats": {
+      "state": "printing",
+      "filename": "Cable clip x8 PETG.gcode",
+      "print_duration": 3780,
+      "filament_used": 4100,
+      "info": {
+        "current_layer": 87,
+        "total_layer": 180
+      }
+    },
+    "virtual_sdcard": {
+      "progress": 0.47,
+      "file_position": 2412000,
+      "is_active": true
+    },
+    "display_status": {
+      "progress": 0.47,
+      "message": null
+    },
+    "extruder": {
+      "temperature": 240.2,
+      "target": 240
+    },
+    "heater_bed": {
+      "temperature": 79.8,
+      "target": 80
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    }
+  },
+  "metadata": {
+    "estimated_time": 8100,
+    "gcode_start_byte": 1500,
+    "gcode_end_byte": 5126000,
+    "filament_total": 8700,
+    "layer_count": 180
+  }
+}

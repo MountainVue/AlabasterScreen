@@ -1,0 +1,7 @@
+/build/
+/out/
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+/targets/pico_micropython/device_config.py
