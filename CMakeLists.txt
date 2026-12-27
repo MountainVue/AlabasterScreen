@@ -54,6 +54,8 @@ add_library(alabaster_screen_ui
   ui/src/thumbnail.cpp
   ui/src/touch/build.cpp
   ui/src/touch/painter.cpp
+  ui/src/touch/presets.cpp
+    ui/src/touch/presets.cpp
   ui/src/touch/screen.cpp
   ui/src/touch/home.cpp
   ui/src/touch/heat.cpp

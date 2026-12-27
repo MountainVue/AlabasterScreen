@@ -97,6 +97,18 @@ enum class Action {
     EditPreset,
     /** Argument: degrees, or -1 to leave the heater alone. */
     SetPresetTarget,
+    /** Opens the keyboard for the name of a new preset. */
+    AddPreset,
+    /** Argument: a place in `kNameKeys`. */
+    TypeKey,
+    DeleteKey,
+    /** Adds the preset with the typed name and opens the keypad for its temperatures. */
+    SavePreset,
+    /** Argument: the place of the preset. */
+    DeletePreset,
+    ConfirmDeletePreset,
+    /** Opens the list of the presets that have no button of their own. */
+    OpenPresets,
     /** Argument: a place in `kGraphMinutes`. */
     ChooseGraphMinutes,
     /** Argument: a place in `kGraphMaximums`. */
@@ -113,7 +125,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, Languages };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, Languages, Presets };
 
 enum class Page {
     Home,
@@ -149,6 +161,13 @@ inline constexpr std::array<double, 5> kPaperSteps{0.01, 0.05, 0.1, 1, 5};
 inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
 inline constexpr int kFileRows = 50;
 
+/** The keyboard, row by row; the space bar is the last. */
+inline constexpr std::array<const char*, 42> kNameKeys{
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "+", //
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "Å", //
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "Ø", "Æ", //
+    "Z", "X", "C", "V", "B", "N", "M", "-", " "};
+
 enum class HeaterId { Extruder, Bed };
 
 /** A target temperature being typed. */
@@ -157,6 +176,8 @@ struct Keypad {
     std::string digits;
     /** The place of the preset it is for; none: the heater itself. */
     std::optional<std::size_t> preset;
+    /** The preset is being added, so the bed follows the hotend. */
+    bool adding = false;
 };
 
 /** What the user picked on the pages, kept while they move between them. */
@@ -170,6 +191,8 @@ struct Choices {
     std::string file;
     /** The macro a dialog asks about. */
     std::string macro;
+    /** The place of the preset a dialog asks about. */
+    std::size_t preset = 0;
 };
 
 /** What the user is looking at, as opposed to what the printer is doing. */
@@ -177,6 +200,8 @@ struct Navigation {
     Page page = Page::Home;
     Overlay overlay = Overlay::None;
     std::optional<Keypad> keypad;
+    /** The name being typed for a new preset. */
+    std::optional<std::string> preset_name;
     Choices choices;
 };
 

@@ -168,8 +168,6 @@ private:
     void tile(const Rect& r, const lv_image_dsc_t& icon, Color color, std::uint8_t opacity, const std::string& label,
               const std::string& value, const std::string& suffix, std::optional<Command> command);
     void tile(const Rect& r, const Reading& reading);
-    void preset_buttons(const std::vector<Rect>& rects);
-    std::size_t preset_count() const;
 
     // ---- the frame: screen.cpp ----
     void rail();
@@ -237,6 +235,17 @@ private:
     // ---- Z offset: z_offset.cpp ----
     void z_offset();
     void paper_test(const Rect& area);
+
+    // ---- material presets on Home, Heat and Settings: presets.cpp ----
+    /** The number of buttons that `preset_buttons` and `preset_menu` need. */
+    std::size_t preset_count() const;
+    std::size_t direct_presets() const;
+    bool can_preheat() const;
+    void preset_buttons(const std::vector<Rect>& rects);
+    /** The list above the last of the buttons, when it is open. Drawn last, on top of the page. */
+    void preset_menu(const std::vector<Rect>& rects);
+    std::string preset_temperatures(const Preset& preset) const;
+    void preset_keyboard(const std::string& name);
 
     // ---- Settings: settings.cpp ----
     void settings();

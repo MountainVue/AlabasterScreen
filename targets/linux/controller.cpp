@@ -130,6 +130,31 @@ bool Controller::change_setting(ui::Action action, int argument) {
             argument < 0 ? std::nullopt : std::optional(argument);
         saved = settings_.save([&](const std::string& text) { return with_preset(text, changed, *keypad->preset); });
         if (saved) presets_ = std::move(changed);
+        if (saved && keypad->adding && keypad->heater == ui::HeaterId::Extruder) {
+            navigation_.keypad = ui::Keypad{ui::HeaterId::Bed, {}, keypad->preset, true};
+        }
+        break;
+    }
+    case ui::Action::SavePreset: {
+        if (!navigation_.preset_name || !can_name_preset(presets_, *navigation_.preset_name)) return true;
+        std::vector<Preset> changed;
+        saved = settings_.save([&](const std::string& text) {
+            const std::string next = with_new_preset(text, *navigation_.preset_name);
+            changed = parse_config(next).presets;
+            return next;
+        });
+        if (!saved) break;
+        presets_ = std::move(changed);
+        navigation_.preset_name.reset();
+        navigation_.keypad = ui::Keypad{ui::HeaterId::Extruder, {}, presets_.size() - 1, true};
+        break;
+    }
+    case ui::Action::ConfirmDeletePreset: {
+        const std::size_t deleted = navigation_.choices.preset;
+        navigation_.overlay = ui::Overlay::None;
+        if (deleted >= presets_.size() || !can_delete_preset(presets_)) return true;
+        saved = settings_.save([&](const std::string& text) { return without_preset(text, presets_, deleted); });
+        if (saved) presets_.erase(presets_.begin() + static_cast<std::ptrdiff_t>(deleted));
         break;
     }
     case ui::Action::ChooseGraphMinutes:
@@ -275,7 +300,7 @@ void Controller::command(ui::Action action, int argument) {
         if (const auto job = finished_job(state); job && !active && !calibrating) session_.start(job->filename, track(action));
         break;
     case Action::Preset:
-        if (place < presets_.size()) {
+        if (place < presets_.size() && state.job != JobState::Printing) {
             session_.set_targets(presets_[place].extruder, presets_[place].bed, track(action, argument));
         }
         break;
@@ -436,6 +461,7 @@ void Controller::drop_stale_dialogs() {
     const bool active = has_active_job(session_.state());
     if (session_.availability() != Availability::Ready ||
         (navigation_.overlay == ui::Overlay::ConfirmCancel && !active) ||
+        (navigation_.overlay == ui::Overlay::Presets && session_.state().job == JobState::Printing) ||
         (navigation_.overlay == ui::Overlay::ConfirmStart && active)) {
         navigation_.overlay = ui::Overlay::None;
     }
@@ -558,6 +584,7 @@ void Controller::show(std::time_t now) {
     view.overlay = navigation_.overlay;
     view.page = navigation_.page;
     view.keypad = navigation_.keypad;
+    view.preset_name = navigation_.preset_name;
     view.clock = local_time(now, "%H:%M");
     if (const auto left = remaining_seconds(state); left && state.job == JobState::Printing) {
         view.finish_clock = local_time(now + static_cast<std::time_t>(*left), "%H:%M");

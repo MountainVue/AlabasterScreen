@@ -116,6 +116,9 @@ replaced one with `rename_existing`, `Session` calls the renamed original. The
 exceptions are the macros the user runs from Macros, Load and Unload on
 Filament, and pause, resume and cancel, which Moonraker runs.
 
+Home and Heat have room for three presets. With more, the third button opens a
+list of the rest.
+
 Speed, flow, fans and Z offset can be pressed faster than Klipper answers. The
 controller adds the presses up, keeps one command on its way, and sends only the
 latest value after it.
@@ -155,8 +158,9 @@ Only name lookups and thumbnail downloads happen on other threads.
 `heater_bed`, and `[graph]` for the graph on Heat. A preset missing a temperature leaves that heater alone; a file
 with no presets gets Alabaster's own (PLA, PETG, ABS).
 
-The Settings page changes single lines of this file and leaves the rest,
-comments included, as it was. It saves first and applies the change after, and
+The Settings page changes single lines of this file, or adds or removes a
+preset's section, and leaves the rest, comments included, as it was. The last
+preset cannot be deleted, because a file without any gets the default ones. It saves first and applies the change after, and
 replaces the file in one step, so a power cut cannot leave half of one. Turning
 the picture is limited to 180°, because a quarter turn may leave no layout that
 fits, and so no way back.

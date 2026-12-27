@@ -40,6 +40,8 @@ struct ScreenView {
     Overlay overlay = Overlay::None;
     Page page = Page::Home;
     std::optional<Keypad> keypad;
+    /** See `Navigation::preset_name`. */
+    std::optional<std::string> preset_name;
     std::string clock; // empty when no wall clock is known
     /** When `state->last_job` ended: a clock time if that was today, else a date. */
     std::string last_job_time;

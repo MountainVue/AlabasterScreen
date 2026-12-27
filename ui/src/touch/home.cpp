@@ -169,6 +169,7 @@ void Screen::idle() {
     row.pop_back();
     preset_buttons(row);
     button(lights, {t_(Text::Lights), {Action::ShowPage, static_cast<int>(Page::Outputs)}, &icon_bulb_on_24});
+    preset_menu(row);
 }
 
 } // namespace alabaster_screen::ui

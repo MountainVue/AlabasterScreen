@@ -46,6 +46,7 @@ void Screen::heat() {
     const bool heating = s_.extruder.target > 0 || s_.bed.target > 0;
     button(cooldown, {t_(Text::Cooldown), {Action::Cooldown}, &icon_snowflake_24, ButtonKind::Neutral,
                       live_ && heating && s_.job != JobState::Printing});
+    preset_menu(row);
 }
 
 int Screen::graph_top(const std::vector<Reading>& all, std::size_t seconds) const {

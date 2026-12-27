@@ -103,3 +103,33 @@ TEST_CASE("the graph's options are read back as they were written") {
     CHECK(parse_config(with_graph_option(file, "show", join_names({}))).graph.show->empty());
     CHECK(parse_config("[graph]\nminutes: 90\nmaximum: 5\npower: maybe\n").warnings.size() == 3);
 }
+
+TEST_CASE("a preset is added at the end and removed without touching the others") {
+    const std::string file = "[main]\nlanguage: nb\n\n[preset PLA]\nextruder: 210\n\n[preset TPU]\n# soft\nextruder: 230\n"
+                             "\n# hot\n[preset ABS]\nextruder: 250\n";
+    const std::vector<Preset> presets = parse_config(file).presets;
+    CHECK(without_preset(file, presets, 1) ==
+          "[main]\nlanguage: nb\n\n[preset PLA]\nextruder: 210\n\n# hot\n[preset ABS]\nextruder: 250\n");
+    const std::string added = with_new_preset(file, "PLA Å ");
+    CHECK(added == file + "\n[preset PLA Å]\n");
+    CHECK(without_preset(added, parse_config(added).presets, 3) == file);
+    CHECK_FALSE(without_preset(file, default_presets(), 1).has_value());
+}
+
+TEST_CASE("adding to or deleting from the default presets keeps the rest of them") {
+    const auto names = [](const std::string& file) {
+        std::string result;
+        for (const Preset& preset : parse_config(file).presets) result += preset.name + " ";
+        return result;
+    };
+    CHECK(names(with_new_preset("[main]", "TPU")) == "PLA PETG ABS TPU ");
+    CHECK(names(*without_preset("[main]", default_presets(), 0)) == "PETG ABS ");
+}
+
+TEST_CASE("the last preset stays and a name is used once") {
+    const std::string file = "[preset PLA]\nextruder: 210\n";
+    CHECK_FALSE(without_preset(file, parse_config(file).presets, 0).has_value());
+    CHECK_FALSE(can_name_preset(default_presets(), " pla "));
+    CHECK_FALSE(can_name_preset(default_presets(), "  "));
+    CHECK(can_name_preset(default_presets(), "PLA+"));
+}

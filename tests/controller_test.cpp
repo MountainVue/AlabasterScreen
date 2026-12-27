@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 using namespace alabaster_screen;
 using alabaster_screen::testing::FakeTransport;
 using ui::Action;
@@ -437,5 +439,60 @@ TEST_CASE("a print refuses the paper test and saving") {
     status(app, R"({"configfile":{"save_config_pending":true}})");
     app.controller.on_action(Action::StartZCalibration, 0);
     app.controller.on_action(Action::SaveConfig, 0);
+    CHECK(app.transport.sent.empty());
+}
+
+TEST_CASE("a preset is named, given its temperatures, and deleted once confirmed") {
+    App app;
+    app.equipped("standby");
+    const auto type = [&](const std::string& key) {
+        const auto found = std::find(ui::kNameKeys.begin(), ui::kNameKeys.end(), key);
+        app.controller.on_action(Action::TypeKey, static_cast<int>(found - ui::kNameKeys.begin()));
+    };
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Settings));
+    app.controller.on_action(Action::AddPreset, 0);
+    for (const char* key : {" ", "P", "L", "A"}) type(key);
+    app.controller.on_action(Action::SavePreset, 0);
+    CHECK(parse_config(app.file).presets.size() == 3);
+    type("Å");
+    app.controller.on_action(Action::DeleteKey, 0);
+    type("+");
+    app.controller.on_action(Action::SavePreset, 0);
+    app.controller.on_action(Action::SetPresetTarget, 215);
+    app.controller.tick(app.now);
+    REQUIRE(app.profile.view.keypad.has_value());
+    CHECK(app.profile.view.keypad->heater == ui::HeaterId::Bed);
+    app.controller.on_action(Action::SetPresetTarget, 65);
+    app.controller.tick(app.now);
+    CHECK_FALSE(app.profile.view.keypad.has_value());
+    CHECK(app.profile.view.page == ui::Page::Settings);
+    std::vector<Preset> saved = parse_config(app.file).presets;
+    REQUIRE(saved.size() == 4);
+    CHECK(saved[3].name == "PLA+");
+    CHECK(saved[3].extruder == 215);
+    CHECK(saved[3].bed == 65);
+
+    app.controller.on_action(Action::DeletePreset, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmDeletePreset);
+    CHECK(parse_config(app.file).presets.size() == 4);
+    app.controller.on_action(Action::ConfirmDeletePreset, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.presets->front().name == "PETG");
+    CHECK(parse_config(app.file).presets.size() == 3);
+    CHECK(app.transport.sent.empty());
+
+    app.writable = false;
+    app.controller.on_action(Action::DeletePreset, 0);
+    app.controller.on_action(Action::ConfirmDeletePreset, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.presets->size() == 3);
+    CHECK_FALSE(app.profile.view.notice.empty());
+}
+
+TEST_CASE("no preset heats while printing") {
+    App app;
+    app.equipped("printing");
+    app.controller.on_action(Action::Preset, 0);
     CHECK(app.transport.sent.empty());
 }

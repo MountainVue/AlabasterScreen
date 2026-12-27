@@ -31,6 +31,7 @@ void Screen::draw() {
 
 void Screen::page() {
     if (view_.keypad) return keypad(*view_.keypad);
+    if (view_.preset_name) return preset_keyboard(*view_.preset_name);
     switch (view_.page) {
     case Page::Home: return has_active_job(s_) ? job() : idle();
     case Page::Heat: return heat();
@@ -188,18 +189,6 @@ void Screen::tile(const Rect& r, const Reading& reading) {
     tile(r, *reading.small_icon, reading.color, LV_OPA_COVER, reading.name, degrees(reading.temperature),
          target_suffix(reading), command);
 }
-
-void Screen::preset_buttons(const std::vector<Rect>& rects) {
-    const auto& presets = *view_.presets;
-    for (std::size_t i = 0; i < rects.size(); ++i) {
-        const bool active = view_.active_preset == static_cast<int>(i);
-        button(rects[i], {presets[i].name, {Action::Preset, static_cast<int>(i)}, nullptr,
-                          active ? ButtonKind::Primary : ButtonKind::Neutral,
-                          live_ && s_.job != JobState::Printing});
-    }
-}
-
-std::size_t Screen::preset_count() const { return std::min<std::size_t>(3, view_.presets ? view_.presets->size() : 0); }
 
 void Screen::rail() {
     struct Entry {

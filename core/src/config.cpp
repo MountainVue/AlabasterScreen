@@ -221,16 +221,26 @@ Config parse_config(std::string_view text) {
 
 namespace {
 
-/** Changes, adds or, without a value, removes an option in the `place`th section of a kind, or in the last one. */
-std::string with_option(const std::string& text, std::string_view kind, std::optional<std::size_t> place,
-                        const std::string& key, const std::optional<std::string>& value) {
+std::vector<std::string> split_lines(const std::string& text) {
     std::vector<std::string> lines;
     for (std::size_t start = 0; start < text.size();) {
         const std::size_t end = std::min(text.find('\n', start), text.size());
         lines.push_back(text.substr(start, end - start));
         start = end + 1;
     }
+    return lines;
+}
 
+std::string join_lines(const std::vector<std::string>& lines) {
+    std::string result;
+    for (const std::string& line : lines) result += line + "\n";
+    return result;
+}
+
+/** Changes, adds or, without a value, removes an option in the `place`th section of a kind, or in the last one. */
+std::string with_option(const std::string& text, std::string_view kind, std::optional<std::size_t> place,
+                        const std::string& key, const std::optional<std::string>& value) {
+    std::vector<std::string> lines = split_lines(text);
     std::optional<std::size_t> header, option;
     std::size_t seen = 0;
     bool inside = false;
@@ -257,9 +267,23 @@ std::string with_option(const std::string& text, std::string_view kind, std::opt
         lines.insert(lines.end(), {"", "[" + std::string(kind) + "]", line});
     }
 
-    std::string result;
-    for (const std::string& each : lines) result += each + "\n";
+    return join_lines(lines);
+}
+
+/** The file with the default presets written out, if it relies on them. */
+std::string with_own_presets(const std::string& text) {
+    if (parse_config(text + "\n[preset x]\n").presets.size() != 1) return text;
+    std::string result = text;
+    if (!result.empty() && result.back() != '\n') result += '\n';
+    for (const Preset& preset : default_presets()) {
+        result += "\n[preset " + preset.name + "]\nextruder: " + std::to_string(*preset.extruder) +
+                  "\nheater_bed: " + std::to_string(*preset.bed) + "\n";
+    }
     return result;
+}
+
+bool is_preset_in_place(const std::vector<Preset>& in_file, const std::vector<Preset>& presets, std::size_t place) {
+    return place < presets.size() && place < in_file.size() && in_file[place].name == presets[place].name;
 }
 
 std::optional<std::string> written(const std::optional<int>& value) {
@@ -283,21 +307,46 @@ std::string join_names(const std::vector<std::string>& names) {
 }
 
 std::optional<std::string> with_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place) {
-    const std::vector<Preset> before = parse_config(text).presets;
-    if (place >= presets.size() || place >= before.size() || before[place].name != presets[place].name) {
-        return std::nullopt;
-    }
-    std::string result = text;
-    // Nothing to find when the file relies on the default presets.
-    if (parse_config(text + "\n[preset x]\n").presets.size() == 1) {
-        if (!result.empty() && result.back() != '\n') result += '\n';
-        for (const Preset& preset : before) {
-            result += "\n[preset " + preset.name + "]\nextruder: " + std::to_string(*preset.extruder) +
-                      "\nheater_bed: " + std::to_string(*preset.bed) + "\n";
-        }
-    }
-    result = with_option(result, "preset", place, "extruder", written(presets[place].extruder));
+    if (!is_preset_in_place(parse_config(text).presets, presets, place)) return std::nullopt;
+    const std::string result =
+        with_option(with_own_presets(text), "preset", place, "extruder", written(presets[place].extruder));
     return with_option(result, "preset", place, "heater_bed", written(presets[place].bed));
+}
+
+bool can_name_preset(const std::vector<Preset>& presets, const std::string& name) {
+    const std::string wanted = lower(trim(name));
+    return !wanted.empty() && std::none_of(presets.begin(), presets.end(),
+                                           [&](const Preset& preset) { return lower(preset.name) == wanted; });
+}
+
+std::string with_new_preset(const std::string& text, const std::string& name) {
+    std::string result = with_own_presets(text);
+    if (!result.empty() && result.back() != '\n') result += '\n';
+    return result + "\n[preset " + std::string(trim(name)) + "]\n";
+}
+
+bool can_delete_preset(const std::vector<Preset>& presets) { return presets.size() > 1; }
+
+std::optional<std::string> without_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place) {
+    const std::vector<Preset> before = parse_config(text).presets;
+    if (!can_delete_preset(before) || !is_preset_in_place(before, presets, place)) return std::nullopt;
+
+    std::vector<std::string> lines = split_lines(with_own_presets(text));
+    std::size_t first = 0, last = 0, seen = 0;
+    bool inside = false;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view line = trim(lines[i]);
+        // Comments after its last option may be about the next section, so they stay.
+        if (line.empty() || line.front() == '#' || line.front() == ';') continue;
+        if (line.front() == '[') {
+            inside = parse_config(std::string(line) + "\nextruder: -1\n").presets.front().extruder == -1 && seen++ == place;
+            if (inside) first = i;
+        }
+        if (inside) last = i;
+    }
+    if (first > 0 && trim(lines[first - 1]).empty()) --first;
+    lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(first), lines.begin() + static_cast<std::ptrdiff_t>(last) + 1);
+    return join_lines(lines);
 }
 
 } // namespace alabaster_screen

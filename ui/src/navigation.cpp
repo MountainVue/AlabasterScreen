@@ -4,11 +4,19 @@ namespace alabaster_screen::ui {
 
 namespace {
 constexpr std::size_t kMaxDigits = 3;
+constexpr std::size_t kMaxNameBytes = 16;
 
 void go(Navigation& navigation, Page page) {
     navigation.page = page;
     navigation.overlay = Overlay::None;
     navigation.keypad.reset();
+    navigation.preset_name.reset();
+}
+
+/** The keyboard has letters of two bytes. */
+void drop_last_letter(std::string& text) {
+    while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80) text.pop_back();
+    if (!text.empty()) text.pop_back();
 }
 
 } // namespace
@@ -43,6 +51,8 @@ bool navigate(Navigation& navigation, Action action, int argument) {
             navigation.overlay = Overlay::None;
         } else if (navigation.keypad) {
             navigation.keypad.reset();
+        } else if (navigation.preset_name) {
+            navigation.preset_name.reset();
         } else {
             navigation.page = parent(navigation.page);
         }
@@ -55,6 +65,25 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::EditPreset:
         navigation.keypad = Keypad{static_cast<HeaterId>(argument % 2), {}, static_cast<std::size_t>(argument / 2)};
         return true;
+    case Action::AddPreset: navigation.preset_name.emplace(); return true;
+    case Action::TypeKey:
+        if (navigation.preset_name) {
+            const std::string key = kNameKeys.at(static_cast<std::size_t>(argument));
+            const bool leading_space = key == " " && navigation.preset_name->empty();
+            if (!leading_space && navigation.preset_name->size() + key.size() <= kMaxNameBytes) {
+                *navigation.preset_name += key;
+            }
+        }
+        return true;
+    case Action::DeleteKey:
+        if (navigation.preset_name) drop_last_letter(*navigation.preset_name);
+        return true;
+    case Action::DeletePreset:
+        navigation.choices.preset = static_cast<std::size_t>(argument);
+        navigation.overlay = Overlay::ConfirmDeletePreset;
+        return true;
+    case Action::OpenPresets: navigation.overlay = Overlay::Presets; return true;
+    case Action::Preset: navigation.overlay = Overlay::None; return false;
     case Action::Digit:
         if (navigation.keypad) {
             std::string& digits = navigation.keypad->digits;

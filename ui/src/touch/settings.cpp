@@ -13,7 +13,8 @@ void Screen::settings() {
     constexpr int kHeadingRow = 40;
     constexpr int kControlHeight = 52;
     constexpr int kLanguageWidth = 240;
-    constexpr int kPresetWidth = 180;
+    constexpr int kPresetWidth = 170;
+    constexpr int kTrashWidth = 56;
 
     const Rect area = subpage(t_(Text::Settings));
     p_.begin_scroll(area, "settings");
@@ -61,10 +62,10 @@ void Screen::settings() {
     toggle(invert.right() - 71, invert.y + invert.h / 2, view_.invert_z);
 
     const std::vector<Preset>& presets = *view_.presets;
-    group(t_(Text::MaterialPresets), static_cast<int>(presets.size()) * kControlRow);
+    group(t_(Text::MaterialPresets), static_cast<int>(presets.size()) * kControlRow + kSwitchRow);
     for (std::size_t i = 0; i < presets.size(); ++i) {
         if (i > 0) divider();
-        const Rect both = control(row(kControlRow), presets[i].name, 2 * kPresetWidth + kGap);
+        const Rect both = control(row(kControlRow), presets[i].name, 2 * (kPresetWidth + kGap) + kTrashWidth);
         const auto temperature = [&](int x, HeaterId heater, Text label, const std::optional<int>& value) {
             button({x, both.y, kPresetWidth, both.h},
                    {std::string(t_(label)) + " " + (value ? degrees(*value) : "-"),
@@ -72,7 +73,15 @@ void Screen::settings() {
         };
         temperature(both.x, HeaterId::Extruder, Text::Hotend, presets[i].extruder);
         temperature(both.x + kPresetWidth + kGap, HeaterId::Bed, Text::Bed, presets[i].bed);
+        // The question it asks needs a connection, as every dialog does.
+        button({both.right() - kTrashWidth, both.y, kTrashWidth, both.h},
+               {"", {Action::DeletePreset, static_cast<int>(i)}, &icon_trash_24, ButtonKind::Neutral,
+                live_ && can_delete_preset(presets)});
     }
+    divider();
+    const Rect add = row(kSwitchRow, Command{Action::AddPreset});
+    p_.icon(add.x + kInset, add.y + (add.h - kIcon) / 2, icon_add_24, kWhite);
+    p_.text(add.x + 51, add.y + add.h / 2, t_(Text::AddPreset), kTitle);
 
     const std::vector<Reading> lines = readings();
     group(t_(Text::TemperatureGraph), 2 * kControlRow + (1 + static_cast<int>(lines.size())) * kSwitchRow);

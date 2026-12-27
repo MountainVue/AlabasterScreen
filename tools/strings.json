@@ -180,6 +180,30 @@
       "en": "Material presets",
       "nb": "Materialvalg"
     },
+    "addPreset": {
+      "en": "Add preset",
+      "nb": "Legg til materialvalg"
+    },
+    "presetName": {
+      "en": "Name",
+      "nb": "Navn"
+    },
+    "presetExists": {
+      "en": "Already exists",
+      "nb": "Finnes allerede"
+    },
+    "savePreset": {
+      "en": "Save",
+      "nb": "Lagre"
+    },
+    "spaceKey": {
+      "en": "Space",
+      "nb": "Mellomrom"
+    },
+    "deletePresetTitle": {
+      "en": "Delete {name}?",
+      "nb": "Slette {name}?"
+    },
     "leaveAlone": {
       "en": "Leave unchanged",
       "nb": "Ikke endre"

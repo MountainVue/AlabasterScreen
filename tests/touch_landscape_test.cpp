@@ -466,3 +466,46 @@ TEST_CASE("Settings is where it was after a preset is changed, and at the top wh
     screen.view.page = Page::Settings;
     CHECK(screen.pixels() == top);
 }
+
+TEST_CASE("presets without a button are in a list that is locked while printing") {
+    std::vector<Preset> presets = default_presets();
+    presets.push_back({"TPU", 230, 40});
+    presets.push_back({"NEW", std::nullopt, std::nullopt});
+    Screen screen;
+    screen.view.presets = &presets;
+    screen.view.page = Page::Heat;
+    screen.state.job = JobState::Standby;
+    screen.show();
+    screen.tap(492, 440);
+    CHECK(screen.taps == Taps{{Action::OpenPresets, 0}});
+    screen.taps.clear();
+    screen.view.overlay = Overlay::Presets;
+    screen.show();
+    screen.tap(400, 324);
+    screen.tap(400, 380);
+    CHECK(screen.taps == Taps{{Action::Preset, 3}});
+    screen.taps.clear();
+    screen.press(400, 268);
+    screen.drag(700, 200);
+    screen.release();
+    CHECK(screen.taps.empty());
+    screen.state.job = JobState::Printing;
+    screen.show();
+    screen.tap(400, 324);
+    screen.tap(492, 440);
+    for (const auto& [action, argument] : screen.taps) CHECK(action != Action::Preset);
+}
+
+TEST_CASE("the keyboard saves only a name that is free") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    screen.view.preset_name = "PLA";
+    screen.show();
+    screen.tap(124, 264);
+    screen.tap(680, 442);
+    CHECK(screen.taps == Taps{{Action::TypeKey, 11}});
+    screen.view.preset_name = "PLAQ";
+    screen.show();
+    screen.tap(680, 442);
+    CHECK(screen.taps.back() == std::pair{Action::SavePreset, 0});
+}

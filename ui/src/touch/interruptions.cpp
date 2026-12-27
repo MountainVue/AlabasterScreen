@@ -14,7 +14,8 @@ void Screen::dialog() {
     int button_height = 56;
     switch (view_.overlay) {
     case Overlay::None:
-    case Overlay::Languages: return; // drawn by the Settings page
+    case Overlay::Languages:
+    case Overlay::Presets: return; // drawn by their pages
     case Overlay::ConfirmCancel:
         if (!has_active_job(s_)) return;
         title = t_(Text::ConfirmCancelTitle);
@@ -37,6 +38,15 @@ void Screen::dialog() {
         keep = {t_(Text::Back), {Action::Back}};
         confirm = {t_(Text::DeleteFile), {Action::ConfirmDeleteFile}, &icon_trash_24, ButtonKind::Critical};
         break;
+    case Overlay::ConfirmDeletePreset: {
+        if (view_.choices.preset >= view_.presets->size()) return;
+        const Preset& preset = (*view_.presets)[view_.choices.preset];
+        title = format(t_(Text::DeletePresetTitle), {{"name", preset.name}});
+        detail = std::string(t_(Text::Hotend)) + " / " + t_(Text::Bed) + ": " + preset_temperatures(preset);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::DeleteFile), {Action::ConfirmDeletePreset}, &icon_trash_24, ButtonKind::Critical};
+        break;
+    }
     case Overlay::ConfirmRunMacro: {
         const auto macro = std::find_if(s_.macros.begin(), s_.macros.end(),
                                         [&](const Macro& m) { return m.name == view_.choices.macro; });

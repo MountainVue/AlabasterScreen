@@ -79,4 +79,16 @@ std::string join_names(const std::vector<std::string>& names);
  */
 std::optional<std::string> with_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place);
 
+/** Not blank, and not the name of another preset. */
+bool can_name_preset(const std::vector<Preset>& presets, const std::string& name);
+
+/** The file with one more preset at the end, which has no temperatures yet. */
+std::string with_new_preset(const std::string& text, const std::string& name);
+
+/** The last one stays, because a file without presets gets the default ones. */
+bool can_delete_preset(const std::vector<Preset>& presets);
+
+/** The file without `presets[place]`. Nothing when it no longer has that preset in that place, or no other. */
+std::optional<std::string> without_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place);
+
 } // namespace alabaster_screen

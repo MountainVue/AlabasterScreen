@@ -170,7 +170,6 @@ int main(int argc, char** argv) {
     profile->attach(lv_display_get_screen_active(display), strings, [](ui::Action, int) {});
 
     std::filesystem::create_directories(options.out);
-    const auto presets = default_presets();
 
     for (const auto& path : options.fixtures) {
         std::ifstream file(path);
@@ -213,6 +212,15 @@ int main(int argc, char** argv) {
             }
         }
 
+        std::vector<Preset> presets = default_presets();
+        for (JsonObjectConst entry : fixture["more_presets"].as<JsonArrayConst>()) {
+            Preset preset;
+            preset.name = entry["name"] | "";
+            if (entry["extruder"].is<int>()) preset.extruder = entry["extruder"].as<int>();
+            if (entry["heater_bed"].is<int>()) preset.bed = entry["heater_bed"].as<int>();
+            presets.push_back(std::move(preset));
+        }
+
         ui::ScreenView view;
         view.temperatures = &history;
         view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
@@ -226,6 +234,7 @@ int main(int argc, char** argv) {
                                      fixture["keypad"]["digits"] | "", {}};
             if (fixture["keypad"]["preset"].is<int>()) view.keypad->preset = fixture["keypad"]["preset"].as<std::size_t>();
         }
+        if (fixture["preset_name"].is<const char*>()) view.preset_name = fixture["preset_name"].as<std::string>();
         view.state = &state;
         view.folder = &folder;
         view.spools = &spools;
@@ -267,6 +276,8 @@ int main(int argc, char** argv) {
                        : overlay == "confirm_start" ? ui::Overlay::ConfirmStart
                        : overlay == "confirm_stop"  ? ui::Overlay::ConfirmEmergencyStop
                        : overlay == "confirm_delete" ? ui::Overlay::ConfirmDeleteFile
+                       : overlay == "delete_preset"  ? ui::Overlay::ConfirmDeletePreset
+                       : overlay == "presets"        ? ui::Overlay::Presets
                        : overlay == "languages"      ? ui::Overlay::Languages
                        : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro
                                                     : ui::Overlay::None;
