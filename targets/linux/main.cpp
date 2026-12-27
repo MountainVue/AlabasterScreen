@@ -258,6 +258,7 @@ int main(int argc, char** argv) {
     settings.rotation = config.rotation;
     settings.invert_z = config.invert_z;
     settings.graph = config.graph;
+    settings.mesh_3d = config.mesh_3d;
     settings.save = [&](const app::Settings::Edit& edit) {
         const bool saved = save_config(options.config, edit);
         if (!saved) std::cerr << "could not save " << options.config << "\n";

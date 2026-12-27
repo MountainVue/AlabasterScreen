@@ -112,7 +112,8 @@ Speed, flow, fans and Z offset can be pressed faster than Klipper answers. The
 controller adds the presses up, keeps one command on its way, and sends only the
 latest value after it.
 
-Tapping the bed mesh opens it over the whole screen, flat or in 3D. The 3D view
+The bed mesh is shown flat or in 3D, one saved choice for its page, the whole
+screen it opens over when tapped, and Settings. The 3D view
 is a still picture from Alabaster's right front angle, of the mesh Klipper
 interpolates. `draw_mesh` renders it on the CPU with a depth buffer, once per
 mesh, so it needs no GPU. The emergency stop stays in its corner, and without a

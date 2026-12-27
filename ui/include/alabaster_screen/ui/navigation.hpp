@@ -158,7 +158,6 @@ struct Choices {
     std::string file;
     /** The macro a dialog asks about. */
     std::string macro;
-    bool mesh_3d = false;
 };
 
 /** What the user is looking at, as opposed to what the printer is doing. */

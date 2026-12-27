@@ -147,6 +147,13 @@ Config parse_config(std::string_view text) {
                 config.screen = value.empty() ? "auto" : lower(value);
             } else if (key == "invert_z") {
                 boolean([&](bool v) { config.invert_z = v; });
+            } else if (key == "mesh_view") {
+                const std::string view = lower(value);
+                if (view == "2d" || view == "3d") {
+                    config.mesh_3d = view == "3d";
+                } else {
+                    warn("mesh_view must be 2d or 3d");
+                }
             } else if (key == "rotation") {
                 integer([&](int v) {
                     if (v == 0 || v == 90 || v == 180 || v == 270) {

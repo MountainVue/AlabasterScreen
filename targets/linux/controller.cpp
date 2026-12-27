@@ -112,6 +112,15 @@ bool Controller::change_setting(ui::Action action, int argument) {
         if (saved) settings_.invert_z = invert;
         break;
     }
+    case ui::Action::ChooseMeshView: {
+        const bool in_3d = argument == 1;
+        if (in_3d == settings_.mesh_3d) return true;
+        // Unlike the others it changes even when it cannot be saved: it is also how the mesh is looked at.
+        settings_.mesh_3d = in_3d;
+        saved = settings_.save(
+            [&](const std::string& text) { return with_main_option(text, "mesh_view", in_3d ? "3d" : "2d"); });
+        break;
+    }
     case ui::Action::SetPresetTarget: {
         const auto keypad = std::exchange(navigation_.keypad, std::nullopt);
         if (!keypad || !keypad->preset || *keypad->preset >= presets_.size()) return true;
@@ -530,6 +539,7 @@ void Controller::show(std::time_t now) {
     view.choices = navigation_.choices;
     view.invert_z = settings_.invert_z;
     view.graph = settings_.graph;
+    view.mesh_3d = settings_.mesh_3d;
     view.folder = &session_.folder();
     view.spools = &session_.spools();
     view.row_pictures = &row_pictures_;

@@ -229,6 +229,9 @@ private:
     void mesh_points(const Rect& r);
     bool mesh_loaded() const;
     void mesh_fullscreen();
+    /** The mesh on a card, in the view the user chose. */
+    void mesh_plot(const Rect& card);
+    void mesh_views(const Rect& r);
     void mesh_profiles();
 
     // ---- Settings: settings.cpp ----

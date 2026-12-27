@@ -43,6 +43,8 @@ struct Config {
     int rotation = 0;
     /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
     bool invert_z = false;
+    /** The bed mesh as a surface instead of a flat map. */
+    bool mesh_3d = false;
     GraphOptions graph;
     std::vector<PrinterEntry> printers;
     std::vector<Preset> presets;

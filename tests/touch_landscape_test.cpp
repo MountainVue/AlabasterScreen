@@ -266,9 +266,13 @@ TEST_CASE("the mesh opens over the whole screen, flat or in 3D") {
     screen.tap(250, 250);
     CHECK(screen.taps == Taps{{Action::ShowPage, static_cast<int>(Page::MeshFullscreen)}});
 
+    screen.taps.clear();
+    screen.tap(730, 86);
+    CHECK(screen.taps == Taps{{Action::ChooseMeshView, 1}});
+
     screen.view.page = Page::MeshFullscreen;
     const auto flat = screen.pixels();
-    screen.view.choices.mesh_3d = true;
+    screen.view.mesh_3d = true;
     const auto surface = screen.pixels();
     CHECK(surface != flat);
     screen.state.mesh->points[0][0] = 0.3;
@@ -280,8 +284,6 @@ TEST_CASE("the mesh opens over the whole screen, flat or in 3D") {
 
     Navigation navigation;
     navigation.page = Page::MeshFullscreen;
-    CHECK(navigate(navigation, Action::ChooseMeshView, 1));
-    CHECK(navigation.choices.mesh_3d);
     navigate(navigation, Action::Back, 0);
     CHECK(navigation.page == Page::BedMesh);
 }

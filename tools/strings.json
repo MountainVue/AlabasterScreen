@@ -444,6 +444,10 @@
       "en": "Profiles",
       "nb": "Profiler"
     },
+    "meshView": {
+      "en": "View",
+      "nb": "Visning"
+    },
     "withoutMesh": {
       "en": "Without bed mesh",
       "nb": "Uten bednett"

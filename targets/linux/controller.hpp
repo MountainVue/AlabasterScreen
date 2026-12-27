@@ -25,6 +25,7 @@ struct Settings {
     int rotation = 0;
     bool invert_z = false;
     GraphOptions graph;
+    bool mesh_3d = false;
 };
 
 /**

@@ -327,6 +327,18 @@ TEST_CASE("settings take effect and are saved together") {
     CHECK_FALSE(app.profile.view.notice.empty());
 }
 
+TEST_CASE("the view of the mesh is saved") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ChooseMeshView, 1);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.mesh_3d);
+    CHECK(parse_config(app.file).mesh_3d);
+    app.controller.on_action(Action::ChooseMeshView, 0);
+    CHECK_FALSE(parse_config(app.file).mesh_3d);
+    CHECK(app.transport.sent.empty());
+}
+
 TEST_CASE("the graph's settings take effect and are saved") {
     App app;
     app.equipped("standby");

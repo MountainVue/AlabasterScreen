@@ -51,6 +51,8 @@ struct ScreenView {
     /** See `Config::invert_z`. */
     bool invert_z = false;
     GraphOptions graph;
+    /** See `Config::mesh_3d`. */
+    bool mesh_3d = false;
     const Folder* folder = nullptr;
     const std::vector<Spool>* spools = nullptr;
     /** Pictures for the rows of the file list, by `row_picture_key`. */

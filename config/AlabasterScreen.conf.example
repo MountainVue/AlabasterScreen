@@ -11,6 +11,8 @@ rotation: 0
 # true when the bed moves up and down instead of the nozzle: the up arrow on
 # Move then raises the bed, which is Z-.
 invert_z: false
+# How the bed mesh is shown: 2d or 3d.
+mesh_view: 2d
 
 # Without a [printer] section, the screen shows the printer on this host.
 #[printer My printer]

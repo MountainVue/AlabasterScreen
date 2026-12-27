@@ -95,6 +95,9 @@ void Screen::settings() {
         line(*lines[i].icon, lines[i].color, lines[i].name, lines[i].drawn, {Action::ToggleGraphLine, static_cast<int>(i)});
     }
 
+    group(t_(Text::BedMesh), kControlRow);
+    mesh_views(control(row(kControlRow), t_(Text::MeshView), 2 * 84));
+
     if (view_.overlay == Overlay::Languages) {
         // Part of the page, so it stays under its button and a long list scrolls with it.
         p_.box({area.x, area.y, area.w, top - area.y}, {}, Command{Action::Back});

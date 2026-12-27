@@ -98,7 +98,8 @@ void Screen::mesh() {
     card(facts);
 
     if (loaded) {
-        mesh_points({plot.x + kInset, plot.y + kInset, plot.w - 2 * kInset, plot.h - 2 * kInset});
+        mesh_views({side.x, body_.y, side.w, 44});
+        mesh_plot(plot);
         const auto [lowest, highest] = extremes(s_.mesh->points);
         const double step = (facts.h - 50) / 4.0;
         const auto fact = [&](int row, Text label, const std::string& value) {
@@ -131,7 +132,7 @@ void Screen::mesh_fullscreen() {
     button(back_rect, back);
     constexpr int kViews = 140;
     const Rect views{stop_button() - kPad - kViews, 4, kViews, 44};
-    segments(views, {"2D", "3D"}, view_.choices.mesh_3d ? 1 : 0, Action::ChooseMeshView);
+    mesh_views(views);
 
     const auto [lowest, highest] = extremes(s_.mesh->points);
     const std::string range = std::string(t_(Text::Range)) + " " + millimetres(highest - lowest);
@@ -142,8 +143,14 @@ void Screen::mesh_fullscreen() {
 
     const Rect plot{kPad, kHead + kPad, width_ - 2 * kPad, height_ - kHead - 2 * kPad};
     card(plot);
+    mesh_plot(plot);
+}
+
+void Screen::mesh_views(const Rect& r) { segments(r, {"2D", "3D"}, view_.mesh_3d ? 1 : 0, Action::ChooseMeshView); }
+
+void Screen::mesh_plot(const Rect& plot) {
     const Rect inside{plot.x + 4, plot.y + 4, plot.w - 8, plot.h - 8};
-    const MeshPicture* picture = view_.choices.mesh_3d ? pictures_.mesh(inside.w, inside.h) : nullptr;
+    const MeshPicture* picture = view_.mesh_3d ? pictures_.mesh(inside.w, inside.h) : nullptr;
     if (picture == nullptr) {
         return mesh_points({plot.x + kInset, plot.y + kInset, plot.w - 2 * kInset, plot.h - 2 * kInset});
     }

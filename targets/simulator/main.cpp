@@ -240,7 +240,7 @@ int main(int argc, char** argv) {
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";
-        view.choices.mesh_3d = fixture["mesh_3d"] | false;
+        view.mesh_3d = fixture["mesh_3d"] | false;
         view.describe_time = [&](double time) {
             for (JsonObjectConst file : fixture["folder"]["files"].as<JsonArrayConst>()) {
                 if (file["modified"] == time) return std::string(file["when"] | "");

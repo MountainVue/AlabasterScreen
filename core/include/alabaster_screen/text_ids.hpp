@@ -162,6 +162,7 @@ enum class Text : std::uint16_t {
     NoMacros,
     NoMesh,
     Profiles,
+    MeshView,
     WithoutMesh,
     Camera,
     Updates,
