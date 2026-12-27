@@ -144,13 +144,13 @@
       "en": "{heater} target",
       "nb": "Mål for {heater}"
     },
-    "nowReading": {
-      "en": "Now {now}°",
-      "nb": "Nå {now}°"
+    "currentTemperature": {
+      "en": "Now",
+      "nb": "Nå"
     },
-    "nowAndLimit": {
-      "en": "Now {now}°. Limit {limit}°",
-      "nb": "Nå {now}°. Grense {limit}°"
+    "temperatureLimit": {
+      "en": "Limit",
+      "nb": "Grense"
     },
     "aboveLimit": {
       "en": "Above the {limit}° limit",

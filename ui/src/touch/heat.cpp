@@ -100,19 +100,23 @@ void Screen::keypad(const Keypad& pad) {
     p_.icon(x, info.y + 15, bed ? icon_heating_square_24 : icon_nozzle_heat_24, bed ? kSkyBlue : kOrange);
     p_.text(x + 34, info.y + 27, format(t_(Text::HeaterTarget), {{"heater", t_(bed ? Text::Bed : Text::Hotend)}}),
             kTitle, at_most(room - 34));
-    const int digits = p_.text(x, info.y + 83, pad.digits.empty() ? "0" : pad.digits, kEntry);
+    // Until something is typed, the number is the target the heater has.
+    const int value = pad.digits.empty() ? static_cast<int>(std::lround(heater.target)) : std::stoi(pad.digits);
+    const int digits = p_.text(x, info.y + 83, std::to_string(value), kEntry);
     p_.text(x + digits, info.y + 95, "°C", kUnit, muted());
 
-    const int value = pad.digits.empty() ? 0 : std::stoi(pad.digits);
-    const std::string now = std::to_string(std::lround(heater.temperature));
-    const std::string limit = heater.max_temperature ? std::to_string(std::lround(*heater.max_temperature)) : "";
-    const bool too_high = heater.max_temperature && value > *heater.max_temperature;
+    const bool too_high = !pad.digits.empty() && heater.max_temperature && value > *heater.max_temperature;
+    const auto reading = [&](int middle, Text label, double temperature, Color color) {
+        p_.text(x, middle, t_(label), kTitle);
+        p_.text(x + room, middle, degrees(temperature), kValue, {color, LV_OPA_COVER, Align::Right});
+    };
+    reading(info.y + 146, Text::CurrentTemperature, heater.temperature, kWhite);
+    if (heater.max_temperature) {
+        reading(info.y + 182, Text::TemperatureLimit, *heater.max_temperature, too_high ? kCautionText : kWhite);
+    }
     if (too_high) {
-        p_.text(x, info.y + 136, format(t_(Text::AboveLimit), {{"limit", limit}}), kSmall, colored(kCautionText, room));
-    } else if (heater.max_temperature) {
-        p_.text(x, info.y + 136, format(t_(Text::NowAndLimit), {{"now", now}, {"limit", limit}}), kSmall, muted(room));
-    } else {
-        p_.text(x, info.y + 136, format(t_(Text::NowReading), {{"now", now}}), kSmall, muted(room));
+        p_.text(x, info.y + 216, format(t_(Text::AboveLimit), {{"limit", std::to_string(std::lround(*heater.max_temperature))}}),
+                kBody, colored(kCautionText, room));
     }
     const Action set = bed ? Action::SetBedTarget : Action::SetExtruderTarget;
     const int back_y = info.bottom() - kInset - 56;

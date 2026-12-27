@@ -322,6 +322,18 @@ TEST_CASE("the keypad refuses a target above the heater's limit") {
     CHECK(screen.taps == Taps{{Action::SetBedTarget, 120}});
 }
 
+TEST_CASE("the keypad opens on the target the heater has") {
+    Screen screen;
+    screen.view.page = Page::Heat;
+    screen.view.keypad = Keypad{HeaterId::Bed, ""};
+    screen.state.bed.target = 0;
+    const auto off = screen.pixels();
+    screen.state.bed.target = 100;
+    CHECK(screen.pixels() != off);
+    screen.tap(kSetKey.x, kSetKey.y);
+    CHECK(screen.taps.empty());
+}
+
 TEST_CASE("asking first is navigation, confirming is a command") {
     Navigation navigation;
     CHECK(navigate(navigation, Action::EmergencyStop, 0));
