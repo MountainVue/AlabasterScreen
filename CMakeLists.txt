@@ -60,6 +60,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/controls.cpp
   ui/src/touch/files.cpp
   ui/src/touch/more.cpp
+  ui/src/touch/settings.cpp
   ui/src/touch/interruptions.cpp
   ui/src/touch/icons.c
   ui/src/profiles.cpp

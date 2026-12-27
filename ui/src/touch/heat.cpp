@@ -93,18 +93,30 @@ void Screen::graph(const Rect& r, const std::vector<Reading>& all, std::size_t c
 void Screen::keypad(const Keypad& pad) {
     const bool bed = pad.heater == HeaterId::Bed;
     const Heater& heater = bed ? s_.bed : s_.extruder;
+    const Preset* preset = pad.preset ? &view_.presets->at(*pad.preset) : nullptr;
+    const std::string name = t_(bed ? Text::Bed : Text::Hotend);
     const Rect info{body_.x, body_.y, body_.w - 372 - kGap, body_.h};
     const int x = info.x + kInset;
     const int room = info.w - 2 * kInset;
     card(info);
     p_.icon(x, info.y + 15, bed ? icon_heating_square_24 : icon_nozzle_heat_24, bed ? kSkyBlue : kOrange);
-    p_.text(x + 34, info.y + 27, format(t_(Text::HeaterTarget), {{"heater", t_(bed ? Text::Bed : Text::Hotend)}}),
-            kTitle, at_most(room - 34));
-    // Until something is typed, the number is the target the heater has.
-    const int value = pad.digits.empty() ? static_cast<int>(std::lround(heater.target)) : std::stoi(pad.digits);
-    int end = x + p_.text(x, info.y + 90, std::to_string(std::lround(heater.temperature)) + "/", kHero, muted());
-    end += p_.text(end, info.y + 83, std::to_string(value), kEntry);
-    p_.text(end, info.y + 95, "°C", kUnit, muted());
+    p_.text(x + 34, info.y + 27, preset ? preset->name + ", " + name : format(t_(Text::HeaterTarget), {{"heater", name}}), kTitle, at_most(room - 34));
+    // Until something is typed, the number is the one in use. A preset may leave the heater alone, and has none.
+    const std::optional<int> current = !preset ? std::optional(static_cast<int>(std::lround(heater.target)))
+                                       : bed   ? preset->bed
+                                               : preset->extruder;
+    const std::optional<int> shown = pad.digits.empty() ? current : std::stoi(pad.digits);
+    const int value = shown.value_or(0);
+    int end = x;
+    if (!preset) {
+        end += p_.text(x, info.y + 90, std::to_string(std::lround(heater.temperature)) + "/", kHero, muted());
+    }
+    if (shown) {
+        end += p_.text(end, info.y + 83, std::to_string(value), kEntry);
+        p_.text(end, info.y + 95, "°C", kUnit, muted());
+    } else {
+        p_.text(end, info.y + 90, "-", kHero, muted());
+    }
 
     const bool too_high = !pad.digits.empty() && heater.max_temperature && value > *heater.max_temperature;
     if (heater.max_temperature) {
@@ -113,9 +125,10 @@ void Screen::keypad(const Keypad& pad) {
                        {{"limit", std::to_string(std::lround(*heater.max_temperature))}}),
                 kBody, colored(too_high ? kCautionText : kWhite, room));
     }
-    const Action set = bed ? Action::SetBedTarget : Action::SetExtruderTarget;
+    const Action set = preset ? Action::SetPresetTarget : bed ? Action::SetBedTarget : Action::SetExtruderTarget;
+    const bool usable = preset || live_;
     const int back_y = info.bottom() - kInset - 56;
-    button({x, back_y - kGap - 56, room, 56}, {t_(Text::TurnOff), {set, 0}, nullptr, ButtonKind::Neutral, live_});
+    button({x, back_y - kGap - 56, room, 56}, {t_(preset ? Text::LeaveAlone : Text::TurnOff), {set, preset ? -1 : 0}, nullptr, ButtonKind::Neutral, usable});
     button({x, back_y, room, 56}, {t_(Text::Back), {Action::Back}, &icon_back_24});
 
     const double row_step = (body_.h + kGap) / 4.0;
@@ -134,7 +147,7 @@ void Screen::keypad(const Keypad& pad) {
                 digit(key, 0);
             } else {
                 button(key, {t_(Text::Set), {set, value}, nullptr, ButtonKind::Primary,
-                             live_ && !pad.digits.empty() && !too_high});
+                             usable && !pad.digits.empty() && !too_high});
             }
         }
     }

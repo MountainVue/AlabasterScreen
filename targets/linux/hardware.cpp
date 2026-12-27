@@ -73,11 +73,15 @@ std::vector<Framebuffer> find_framebuffers() {
 lv_display_t* open_framebuffer(const Framebuffer& framebuffer, int rotation) {
     lv_display_t* display = lv_linux_fbdev_create();
     lv_linux_fbdev_set_file(display, framebuffer.path.c_str());
+    rotate(display, rotation);
+    return display;
+}
+
+void rotate(lv_display_t* display, int rotation) {
     lv_display_set_rotation(display, rotation == 90    ? LV_DISPLAY_ROTATION_90
                                      : rotation == 180 ? LV_DISPLAY_ROTATION_180
                                      : rotation == 270 ? LV_DISPLAY_ROTATION_270
                                                        : LV_DISPLAY_ROTATION_0);
-    return display;
 }
 
 Console::Console() {

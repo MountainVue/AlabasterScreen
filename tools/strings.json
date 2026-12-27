@@ -152,6 +152,38 @@
       "en": "This can take a few minutes.",
       "nb": "Dette kan ta noen minutter."
     },
+    "languageName": {
+      "en": "English",
+      "nb": "Norsk"
+    },
+    "language": {
+      "en": "Language",
+      "nb": "Språk"
+    },
+    "picture": {
+      "en": "Picture",
+      "nb": "Bilde"
+    },
+    "flipScreen": {
+      "en": "Turn 180°",
+      "nb": "Snu 180°"
+    },
+    "invertZ": {
+      "en": "Invert Z direction",
+      "nb": "Snu Z-retningen"
+    },
+    "materialPresets": {
+      "en": "Material presets",
+      "nb": "Materialvalg"
+    },
+    "leaveAlone": {
+      "en": "Leave unchanged",
+      "nb": "Ikke endre"
+    },
+    "couldNotSave": {
+      "en": "Could not save to AlabasterScreen.conf",
+      "nb": "Kunne ikke lagre i AlabasterScreen.conf"
+    },
     "temperatureLimit": {
       "en": "Limit {limit}°",
       "nb": "Grense {limit}°"

@@ -27,6 +27,8 @@ struct Config {
     /** A profile id, or "auto" to pick one from the display. */
     std::string screen = "auto";
     int rotation = 0;
+    /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
+    bool invert_z = false;
     std::vector<PrinterEntry> printers;
     std::vector<Preset> presets;
 
@@ -43,5 +45,15 @@ std::vector<Preset> default_presets();
  * `;` comments. Never throws; anything it cannot use becomes a warning.
  */
 Config parse_config(std::string_view text);
+
+/** The file with one option of `[main]` changed or added. Everything else, comments too, stays as it was. */
+std::string with_main_option(const std::string& text, const std::string& key, const std::string& value);
+
+/**
+ * The same for the presets: writes how `presets[place]` differs from the file.
+ * A file that defines none gets all of them, because one section would hide the
+ * default ones. Nothing when the file no longer has that preset in that place.
+ */
+std::optional<std::string> with_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place);
 
 } // namespace alabaster_screen

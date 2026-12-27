@@ -6,7 +6,7 @@ controls you reach for. The companion to
 language and its translations.
 
 > Early development. Home, Heat, Move, Filament, Files and Tune work, and under
-> More: outputs, macros and bed mesh. The other tiles under More are drawn but
+> More: outputs, macros, bed mesh and settings. The other tiles under More are drawn but
 > not built yet.
 
 ## What you need
@@ -52,8 +52,12 @@ takes a few minutes. It shows how far it has come meanwhile.
 
 ## Settings
 
-`AlabasterScreen.conf` is in `printer_data/config`, with the language, the
-rotation and your material presets. Restart AlabasterScreen after a change.
+More > Settings has the language, turning the picture 180°, inverting the Z
+direction for a printer whose bed moves, and the temperatures of your material
+presets. They take effect at once.
+
+They are saved in `AlabasterScreen.conf` in `printer_data/config`, where you can
+also add presets or rotate by 90°. Restart AlabasterScreen after a change there.
 
 If the screen stays dark, see why with `journalctl -u AlabasterScreen -n 50`.
 

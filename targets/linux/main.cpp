@@ -27,6 +27,8 @@
 #include <poll.h>
 #include <unistd.h>
 
+#include <sys/stat.h>
+
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
@@ -91,6 +93,32 @@ Config read_config(const std::string& path) {
     Config config = parse_config(text.str());
     for (const std::string& warning : config.warnings) std::cerr << path << ": " << warning << "\n";
     return config;
+}
+
+/** Replaces the file in one step, so a power cut leaves the old one or the new one. */
+bool save_config(const std::string& path, const app::Settings::Edit& edit) {
+    char* resolved = path.empty() ? nullptr : realpath(path.c_str(), nullptr);
+    if (resolved == nullptr) return false;
+    const std::string target = resolved;
+    std::free(resolved);
+    std::ifstream file(target);
+    std::stringstream before;
+    before << file.rdbuf();
+    struct stat info{};
+    if (!file || stat(target.c_str(), &info) != 0) return false;
+    const auto text = edit(before.str());
+    if (!text) return false;
+
+    const std::string next = target + ".new";
+    unlink(next.c_str());
+    const int output = open(next.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, info.st_mode & 0777);
+    if (output < 0) return false;
+    const bool written = write(output, text->data(), text->size()) == static_cast<ssize_t>(text->size()) &&
+                         fsync(output) == 0;
+    close(output);
+    if (written && rename(next.c_str(), target.c_str()) == 0) return true;
+    unlink(next.c_str());
+    return false;
 }
 
 std::string system_language() {
@@ -193,7 +221,7 @@ int main(int argc, char** argv) {
     }
     const Config config = read_config(options.config);
     const PrinterEntry printer = config.printers.empty() ? PrinterEntry{} : config.printers.front();
-    const Strings strings(config.language.empty() ? system_language() : config.language);
+    Strings strings(config.language.empty() ? system_language() : config.language);
 
     lv_init();
     Screen screen;
@@ -226,9 +254,22 @@ int main(int argc, char** argv) {
     identity.api_key = printer.moonraker_api_key;
     Session session(socket, identity);
 
-    app::Controller controller(session, printer, config.presets, strings, *profile, [&](const std::string& path) {
-        return std::async(std::launch::async, app::http_get, printer, app::gcode_url(path));
-    });
+    app::Settings settings;
+    settings.rotation = config.rotation;
+    settings.invert_z = config.invert_z;
+    settings.save = [&](const app::Settings::Edit& edit) {
+        const bool saved = save_config(options.config, edit);
+        if (!saved) std::cerr << "could not save " << options.config << "\n";
+        return saved;
+    };
+    settings.use_language = [&](const std::string& code) { strings = Strings(code); };
+    settings.rotate = [&](int degrees) { app::rotate(screen.display, degrees); };
+    app::Controller controller(
+        session, printer, config.presets, strings, *profile,
+        [&](const std::string& path) {
+            return std::async(std::launch::async, app::http_get, printer, app::gcode_url(path));
+        },
+        std::move(settings));
     profile->attach(lv_display_get_screen_active(screen.display), strings,
                     [&](ui::Action tapped, int argument) { controller.on_action(tapped, argument); });
 

@@ -21,6 +21,8 @@ std::vector<Framebuffer> find_framebuffers();
 /** `rotation` is 0, 90, 180 or 270 degrees. */
 lv_display_t* open_framebuffer(const Framebuffer& framebuffer, int rotation);
 
+void rotate(lv_display_t* display, int rotation);
+
 /**
  * Takes over the virtual terminal the service was given, so the kernel's text
  * console and its cursor stop drawing over the screen. Gives it back at the

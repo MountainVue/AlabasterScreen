@@ -140,6 +140,12 @@ Only name lookups and thumbnail downloads happen on other threads.
 `heater_bed`. A preset missing a temperature leaves that heater alone; a file
 with no presets gets Alabaster's own (PLA, PETG, ABS).
 
+The Settings page changes single lines of this file and leaves the rest,
+comments included, as it was. It saves first and applies the change after, and
+replaces the file in one step, so a power cut cannot leave half of one. Turning
+the picture is limited to 180°, because a quarter turn may leave no layout that
+fits, and so no way back.
+
 The file lives in `printer_data/config`, where KlipperScreen's does, so it can
 be edited from Alabaster's Configuration page.
 
@@ -188,6 +194,6 @@ converted by `tools/gen_touch_icons.mjs`.
 
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
 2. The Linux target and its installation. **Done.**
-3. The remaining pages: Move, Filament, Files, Tune, Outputs, Macros and Bed
-   mesh. **Done; to be validated on a real printer.**
+3. The remaining pages: Move, Filament, Files, Tune, Outputs, Macros, Bed
+   mesh and Settings. **Done; to be validated on a real printer.**
 4. The other tiles under More, which have no design yet.

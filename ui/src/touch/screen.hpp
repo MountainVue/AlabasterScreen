@@ -148,6 +148,8 @@ private:
     void button(const Rect& r, const ButtonSpec& spec);
     /** The icon above the label. */
     void stacked_button(const Rect& r, const ButtonSpec& spec, bool tile = false);
+    /** An on/off switch, 56 x 32. Whatever it sits on takes the tap. */
+    void toggle(int x, int middle, bool on);
     static int natural_width(const ButtonSpec& spec);
     /** A Back button and a title. Returns the room below them. */
     Rect subpage(const std::string& title);
@@ -218,6 +220,10 @@ private:
     void mesh();
     void mesh_points(const Rect& r);
     void mesh_profiles();
+
+    // ---- Settings: settings.cpp ----
+    void settings();
+    void presets();
 
     // ---- interruptions: interruptions.cpp ----
     void dialog();

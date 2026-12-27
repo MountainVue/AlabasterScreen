@@ -31,16 +31,18 @@ bool same_day(std::time_t a, std::time_t b) { return local_time(a, "%F") == loca
 } // namespace
 
 Controller::Controller(Session& session, const PrinterEntry& printer, std::vector<Preset> presets,
-                       const Strings& strings, ui::Profile& profile, Fetch fetch)
+                       const Strings& strings, ui::Profile& profile, Fetch fetch, Settings settings)
     : session_(session), printer_(printer), presets_(std::move(presets)), strings_(strings), profile_(profile),
-      fetch_(std::move(fetch)) {
+      fetch_(std::move(fetch)), settings_(std::move(settings)) {
     session_.set_change_handler([this] { dirty_ = true; });
 }
 
 void Controller::on_action(ui::Action action, int argument) {
     dirty_ = true;
     const ui::Page from = navigation_.page;
-    if (!open(action, argument) && !ui::navigate(navigation_, action, argument)) command(action, argument);
+    if (!change_setting(action, argument) && !open(action, argument) && !ui::navigate(navigation_, action, argument)) {
+        command(action, argument);
+    }
     entered(from);
 }
 
@@ -74,6 +76,50 @@ bool Controller::open(ui::Action action, int argument) {
         return true;
     default: return false;
     }
+}
+
+bool Controller::change_setting(ui::Action action, int argument) {
+    bool saved = true;
+    switch (action) {
+    case ui::Action::ChooseLanguage: {
+        const auto all = languages();
+        if (static_cast<std::size_t>(argument) >= all.size()) return true;
+        const std::string code = all[static_cast<std::size_t>(argument)].code();
+        saved = settings_.save([&](const std::string& text) { return with_main_option(text, "language", code); });
+        if (saved) settings_.use_language(code);
+        break;
+    }
+    case ui::Action::FlipScreen: {
+        const int rotation = (settings_.rotation + 180) % 360;
+        saved = settings_.save(
+            [&](const std::string& text) { return with_main_option(text, "rotation", std::to_string(rotation)); });
+        if (!saved) break;
+        settings_.rotation = rotation;
+        settings_.rotate(rotation);
+        break;
+    }
+    case ui::Action::ToggleInvertZ: {
+        const bool invert = !settings_.invert_z;
+        saved = settings_.save(
+            [&](const std::string& text) { return with_main_option(text, "invert_z", invert ? "true" : "false"); });
+        if (saved) settings_.invert_z = invert;
+        break;
+    }
+    case ui::Action::SetPresetTarget: {
+        const auto keypad = std::exchange(navigation_.keypad, std::nullopt);
+        if (!keypad || !keypad->preset || *keypad->preset >= presets_.size()) return true;
+        std::vector<Preset> changed = presets_;
+        Preset& preset = changed[*keypad->preset];
+        (keypad->heater == ui::HeaterId::Bed ? preset.bed : preset.extruder) =
+            argument < 0 ? std::nullopt : std::optional(argument);
+        saved = settings_.save([&](const std::string& text) { return with_preset(text, changed, *keypad->preset); });
+        if (saved) presets_ = std::move(changed);
+        break;
+    }
+    default: return false;
+    }
+    if (!saved) show_notice(strings_(Text::CouldNotSave));
+    return true;
 }
 
 void Controller::entered(ui::Page from) {
@@ -442,6 +488,7 @@ void Controller::show(std::time_t now) {
     view.thumbnail = thumbnail_.empty() ? nullptr : &thumbnail_;
     view.pending = pending_;
     view.choices = navigation_.choices;
+    view.invert_z = settings_.invert_z;
     view.folder = &session_.folder();
     view.spools = &session_.spools();
     view.row_pictures = &row_pictures_;

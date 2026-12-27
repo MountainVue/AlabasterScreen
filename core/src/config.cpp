@@ -108,6 +108,12 @@ Config parse_config(std::string_view text) {
                 config.language = std::string(value);
             } else if (key == "screen") {
                 config.screen = value.empty() ? "auto" : lower(value);
+            } else if (key == "invert_z") {
+                const std::string choice = lower(value);
+                config.invert_z = choice == "true" || choice == "yes" || choice == "on" || choice == "1";
+                if (!config.invert_z && choice != "false" && choice != "no" && choice != "off" && choice != "0") {
+                    warn("invert_z must be true or false");
+                }
             } else if (key == "rotation") {
                 integer([&](int v) {
                     if (v == 0 || v == 90 || v == 180 || v == 270) {
@@ -154,6 +160,77 @@ Config parse_config(std::string_view text) {
 
     if (!presets_seen) config.presets = default_presets();
     return config;
+}
+
+namespace {
+
+/** Changes, adds or, without a value, removes an option in the `place`th section of a kind, or in the last one. */
+std::string with_option(const std::string& text, std::string_view kind, std::optional<std::size_t> place,
+                        const std::string& key, const std::optional<std::string>& value) {
+    std::vector<std::string> lines;
+    for (std::size_t start = 0; start < text.size();) {
+        const std::size_t end = std::min(text.find('\n', start), text.size());
+        lines.push_back(text.substr(start, end - start));
+        start = end + 1;
+    }
+
+    std::optional<std::size_t> header, option;
+    std::size_t seen = 0;
+    bool inside = false;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view line = trim(lines[i]);
+        if (line.empty() || line.front() == '#' || line.front() == ';') continue;
+        if (line.front() == '[') {
+            const std::string_view name = trim(line.substr(1, line.find(']') - 1));
+            inside = lower(name.substr(0, name.find(' '))) == kind && (!place || seen++ == *place);
+            if (inside) header = i;
+        } else if (inside && lower(trim(line.substr(0, line.find_first_of(":=")))) == key) {
+            option = i;
+        }
+    }
+
+    const std::string line = key + ": " + value.value_or("");
+    if (option && value) {
+        lines[*option] = line;
+    } else if (option) {
+        lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(*option));
+    } else if (header && value) {
+        lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(*header) + 1, line);
+    } else if (value) {
+        lines.insert(lines.end(), {"", "[" + std::string(kind) + "]", line});
+    }
+
+    std::string result;
+    for (const std::string& each : lines) result += each + "\n";
+    return result;
+}
+
+std::optional<std::string> written(const std::optional<int>& value) {
+    return value ? std::optional(std::to_string(*value)) : std::nullopt;
+}
+
+} // namespace
+
+std::string with_main_option(const std::string& text, const std::string& key, const std::string& value) {
+    return with_option(text, "main", std::nullopt, key, value);
+}
+
+std::optional<std::string> with_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place) {
+    const std::vector<Preset> before = parse_config(text).presets;
+    if (place >= presets.size() || place >= before.size() || before[place].name != presets[place].name) {
+        return std::nullopt;
+    }
+    std::string result = text;
+    // Nothing to find when the file relies on the default presets.
+    if (parse_config(text + "\n[preset x]\n").presets.size() == 1) {
+        if (!result.empty() && result.back() != '\n') result += '\n';
+        for (const Preset& preset : before) {
+            result += "\n[preset " + preset.name + "]\nextruder: " + std::to_string(*preset.extruder) +
+                      "\nheater_bed: " + std::to_string(*preset.bed) + "\n";
+        }
+    }
+    result = with_option(result, "preset", place, "extruder", written(presets[place].extruder));
+    return with_option(result, "preset", place, "heater_bed", written(presets[place].bed));
 }
 
 } // namespace alabaster_screen

@@ -19,6 +19,12 @@ const char* Strings::operator()(Text id) const {
     return table_->rows[static_cast<std::size_t>(id)];
 }
 
+std::vector<Strings> languages() {
+    std::vector<Strings> all;
+    for (std::size_t i = 0; i < detail::kLanguageCount; ++i) all.emplace_back(detail::kLanguages[i].code);
+    return all;
+}
+
 std::string format(std::string_view pattern, Arguments arguments) {
     std::string result;
     result.reserve(pattern.size() + 16);

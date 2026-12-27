@@ -58,7 +58,7 @@ void Screen::more() {
         {Text::Limits, icon_speed_24, std::nullopt},
         {Text::Notices, icon_bell_24, std::nullopt},
         {Text::History, icon_history_24, std::nullopt},
-        {Text::Settings, icon_settings_24, std::nullopt},
+        {Text::Settings, icon_settings_24, Page::Settings},
     };
     const double step = (body_.h + kGap) / 4.0;
     int place = 0;

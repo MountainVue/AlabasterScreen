@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace alabaster_screen {
 
@@ -33,6 +34,9 @@ public:
 private:
     const detail::LanguageTable* table_;
 };
+
+/** Every language there is, in the order a list shows them. */
+std::vector<Strings> languages();
 
 using Arguments = std::initializer_list<std::pair<std::string_view, std::string>>;
 

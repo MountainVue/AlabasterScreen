@@ -77,7 +77,7 @@ ui::Page parse_page(const std::string& value) {
         {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
-        {"mesh_profiles", ui::Page::MeshProfiles},
+        {"mesh_profiles", ui::Page::MeshProfiles}, {"settings", ui::Page::Settings}, {"presets", ui::Page::Presets},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -220,11 +220,13 @@ int main(int argc, char** argv) {
         if (fixture["keypad"].is<JsonObjectConst>()) {
             const std::string heater = fixture["keypad"]["heater"] | "extruder";
             view.keypad = ui::Keypad{heater == "bed" ? ui::HeaterId::Bed : ui::HeaterId::Extruder,
-                                     fixture["keypad"]["digits"] | ""};
+                                     fixture["keypad"]["digits"] | "", {}};
+            if (fixture["keypad"]["preset"].is<int>()) view.keypad->preset = fixture["keypad"]["preset"].as<std::size_t>();
         }
         view.state = &state;
         view.folder = &folder;
         view.spools = &spools;
+        view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";
         view.describe_time = [&](double time) {

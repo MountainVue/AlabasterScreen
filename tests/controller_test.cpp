@@ -25,13 +25,28 @@ struct App {
     Strings strings{"en"};
     RecordingProfile profile;
     std::vector<std::string> fetched;
+    std::string file = "[main]\nlanguage: en\n";
+    bool writable = true;
+    int rotation = 0;
+    app::Settings settings() {
+        app::Settings result;
+        result.save = [this](const app::Settings::Edit& edit) {
+            const auto next = edit(file);
+            if (writable && next) file = *next;
+            return writable && next.has_value();
+        };
+        result.use_language = [this](const std::string& code) { strings = Strings(code); };
+        result.rotate = [this](int degrees) { rotation = degrees; };
+        return result;
+    }
     app::Controller controller{session, PrinterEntry{}, default_presets(), strings, profile,
                                [this](const std::string& path) {
                                    fetched.push_back(path);
                                    std::promise<std::optional<std::string>> none;
                                    none.set_value(std::nullopt);
                                    return none.get_future();
-                               }};
+                               },
+                               settings()};
     std::time_t now = 1000000;
 
     App() {
@@ -279,4 +294,35 @@ TEST_CASE("files are listed, opened, printed and deleted by name") {
     app.controller.on_action(Action::OpenFile, 0);
     app.controller.on_action(Action::PrintFile, 0);
     CHECK(app.transport.last("printer.print.start")["params"]["filename"] == "sub/in.gcode");
+}
+
+TEST_CASE("settings take effect and are saved together") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ChooseLanguage, 1);
+    app.controller.on_action(Action::FlipScreen, 0);
+    app.controller.on_action(Action::ToggleInvertZ, 0);
+    app.controller.on_action(Action::EditPreset, 2 * 1 + static_cast<int>(ui::HeaterId::Bed));
+    app.controller.on_action(Action::Digit, 7);
+    app.controller.on_action(Action::Digit, 5);
+    app.controller.on_action(Action::SetPresetTarget, 75);
+    app.controller.tick(app.now);
+    CHECK(std::string(app.strings.code()) == "nb");
+    CHECK(app.rotation == 180);
+    CHECK(app.profile.view.invert_z);
+    CHECK_FALSE(app.profile.view.keypad.has_value());
+    CHECK((*app.profile.view.presets)[1].bed == 75);
+    const Config saved = parse_config(app.file);
+    CHECK(saved.warnings.empty());
+    CHECK(saved.language == "nb");
+    CHECK(saved.rotation == 180);
+    CHECK(saved.invert_z);
+    CHECK(saved.presets[1].bed == 75);
+    CHECK(app.transport.sent.empty());
+
+    app.writable = false;
+    app.controller.on_action(Action::ToggleInvertZ, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.invert_z);
+    CHECK_FALSE(app.profile.view.notice.empty());
 }

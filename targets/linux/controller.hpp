@@ -15,6 +15,17 @@
 
 namespace alabaster_screen::app {
 
+/** What the Settings page changes outside the controller. */
+struct Settings {
+    /** Rewrites AlabasterScreen.conf with what `edit` makes of it. False when that failed or `edit` gave nothing. */
+    using Edit = std::function<std::optional<std::string>(const std::string& text)>;
+    std::function<bool(const Edit& edit)> save;
+    std::function<void(const std::string& code)> use_language;
+    std::function<void(int degrees)> rotate;
+    int rotation = 0;
+    bool invert_z = false;
+};
+
 /**
  * Joins the session, the navigation and the profile: turns what the printer
  * reports into a ScreenView, and taps into navigation or commands.
@@ -25,7 +36,7 @@ public:
     using Fetch = std::function<std::future<std::optional<std::string>>(const std::string& path)>;
 
     Controller(Session& session, const PrinterEntry& printer, std::vector<Preset> presets, const Strings& strings,
-               ui::Profile& profile, Fetch fetch);
+               ui::Profile& profile, Fetch fetch, Settings settings);
 
     void on_action(ui::Action action, int argument);
 
@@ -44,6 +55,8 @@ private:
 
     /** Taps that name something by its place in a list, and pages that need fresh data. */
     bool open(ui::Action action, int argument);
+    /** What the Settings page asks for. The file comes first, so the screen never shows what is not saved. */
+    bool change_setting(ui::Action action, int argument);
     void entered(ui::Page from);
     void command(ui::Action action, int argument);
     void turn(const std::string& key, Turn next);
@@ -67,6 +80,7 @@ private:
     const Strings& strings_;
     ui::Profile& profile_;
     Fetch fetch_;
+    Settings settings_;
 
     ui::Navigation navigation_;
     std::vector<ui::Command> pending_;

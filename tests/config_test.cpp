@@ -55,3 +55,34 @@ TEST_CASE("bad lines become warnings and keep their defaults") {
     CHECK(config.printers[0].moonraker_port == 7125);
     CHECK(config.warnings.size() == 4);
 }
+
+TEST_CASE("changing an option leaves the rest of the file alone") {
+    const std::string file = "# mine\n[main]\n# en or nb\nlanguage:\nscreen = auto\n\n[printer x]\nlanguage: no\n";
+    CHECK(with_main_option(file, "language", "nb") ==
+          "# mine\n[main]\n# en or nb\nlanguage: nb\nscreen = auto\n\n[printer x]\nlanguage: no\n");
+    CHECK(parse_config(with_main_option(file, "rotation", "180")).rotation == 180);
+    CHECK(parse_config(with_main_option("", "language", "nb")).language == "nb");
+}
+
+TEST_CASE("a changed preset is written to its own section") {
+    const std::string file = "[preset PLA]\nextruder: 210\n# stays\n[preset TPU]\nextruder: 230\nheater_bed: 40";
+    std::vector<Preset> presets = parse_config(file).presets;
+    presets[1] = {"TPU", 235, std::nullopt};
+    CHECK(with_preset(file, presets, 1) == "[preset PLA]\nextruder: 210\n# stays\n[preset TPU]\nextruder: 235\n");
+    presets[0].bed = 55;
+    CHECK(parse_config(*with_preset(file, presets, 0)).presets[0].bed == 55);
+
+    // Edited elsewhere meanwhile: that place is another material now.
+    CHECK_FALSE(with_preset("[preset ABS]\nextruder: 250\n", presets, 0).has_value());
+}
+
+TEST_CASE("changing a default preset writes out all of them") {
+    std::vector<Preset> presets = default_presets();
+    presets[1].extruder = 235;
+    const Config config = parse_config(*with_preset("[main]\nlanguage: nb\n", presets, 1));
+    CHECK(config.language == "nb");
+    REQUIRE(config.presets.size() == 3);
+    CHECK(config.presets[0].extruder == 210);
+    CHECK(config.presets[1].extruder == 235);
+    CHECK(config.presets[1].bed == 80);
+}

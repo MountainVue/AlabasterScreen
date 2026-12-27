@@ -312,7 +312,7 @@ TEST_CASE("presets are locked while printing and open when paused") {
 TEST_CASE("the keypad refuses a target above the heater's limit") {
     Screen screen;
     screen.view.page = Page::Heat;
-    screen.view.keypad = Keypad{HeaterId::Bed, "121"};
+    screen.view.keypad = Keypad{HeaterId::Bed, "121", {}};
     screen.show();
     screen.tap(kSetKey.x, kSetKey.y);
     CHECK(screen.taps.empty());
@@ -325,7 +325,7 @@ TEST_CASE("the keypad refuses a target above the heater's limit") {
 TEST_CASE("the keypad opens on the target the heater has") {
     Screen screen;
     screen.view.page = Page::Heat;
-    screen.view.keypad = Keypad{HeaterId::Bed, ""};
+    screen.view.keypad = Keypad{HeaterId::Bed, "", {}};
     screen.state.bed.target = 0;
     const auto off = screen.pixels();
     screen.state.bed.target = 100;
@@ -357,4 +357,22 @@ TEST_CASE("a thumbnail knows where its model is and survives bad data") {
     CHECK(thumbnail.content_bottom() == 3);
     CHECK(thumbnail.scaled(8, 100).height() == 8);
     CHECK(Thumbnail::decode_png(pixels.data(), pixels.size()).empty());
+}
+
+TEST_CASE("inverting Z swaps what the arrows do") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.state.motion.homed = {true, true, true};
+    screen.state.motion.toolhead = screen.state.motion.position = {100, 100, 50};
+    screen.state.motion.maximum = {300, 300, 300};
+    screen.view.page = Page::Move;
+    const int z = 2 * static_cast<int>(Axis::Z);
+    for (bool invert : {false, true}) {
+        screen.view.invert_z = invert;
+        screen.taps.clear();
+        screen.show();
+        screen.tap(512, 118);
+        screen.tap(512, 351);
+        CHECK(screen.taps == Taps{{Action::Jog, z + !invert}, {Action::Jog, z + invert}});
+    }
 }

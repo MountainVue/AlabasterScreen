@@ -102,9 +102,9 @@ void Screen::move() {
     home(cell(pad, 3, 1, 1), "XY", HomeAxes::XY);
     jog(cell(pad, 3, 2, 1), Axis::X, true, icon_forward_24);
     jog(cell(pad, 3, 1, 2), Axis::Y, false, icon_down_24);
-    jog(cell(height, 1, 0, 0), Axis::Z, true, icon_up_24);
+    jog(cell(height, 1, 0, 0), Axis::Z, !view_.invert_z, icon_up_24);
     home(cell(height, 1, 0, 1), "Z", HomeAxes::Z);
-    jog(cell(height, 1, 0, 2), Axis::Z, false, icon_down_24);
+    jog(cell(height, 1, 0, 2), Axis::Z, view_.invert_z, icon_down_24);
 
     position({side.x, side.y, side.w, side.h - 2 * (56 + kGap)});
     button({side.x, side.bottom() - 56 - kGap - 56, side.w, 56},
@@ -333,10 +333,7 @@ void Screen::output(const Rect& r, std::size_t place) {
                Command{Action::ToggleOutput, static_cast<int>(place)});
         p_.icon(r.x + kInset, middle - 12, icon, kWhite);
         p_.text(r.x + 51, middle, name, kTitle, at_most(r.w - 51 - 71 - kGap));
-        const Rect track{r.right() - 71, middle - 16, 56, 32};
-        p_.box(track, {on ? kActionPrimary : kSurfaceCanvas, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 16});
-        p_.box({track.x + (on ? 29 : 5), track.y + 5, 22, 22},
-               {on ? kBlack : kWhite, on ? std::uint8_t{LV_OPA_COVER} : kMutedText, std::nullopt, 0, 0, 11});
+        toggle(r.right() - 71, middle, on);
         p_.set_dimmed(false);
         return;
     }

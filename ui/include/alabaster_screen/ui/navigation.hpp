@@ -75,6 +75,15 @@ enum class Action {
     CalibrateMesh,
     /** Argument: a place in `BedMesh::profiles`, or -1 to use none. */
     LoadMesh,
+
+    /** Argument: a place in `languages()`. */
+    ChooseLanguage,
+    FlipScreen,
+    ToggleInvertZ,
+    /** Opens the keypad. Argument: 2 x the place of the preset, plus its `HeaterId`. */
+    EditPreset,
+    /** Argument: degrees, or -1 to leave the heater alone. */
+    SetPresetTarget,
 };
 
 /** Something a tap asks for. */
@@ -102,6 +111,8 @@ enum class Page {
     Macros,
     BedMesh,
     MeshProfiles,
+    Settings,
+    Presets,
 };
 
 /** Where Back leads. A page of the side bar is its own parent. */
@@ -121,6 +132,8 @@ enum class HeaterId { Extruder, Bed };
 struct Keypad {
     HeaterId heater = HeaterId::Extruder;
     std::string digits;
+    /** The place of the preset it is for; none: the heater itself. */
+    std::optional<std::size_t> preset;
 };
 
 /** What the user picked on the pages, kept while they move between them. */

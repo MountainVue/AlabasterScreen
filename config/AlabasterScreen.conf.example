@@ -1,4 +1,5 @@
-# AlabasterScreen configuration. Restart AlabasterScreen after a change.
+# AlabasterScreen configuration. Restart AlabasterScreen after a change here.
+# What the Settings page changes takes effect at once and is saved here.
 
 [main]
 # en or nb. Empty follows the system language.
@@ -7,6 +8,9 @@ language:
 screen: auto
 # 0, 90, 180 or 270. Touch follows along.
 rotation: 0
+# true when the bed moves up and down instead of the nozzle: the up arrow on
+# Move then raises the bed, which is Z-.
+invert_z: false
 
 # Without a [printer] section, the screen shows the printer on this host.
 #[printer My printer]

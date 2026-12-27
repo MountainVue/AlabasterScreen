@@ -39,6 +39,8 @@ void Screen::page() {
     case Page::Macros: return macros();
     case Page::BedMesh: return mesh();
     case Page::MeshProfiles: return mesh_profiles();
+    case Page::Settings: return settings();
+    case Page::Presets: return presets();
     }
 }
 
@@ -81,6 +83,13 @@ void Screen::button(const Rect& r, const ButtonSpec& spec) {
     }
     p_.text(x, middle, spec.label, *spec.face, colored(ink, room));
     p_.set_dimmed(false);
+}
+
+void Screen::toggle(int x, int middle, bool on) {
+    const Rect track{x, middle - 16, 56, 32};
+    p_.box(track, {on ? kActionPrimary : kSurfaceCanvas, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 16});
+    p_.box({track.x + (on ? 29 : 5), track.y + 5, 22, 22},
+           {on ? kBlack : kWhite, on ? std::uint8_t{LV_OPA_COVER} : kMutedText, std::nullopt, 0, 0, 11});
 }
 
 int Screen::natural_width(const ButtonSpec& spec) {
