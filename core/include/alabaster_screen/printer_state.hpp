@@ -105,7 +105,10 @@ struct Macro {
 
 struct BedMesh {
     std::string profile; // empty when none is loaded
-    std::vector<std::vector<double>> points; // rows from the front of the bed
+    std::vector<std::vector<double>> points; // as probed, rows from the front of the bed
+    std::vector<std::vector<double>> surface; // what Klipper corrects by, interpolated between the points
+    std::array<double, 2> minimum{}; // the corners of the probed area
+    std::array<double, 2> maximum{};
     std::vector<std::string> profiles;
 };
 

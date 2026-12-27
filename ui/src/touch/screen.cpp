@@ -10,6 +10,12 @@ void Screen::draw() {
     const bool halted =
         view_.availability == Availability::KlipperShutdown || view_.availability == Availability::KlipperError;
     const bool known = s_.job != JobState::Unknown;
+    // Without the header nothing would say that the readings are old, so the full screen is for current ones.
+    if (view_.page == Page::MeshFullscreen && live_ && known && mesh_loaded()) {
+        mesh_fullscreen();
+        dialog();
+        return notice();
+    }
     rail();
     header(known);
     if (halted) {
@@ -38,7 +44,8 @@ void Screen::page() {
     case Page::Folders: return folders();
     case Page::Outputs: return outputs();
     case Page::Macros: return macros();
-    case Page::BedMesh: return mesh();
+    case Page::BedMesh:
+    case Page::MeshFullscreen: return mesh();
     case Page::MeshProfiles: return mesh_profiles();
     case Page::Settings: return settings();
     case Page::Presets: return presets();
@@ -255,12 +262,7 @@ void Screen::header(bool known) {
     p_.box({kRail, 0, width_ - kRail, kHead - 1}, {kBlack});
     p_.box({kRail, kHead - 1, width_ - kRail, 1}, {kWhite, kSubtleBorder});
 
-    std::string stop = t_(Text::Stop);
-    for (char& c : stop) {
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    }
-    const int stop_width = 1 + 16 + kIcon + 8 + kStop.width(stop) + 16;
-    const int stop_x = width_ - stop_width;
+    const int stop_x = stop_button();
     const int clock_width = view_.clock.empty() ? 0 : kControl.width(view_.clock);
     const int right = stop_x - kPad - (clock_width ? clock_width + kPad : 0);
 
@@ -278,12 +280,22 @@ void Screen::header(bool known) {
     p_.text(x + 32, 26, state.label, kChip, at_most(chip_room - kChipFrame));
 
     if (clock_width) p_.text(stop_x - kPad - clock_width, 26, view_.clock, kControl, muted());
+}
+
+int Screen::stop_button() {
+    std::string stop = t_(Text::Stop);
+    for (char& c : stop) {
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    }
+    const int stop_width = 1 + 16 + kIcon + 8 + kStop.width(stop) + 16;
+    const int stop_x = width_ - stop_width;
     p_.box({stop_x, 0, 1, kHead - 1}, {kWhite, kSubtleBorder});
     p_.set_dimmed(!live_);
     p_.box({stop_x + 1, 0, stop_width - 1, kHead - 1}, {kBlack}, Command{Action::EmergencyStop});
     p_.icon(stop_x + 17, 14, icon_emergency_24, kCautionText);
     p_.text(stop_x + 17 + kIcon + 8, 25, stop, kStop, colored(kCautionText));
     p_.set_dimmed(false);
+    return stop_x;
 }
 
 } // namespace alabaster_screen::ui

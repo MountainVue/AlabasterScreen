@@ -140,16 +140,24 @@ void apply_output(Output& output, JsonObjectConst status) {
     }
 }
 
+void apply_matrix(std::vector<std::vector<double>>& matrix, JsonArrayConst rows) {
+    if (rows.isNull()) return;
+    matrix.clear();
+    for (JsonArrayConst row : rows) {
+        std::vector<double> values;
+        for (JsonVariantConst value : row) values.push_back(value | 0.0);
+        if (!values.empty()) matrix.push_back(std::move(values));
+    }
+}
+
 void apply_mesh(BedMesh& mesh, JsonObjectConst status) {
     if (status.isNull()) return;
     if (status["profile_name"].is<const char*>()) mesh.profile = status["profile_name"].as<const char*>();
-    if (JsonArrayConst rows = status["probed_matrix"]; !rows.isNull()) {
-        mesh.points.clear();
-        for (JsonArrayConst row : rows) {
-            std::vector<double> values;
-            for (JsonVariantConst value : row) values.push_back(value | 0.0);
-            if (!values.empty()) mesh.points.push_back(std::move(values));
-        }
+    apply_matrix(mesh.points, status["probed_matrix"]);
+    apply_matrix(mesh.surface, status["mesh_matrix"]);
+    for (std::size_t axis = 0; axis < 2; ++axis) {
+        assign_if_number(mesh.minimum[axis], status["mesh_min"][axis]);
+        assign_if_number(mesh.maximum[axis], status["mesh_max"][axis]);
     }
     if (JsonObjectConst profiles = status["profiles"]; !profiles.isNull()) {
         mesh.profiles.clear();

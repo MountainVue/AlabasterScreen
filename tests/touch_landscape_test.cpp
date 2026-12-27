@@ -250,6 +250,34 @@ TEST_CASE("Back leads up one page") {
     }
 }
 
+TEST_CASE("the mesh opens over the whole screen, flat or in 3D") {
+    Screen screen;
+    screen.state.mesh = BedMesh{"default", {{0.1, 0}, {0, -0.1}}, {}, {}, {}, {}};
+    screen.view.page = Page::BedMesh;
+    screen.show();
+    screen.tap(250, 250);
+    CHECK(screen.taps == Taps{{Action::ShowPage, static_cast<int>(Page::MeshFullscreen)}});
+
+    screen.view.page = Page::MeshFullscreen;
+    const auto flat = screen.pixels();
+    screen.view.choices.mesh_3d = true;
+    const auto surface = screen.pixels();
+    CHECK(surface != flat);
+    screen.state.mesh->points[0][0] = 0.3;
+    CHECK(screen.pixels() != surface);
+
+    screen.taps.clear();
+    screen.tap(kStopButton.x, kStopButton.y);
+    CHECK(screen.taps == Taps{{Action::EmergencyStop, 0}});
+
+    Navigation navigation;
+    navigation.page = Page::MeshFullscreen;
+    CHECK(navigate(navigation, Action::ChooseMeshView, 1));
+    CHECK(navigation.choices.mesh_3d);
+    navigate(navigation, Action::Back, 0);
+    CHECK(navigation.page == Page::BedMesh);
+}
+
 TEST_CASE("an updated screen looks exactly like one drawn from scratch") {
     Screen updated;
     updated.pixels();

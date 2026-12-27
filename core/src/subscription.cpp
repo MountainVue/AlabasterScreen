@@ -25,7 +25,7 @@ void write_subscription(JsonObject objects, const PrinterState& state, const std
     fields(objects, "webhooks", {"state", "state_message"});
     fields(objects, "toolhead", {"homed_axes", "axis_minimum", "axis_maximum"});
     fields(objects, "gcode_move", {"speed_factor", "extrude_factor", "homing_origin", "position", "gcode_position"});
-    if (state.mesh) fields(objects, "bed_mesh", {"profile_name", "probed_matrix", "profiles"});
+    if (state.mesh) fields(objects, "bed_mesh", {"profile_name", "probed_matrix", "mesh_matrix", "mesh_min", "mesh_max", "profiles"});
     for (const Output& output : state.outputs) {
         const bool pin = output.kind == OutputKind::Switch || output.kind == OutputKind::Dimmer;
         fields(objects, output.object.c_str(), {output.kind == OutputKind::Light ? "color_data" : pin ? "value" : "speed"});

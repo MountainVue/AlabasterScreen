@@ -34,6 +34,7 @@ public:
 private:
     const Picture* picture(const Thumbnail* source, int width, int height);
     const lv_image_dsc_t* row_picture(const ScreenView& view, const GcodeFile& file, std::set<std::string>& shown);
+    const MeshPicture* mesh_picture(const PrinterState& state, int width, int height);
 
     lv_obj_t* screen_ = nullptr;
     const Strings* strings_ = nullptr;
@@ -45,6 +46,10 @@ private:
     int picture_width_ = 0;
     int picture_height_ = 0;
     std::map<std::string, Picture> row_pictures_;
+
+    std::unique_ptr<MeshPicture> mesh_picture_;
+    std::unique_ptr<MeshPicture> retired_mesh_;
+    MeshSurface mesh_surface_;
 };
 
 } // namespace alabaster_screen::ui

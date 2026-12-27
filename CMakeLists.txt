@@ -59,6 +59,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/heat.cpp
   ui/src/touch/controls.cpp
   ui/src/touch/files.cpp
+  ui/src/touch/mesh.cpp
   ui/src/touch/more.cpp
   ui/src/touch/settings.cpp
   ui/src/touch/interruptions.cpp

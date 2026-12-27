@@ -3,17 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 namespace alabaster_screen::ui {
 
 namespace {
-
-// Alabaster's mesh colours: blue below the middle, red above it.
-constexpr Color kMeshLow = kBlue;
-constexpr Color kMeshMiddle = mix(kWhite, 92, kBlack);
-constexpr Color kMeshHigh = kVermillion;
-/** Millimetres from flat that take the full colour, unless the mesh spans more. */
-constexpr double kFullColor = 0.11;
 
 std::string offset(double value, bool short_form = false) {
     char text[16];
@@ -22,6 +16,22 @@ std::string offset(double value, bool short_form = false) {
     if (result.substr(1) == "0.00") result.erase(0, 1);
     if (short_form) result.erase(result.find('0'), 1);
     return result;
+}
+
+std::string millimetres(double value) {
+    char text[16];
+    std::snprintf(text, sizeof text, "%.2f", value);
+    return text;
+}
+
+std::pair<double, double> extremes(const std::vector<std::vector<double>>& points) {
+    double lowest = points.front().front(), highest = lowest;
+    for (const auto& row : points) {
+        const auto [low, high] = std::minmax_element(row.begin(), row.end());
+        lowest = std::min(lowest, *low);
+        highest = std::max(highest, *high);
+    }
+    return {lowest, highest};
 }
 
 } // namespace
@@ -80,23 +90,16 @@ void Screen::mesh() {
         return message(area, t_(Text::NoMesh));
     }
     const Rect plot{area.x, area.y, area.w - 230 - kGap, area.h};
-    card(plot);
+    const bool loaded = mesh_loaded();
+    card(plot, loaded && live_ ? std::optional(Command{Action::ShowPage, static_cast<int>(Page::MeshFullscreen)})
+                               : std::nullopt);
     const Rect side{plot.right() + kGap, area.y, 230, area.h};
     const Rect facts{side.x, side.y, side.w, side.h - 2 * (56 + kGap)};
     card(facts);
 
-    double lowest = 0, highest = 0;
-    bool first = true;
-    for (const auto& row : s_.mesh->points) {
-        for (double value : row) {
-            lowest = first ? value : std::min(lowest, value);
-            highest = first ? value : std::max(highest, value);
-            first = false;
-        }
-    }
-    const bool loaded = !first && !s_.mesh->profile.empty();
     if (loaded) {
         mesh_points({plot.x + kInset, plot.y + kInset, plot.w - 2 * kInset, plot.h - 2 * kInset});
+        const auto [lowest, highest] = extremes(s_.mesh->points);
         const double step = (facts.h - 50) / 4.0;
         const auto fact = [&](int row, Text label, const std::string& value) {
             const int middle = facts.y + round(step * (row + 1) + 4);
@@ -104,9 +107,7 @@ void Screen::mesh() {
             p_.text(facts.right() - kInset, middle, value, kTitle, {kWhite, LV_OPA_COVER, Align::Right});
         };
         p_.text(facts.x + kInset, facts.y + round(step + 4), s_.mesh->profile, kTitle, at_most(facts.w - 2 * kInset));
-        char range[16];
-        std::snprintf(range, sizeof range, "%.2f", highest - lowest);
-        fact(1, Text::Range, range);
+        fact(1, Text::Range, millimetres(highest - lowest));
         fact(2, Text::Highest, offset(highest));
         fact(3, Text::Lowest, offset(lowest));
     } else {
@@ -120,13 +121,42 @@ void Screen::mesh() {
             live_ && !has_active_job(s_) && !moving()});
 }
 
+bool Screen::mesh_loaded() const { return s_.mesh && !s_.mesh->profile.empty() && !s_.mesh->points.empty(); }
+
+void Screen::mesh_fullscreen() {
+    p_.box({0, 0, width_, kHead - 1}, {kBlack});
+    p_.box({0, kHead - 1, width_, 1}, {kWhite, kSubtleBorder});
+    const ButtonSpec back{t_(Text::Back), {Action::Back}, &icon_back_24};
+    const Rect back_rect{kPad, 4, natural_width(back), 44};
+    button(back_rect, back);
+    constexpr int kViews = 140;
+    const Rect views{stop_button() - kPad - kViews, 4, kViews, 44};
+    segments(views, {"2D", "3D"}, view_.choices.mesh_3d ? 1 : 0, Action::ChooseMeshView);
+
+    const auto [lowest, highest] = extremes(s_.mesh->points);
+    const std::string range = std::string(t_(Text::Range)) + " " + millimetres(highest - lowest);
+    const int range_x = views.x - 16 - kBody.width(range);
+    p_.text(range_x, 26, range, kBody, muted());
+    const int name_x = back_rect.right() + 16;
+    p_.text(name_x, 26, s_.mesh->profile, kTitle, at_most(range_x - 16 - name_x));
+
+    const Rect plot{kPad, kHead + kPad, width_ - 2 * kPad, height_ - kHead - 2 * kPad};
+    card(plot);
+    const Rect inside{plot.x + 4, plot.y + 4, plot.w - 8, plot.h - 8};
+    const MeshPicture* picture = view_.choices.mesh_3d ? pictures_.mesh(inside.w, inside.h) : nullptr;
+    if (picture == nullptr) {
+        return mesh_points({plot.x + kInset, plot.y + kInset, plot.w - 2 * kInset, plot.h - 2 * kInset});
+    }
+    p_.picture(inside.x, inside.y, picture->image);
+    for (const MeshLabel& label : picture->labels) {
+        p_.text(inside.x + label.x, inside.y + label.middle, label.text, kSmall, {kWhite, kMutedText, label.align});
+    }
+}
+
 void Screen::mesh_points(const Rect& r) {
     constexpr int kBetween = 3;
     const auto& points = s_.mesh->points;
-    double full = kFullColor;
-    for (const auto& row : points) {
-        for (double value : row) full = std::max(full, std::abs(value));
-    }
+    const double full = full_color_height(points);
     const double height = (r.h + kBetween) / static_cast<double>(points.size());
     for (std::size_t line = 0; line < points.size(); ++line) {
         // The back of the bed is at the top, as seen from in front of the printer.
@@ -138,8 +168,7 @@ void Screen::mesh_points(const Rect& r) {
             const double value = row[column];
             const int left = r.x + round(width * static_cast<double>(column));
             const Rect cell{left, top, r.x + round(width * static_cast<double>(column + 1)) - kBetween - left, bottom - top};
-            const int strength = round(std::min(1.0, std::abs(value) / full) * 100);
-            p_.box(cell, {mix(value < 0 ? kMeshLow : kMeshHigh, strength, kMeshMiddle), LV_OPA_COVER, std::nullopt, 0, 0, 2});
+            p_.box(cell, {mesh_color(value, full), LV_OPA_COVER, std::nullopt, 0, 0, 2});
             std::string label = offset(value);
             if (kChip.width(label) > cell.w) label = offset(value, true);
             if (kChip.width(label) > cell.w || cell.h < 18) continue;

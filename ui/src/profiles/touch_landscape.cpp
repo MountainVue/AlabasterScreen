@@ -73,6 +73,20 @@ const lv_image_dsc_t* TouchLandscapeProfile::row_picture(const ScreenView& view,
     return &entry->second.color_image;
 }
 
+const MeshPicture* TouchLandscapeProfile::mesh_picture(const PrinterState& state, int width, int height) {
+    std::optional<MeshSurface> surface = mesh_surface(state);
+    if (!surface) return nullptr;
+    if (!mesh_picture_ || mesh_picture_->pixels.width() != width || mesh_picture_->pixels.height() != height ||
+        !(mesh_surface_ == *surface)) {
+        auto next = std::make_unique<MeshPicture>(draw_mesh(*surface, width, height));
+        next->image = describe(next->pixels);
+        mesh_surface_ = std::move(*surface);
+        retired_mesh_ = std::move(mesh_picture_);
+        mesh_picture_ = std::move(next);
+    }
+    return mesh_picture_.get();
+}
+
 void TouchLandscapeProfile::show_build(const BuildLog& log) {
     lv_display_t* display = lv_obj_get_display(screen_);
     painter_->begin(screen_);
@@ -88,12 +102,14 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
     const PictureSources pictures{
         [&](int width, int height) { return picture(view.thumbnail, width, height); },
         [&](const GcodeFile& file) { return row_picture(view, file, shown); },
+        [&](int width, int height) { return mesh_picture(*view.state, width, height); },
     };
     Screen(*painter_, *strings_, view, pictures,
            lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display))
         .draw();
     painter_->end();
     retired_.reset();
+    retired_mesh_.reset();
     for (auto it = row_pictures_.begin(); it != row_pictures_.end();) {
         it = shown.count(it->first) ? std::next(it) : row_pictures_.erase(it);
     }

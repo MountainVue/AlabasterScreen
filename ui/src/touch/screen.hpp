@@ -1,6 +1,7 @@
 #pragma once
 
 #include "touch/icons.h"
+#include "touch/mesh.hpp"
 #include "touch/painter.hpp"
 
 #include "alabaster_screen/ui/profile.hpp"
@@ -45,6 +46,8 @@ struct PictureSources {
     std::function<const Picture*(int width, int height)> card;
     /** The picture of a row in the file list, or null. */
     std::function<const lv_image_dsc_t*(const GcodeFile& file)> row;
+    /** The mesh in 3D at this size, or null. */
+    std::function<const MeshPicture*(int width, int height)> mesh;
 };
 
 using namespace theme;
@@ -176,6 +179,8 @@ private:
     };
     Status status(bool known) const;
     void header(bool known);
+    /** Always in the top right corner. Returns its left edge. */
+    int stop_button();
 
     // ---- Home: home.cpp ----
     std::string percent() const;
@@ -222,6 +227,8 @@ private:
     void more();
     void mesh();
     void mesh_points(const Rect& r);
+    bool mesh_loaded() const;
+    void mesh_fullscreen();
     void mesh_profiles();
 
     // ---- Settings: settings.cpp ----

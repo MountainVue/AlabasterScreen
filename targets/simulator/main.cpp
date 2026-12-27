@@ -77,7 +77,7 @@ ui::Page parse_page(const std::string& value) {
         {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
-        {"mesh_profiles", ui::Page::MeshProfiles}, {"settings", ui::Page::Settings}, {"graph", ui::Page::Graph}, {"presets", ui::Page::Presets},
+        {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"graph", ui::Page::Graph}, {"presets", ui::Page::Presets},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -240,6 +240,7 @@ int main(int argc, char** argv) {
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";
+        view.choices.mesh_3d = fixture["mesh_3d"] | false;
         view.describe_time = [&](double time) {
             for (JsonObjectConst file : fixture["folder"]["files"].as<JsonArrayConst>()) {
                 if (file["modified"] == time) return std::string(file["when"] | "");

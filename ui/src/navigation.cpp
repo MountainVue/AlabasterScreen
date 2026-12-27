@@ -25,7 +25,8 @@ Page parent(Page page) {
     case Page::Settings:
     case Page::BedMesh: return Page::More;
     case Page::Presets: return Page::Settings;
-    case Page::MeshProfiles: return Page::BedMesh;
+    case Page::MeshProfiles:
+    case Page::MeshFullscreen: return Page::BedMesh;
     default: return page;
     }
 }
@@ -84,6 +85,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::ConfirmDeleteFile: go(navigation, Page::Files); return false;
     case Action::ConfirmRunMacro: navigation.overlay = Overlay::None; return false;
     case Action::ChooseSpool: go(navigation, Page::Filament); return false;
+    case Action::ChooseMeshView: navigation.choices.mesh_3d = argument == 1; return true;
     case Action::LoadMesh: go(navigation, Page::BedMesh); return false;
     default: return false;
     }

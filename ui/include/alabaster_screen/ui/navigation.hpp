@@ -75,6 +75,8 @@ enum class Action {
     CalibrateMesh,
     /** Argument: a place in `BedMesh::profiles`, or -1 to use none. */
     LoadMesh,
+    /** Argument: 1 for the 3D view, 0 for the flat one. */
+    ChooseMeshView,
 
     /** Argument: a place in `languages()`. */
     ChooseLanguage,
@@ -119,6 +121,8 @@ enum class Page {
     Macros,
     BedMesh,
     MeshProfiles,
+    /** The mesh over the whole screen. */
+    MeshFullscreen,
     Settings,
     Presets,
 };
@@ -154,6 +158,7 @@ struct Choices {
     std::string file;
     /** The macro a dialog asks about. */
     std::string macro;
+    bool mesh_3d = false;
 };
 
 /** What the user is looking at, as opposed to what the printer is doing. */
