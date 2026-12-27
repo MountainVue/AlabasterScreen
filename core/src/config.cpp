@@ -30,7 +30,25 @@ std::optional<int> parse_int(std::string_view text) {
     return value;
 }
 
-enum class Section { None, Main, Printer, Preset, Unknown };
+std::optional<bool> parse_bool(std::string_view text) {
+    const std::string choice = lower(text);
+    if (choice == "true" || choice == "yes" || choice == "on" || choice == "1") return true;
+    if (choice == "false" || choice == "no" || choice == "off" || choice == "0") return false;
+    return std::nullopt;
+}
+
+std::vector<std::string> split_names(std::string_view text) {
+    std::vector<std::string> names;
+    while (!text.empty()) {
+        const auto comma = text.find(',');
+        const std::string_view name = trim(text.substr(0, comma));
+        if (!name.empty() && lower(name) != "none") names.emplace_back(name);
+        text = comma == std::string_view::npos ? std::string_view() : text.substr(comma + 1);
+    }
+    return names;
+}
+
+enum class Section { None, Main, Graph, Printer, Preset, Unknown };
 
 } // namespace
 
@@ -70,6 +88,8 @@ Config parse_config(std::string_view text) {
                 space == std::string_view::npos ? std::string_view() : trim(header.substr(space + 1));
             if (kind == "main" && name.empty()) {
                 section = Section::Main;
+            } else if (kind == "graph" && name.empty()) {
+                section = Section::Graph;
             } else if (kind == "printer" && !name.empty()) {
                 section = Section::Printer;
                 PrinterEntry printer;
@@ -102,6 +122,23 @@ Config parse_config(std::string_view text) {
             }
         };
 
+        auto boolean = [&](auto assign) {
+            if (auto parsed = parse_bool(value)) {
+                assign(*parsed);
+            } else {
+                warn(key + " must be true or false");
+            }
+        };
+        auto between = [&](int lowest, int highest, int& target) {
+            integer([&](int v) {
+                if (v >= lowest && v <= highest) {
+                    target = v;
+                } else {
+                    warn(key + " must be from " + std::to_string(lowest) + " to " + std::to_string(highest));
+                }
+            });
+        };
+
         switch (section) {
         case Section::Main:
             if (key == "language") {
@@ -109,11 +146,7 @@ Config parse_config(std::string_view text) {
             } else if (key == "screen") {
                 config.screen = value.empty() ? "auto" : lower(value);
             } else if (key == "invert_z") {
-                const std::string choice = lower(value);
-                config.invert_z = choice == "true" || choice == "yes" || choice == "on" || choice == "1";
-                if (!config.invert_z && choice != "false" && choice != "no" && choice != "off" && choice != "0") {
-                    warn("invert_z must be true or false");
-                }
+                boolean([&](bool v) { config.invert_z = v; });
             } else if (key == "rotation") {
                 integer([&](int v) {
                     if (v == 0 || v == 90 || v == 180 || v == 270) {
@@ -122,6 +155,23 @@ Config parse_config(std::string_view text) {
                         warn("rotation must be 0, 90, 180 or 270");
                     }
                 });
+            } else {
+                warn("unknown option " + key);
+            }
+            break;
+        case Section::Graph:
+            if (key == "minutes") {
+                between(1, 20, config.graph.minutes);
+            } else if (key == "maximum") {
+                if (value.empty() || lower(value) == "auto") {
+                    config.graph.maximum = 0;
+                } else {
+                    between(50, 600, config.graph.maximum);
+                }
+            } else if (key == "power") {
+                boolean([&](bool v) { config.graph.power = v; });
+            } else if (key == "show") {
+                config.graph.show = value.empty() ? std::nullopt : std::optional(split_names(value));
             } else {
                 warn("unknown option " + key);
             }
@@ -213,6 +263,16 @@ std::optional<std::string> written(const std::optional<int>& value) {
 
 std::string with_main_option(const std::string& text, const std::string& key, const std::string& value) {
     return with_option(text, "main", std::nullopt, key, value);
+}
+
+std::string with_graph_option(const std::string& text, const std::string& key, const std::string& value) {
+    return with_option(text, "graph", std::nullopt, key, value);
+}
+
+std::string join_names(const std::vector<std::string>& names) {
+    std::string result;
+    for (const std::string& name : names) result += (result.empty() ? "" : ", ") + name;
+    return result.empty() ? "none" : result;
 }
 
 std::optional<std::string> with_preset(const std::string& text, const std::vector<Preset>& presets, std::size_t place) {

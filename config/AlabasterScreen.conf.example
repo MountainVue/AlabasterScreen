@@ -19,6 +19,17 @@ invert_z: false
 # Only needed when this screen's address is not in Moonraker's trusted_clients.
 #moonraker_api_key:
 
+# The graph on Heat. Tap it on the screen to change these.
+#[graph]
+# 1 to 20.
+#minutes: 10
+# Degrees at the top, or auto.
+#maximum: auto
+# Heater power, as thin lines.
+#power: false
+# Klipper's names, separated by commas. Empty draws the heaters and the chamber.
+#show: extruder, heater_bed, temperature_sensor chamber
+
 # Material presets. Leave a heater out to leave it alone.
 # Without any [preset] sections, PLA, PETG and ABS are used.
 #[preset PLA]

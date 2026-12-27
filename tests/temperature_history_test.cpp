@@ -4,7 +4,7 @@
 
 using namespace alabaster_screen;
 
-TEST_CASE("the graph keeps the last ten minutes and nothing older") {
+TEST_CASE("the graph keeps the last twenty minutes and nothing older") {
     TemperatureHistory history;
     PrinterState state;
     state.extruder.present = true;
@@ -20,9 +20,11 @@ TEST_CASE("the graph keeps the last ten minutes and nothing older") {
 TEST_CASE("a new store replaces the old readings") {
     TemperatureHistory history;
     JsonDocument store;
-    deserializeJson(store, R"({"extruder":{"temperatures":[20,21]},"heater_bed":{"temperatures":[22,null]}})");
+    deserializeJson(store, R"({"extruder":{"temperatures":[20,21],"powers":[0.5]},"heater_bed":{"temperatures":[22,null]}})");
     history.load(store.as<JsonObjectConst>());
     history.load(store.as<JsonObjectConst>());
     CHECK(history.series("extruder").size() == 2);
     CHECK(history.series("heater_bed").size() == 1);
+    CHECK(history.power("extruder").size() == 1);
+    CHECK(history.power("heater_bed").empty());
 }

@@ -50,6 +50,7 @@ struct ScreenView {
     Choices choices;
     /** See `Config::invert_z`. */
     bool invert_z = false;
+    GraphOptions graph;
     const Folder* folder = nullptr;
     const std::vector<Spool>* spools = nullptr;
     /** Pictures for the rows of the file list, by `row_picture_key`. */

@@ -22,6 +22,7 @@ struct Heater {
     double target = 0;
     /** Klipper's `max_temp`, once the configuration has been read. */
     std::optional<double> max_temperature;
+    double power = 0; // 0 to 1
 };
 
 /** A temperature that is only shown: a sensor, a temperature fan or a generic heater. */
@@ -29,6 +30,7 @@ struct Sensor {
     std::string object; // Klipper's name, such as "temperature_sensor raspberry_pi"
     std::string name;   // as shown, such as "Raspberry Pi"
     double temperature = 0;
+    std::optional<double> power; // generic heaters only, 0 to 1
 };
 
 /** The slicer facts the remaining-time estimate needs, from `server.files.metadata`. */
@@ -190,6 +192,12 @@ bool is_sensor(std::string_view object);
 
 /** The chamber's sensor, else the first one, else null. */
 const Sensor* primary_sensor(const PrinterState& state);
+
+/** Everything with a temperature, by Klipper's name, in the order lists show it. */
+std::vector<std::string> temperature_objects(const PrinterState& state);
+
+/** What the graph draws: `show`, or the heaters and the primary sensor. */
+bool is_drawn(const PrinterState& state, const std::optional<std::vector<std::string>>& show, const std::string& object);
 
 /** Grams used, from the slicer's weight for the whole file and the share of it extruded. */
 std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used);

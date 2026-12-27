@@ -1,5 +1,6 @@
 #include "touch/screen.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,52 @@ void Screen::presets() {
              temperature(extruder_x, HeaterId::Extruder, Text::Hotend, preset.extruder);
              temperature(bed_x, HeaterId::Bed, Text::Bed, preset.bed);
          });
+}
+
+void Screen::graph_settings() {
+    constexpr int kChoiceRow = 76;
+    constexpr int kToggleRow = 60;
+    const Rect area = subpage(t_(Text::TemperatureGraph));
+    card(area);
+    p_.begin_scroll({area.x + 1, area.y + 1, area.w - 2, area.h - 2}, "graph");
+    int top = area.y + 1;
+    const auto row = [&](int height, std::optional<Command> command = std::nullopt) {
+        const Rect r{area.x, top, area.w, height};
+        if (command) p_.box({r.x + 1, r.y, r.w - 2, r.h - 1}, {kSurfaceRaised, LV_OPA_COVER, std::nullopt, 0, 0, 7}, command);
+        p_.box({r.x + 1, r.bottom() - 1, r.w - 2, 1}, {kWhite, kSubtleBorder});
+        top = r.bottom();
+        return r;
+    };
+    const auto choice = [&](Text label, const std::vector<std::string>& labels, std::size_t chosen, Action action) {
+        const Rect r = row(kChoiceRow);
+        const int width = 84 * static_cast<int>(labels.size());
+        p_.text(r.x + kInset, r.y + r.h / 2, t_(label), kTitle, at_most(r.w - 2 * kInset - width - kGap));
+        segments({r.right() - kInset - width, r.y + 12, width, 52}, labels, chosen, action);
+    };
+    const auto place = [](const auto& values, int value) {
+        return static_cast<std::size_t>(std::find(values.begin(), values.end(), value) - values.begin());
+    };
+
+    std::vector<std::string> minutes, maximums;
+    for (int value : kGraphMinutes) minutes.push_back(std::to_string(value));
+    for (int value : kGraphMaximums) maximums.push_back(value == 0 ? t_(Text::GraphAuto) : degrees(value));
+    choice(Text::GraphMinutes, minutes, place(kGraphMinutes, view_.graph.minutes), Action::ChooseGraphMinutes);
+    choice(Text::GraphMaximum, maximums, place(kGraphMaximums, view_.graph.maximum), Action::ChooseGraphMaximum);
+
+    const Rect power = row(kToggleRow, Command{Action::ToggleGraphPower});
+    p_.icon(power.x + kInset, power.y + (power.h - kIcon) / 2, icon_bolt_24, kWhite);
+    p_.text(power.x + 51, power.y + power.h / 2, t_(Text::HeaterPower), kTitle);
+    toggle(power.right() - 71, power.y + power.h / 2, view_.graph.power);
+
+    int line = 0;
+    for (const Reading& reading : readings()) {
+        const Rect r = row(kToggleRow, Command{Action::ToggleGraphLine, line++});
+        p_.icon(r.x + kInset, r.y + (r.h - kIcon) / 2, *reading.icon, reading.color,
+                reading.drawn ? std::uint8_t{LV_OPA_COVER} : kMutedText);
+        p_.text(r.x + 51, r.y + r.h / 2, reading.name, kTitle, at_most(r.w - 51 - 71 - kGap));
+        toggle(r.right() - 71, r.y + r.h / 2, reading.drawn);
+    }
+    p_.end_scroll();
 }
 
 } // namespace alabaster_screen::ui

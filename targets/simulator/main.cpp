@@ -77,7 +77,7 @@ ui::Page parse_page(const std::string& value) {
         {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
-        {"mesh_profiles", ui::Page::MeshProfiles}, {"settings", ui::Page::Settings}, {"presets", ui::Page::Presets},
+        {"mesh_profiles", ui::Page::MeshProfiles}, {"settings", ui::Page::Settings}, {"graph", ui::Page::Graph}, {"presets", ui::Page::Presets},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -89,18 +89,20 @@ ui::Page parse_page(const std::string& value) {
  * Expands a fixture's `temperature_history`, `{"extruder": [[seconds, degrees], ...]}`,
  * into the reading a second Moonraker's temperature store would hold.
  */
-TemperatureHistory parse_history(JsonObjectConst keyframes) {
+TemperatureHistory parse_history(JsonObjectConst temperatures, JsonObjectConst powers) {
     JsonDocument store;
-    for (JsonPairConst entry : keyframes) {
+    const auto expand = [&](JsonPairConst entry, const char* name) {
         const std::string object = entry.key().c_str();
-        JsonArray values = store[object]["temperatures"].to<JsonArray>();
+        JsonArray values = store[object][name].to<JsonArray>();
         const auto frames = entry.value().as<JsonArrayConst>();
         for (std::size_t i = 1; i < frames.size(); ++i) {
             const int from = frames[i - 1][0], to = frames[i][0];
             const double a = frames[i - 1][1], b = frames[i][1];
             for (int second = from; second < to; ++second) values.add(a + (b - a) * (second - from) / (to - from));
         }
-    }
+    };
+    for (JsonPairConst entry : temperatures) expand(entry, "temperatures");
+    for (JsonPairConst entry : powers) expand(entry, "powers");
     TemperatureHistory history;
     history.load(store.as<JsonObjectConst>());
     return history;
@@ -200,7 +202,7 @@ int main(int argc, char** argv) {
         }
         if (fixture["spool"].is<int>()) state.spool = spools.at(fixture["spool"].as<std::size_t>());
         const Folder folder = parse_folder(fixture["folder"]["path"] | "", fixture["folder"]);
-        const TemperatureHistory history = parse_history(fixture["temperature_history"]);
+        const TemperatureHistory history = parse_history(fixture["temperature_history"], fixture["power_history"]);
         ui::Thumbnail thumbnail;
         if (fixture["thumbnail"].is<const char*>()) {
             thumbnail = read_thumbnail(path.parent_path() / fixture["thumbnail"].as<const char*>());
@@ -226,6 +228,15 @@ int main(int argc, char** argv) {
         view.state = &state;
         view.folder = &folder;
         view.spools = &spools;
+        view.graph.minutes = fixture["graph"]["minutes"] | view.graph.minutes;
+        view.graph.maximum = fixture["graph"]["maximum"] | 0;
+        view.graph.power = fixture["graph"]["power"] | false;
+        if (fixture["graph"]["show"].is<JsonArrayConst>()) {
+            view.graph.show.emplace();
+            for (JsonVariantConst name : fixture["graph"]["show"].as<JsonArrayConst>()) {
+                view.graph.show->push_back(name.as<std::string>());
+            }
+        }
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";

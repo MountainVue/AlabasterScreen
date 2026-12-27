@@ -27,6 +27,7 @@ inline constexpr Color kGreen = 0x009E73;
 inline constexpr Color kBlue = 0x0072B2;
 inline constexpr Color kVermillion = 0xD55E00;
 inline constexpr Color kPurple = 0xCC79A7;
+inline constexpr Color kYellow = 0xF0E442;
 
 inline constexpr Color kSurfaceCanvas = mix(kBlack, 94, kBlue);
 inline constexpr Color kSurfaceRaised = mix(kBlack, 88, kSkyBlue);

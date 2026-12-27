@@ -257,6 +257,7 @@ int main(int argc, char** argv) {
     app::Settings settings;
     settings.rotation = config.rotation;
     settings.invert_z = config.invert_z;
+    settings.graph = config.graph;
     settings.save = [&](const app::Settings::Edit& edit) {
         const bool saved = save_config(options.config, edit);
         if (!saved) std::cerr << "could not save " << options.config << "\n";

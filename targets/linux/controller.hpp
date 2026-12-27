@@ -24,6 +24,7 @@ struct Settings {
     std::function<void(int degrees)> rotate;
     int rotation = 0;
     bool invert_z = false;
+    GraphOptions graph;
 };
 
 /**

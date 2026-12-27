@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -21,6 +22,19 @@ struct Preset {
     std::optional<int> bed;
 };
 
+/** What the graph on Heat draws. */
+struct GraphOptions {
+    int minutes = 10;
+    /** Degrees at the top; 0 follows what is drawn. */
+    int maximum = 0;
+    bool power = false;
+    /** Klipper's names of what to draw. None: the heaters and the chamber. */
+    std::optional<std::vector<std::string>> show;
+};
+
+inline constexpr std::array<int, 4> kGraphMinutes{1, 5, 10, 20};
+inline constexpr std::array<int, 5> kGraphMaximums{0, 100, 200, 300, 400};
+
 struct Config {
     /** Empty means: follow the system, then English. */
     std::string language;
@@ -29,6 +43,7 @@ struct Config {
     int rotation = 0;
     /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
     bool invert_z = false;
+    GraphOptions graph;
     std::vector<PrinterEntry> printers;
     std::vector<Preset> presets;
 
@@ -48,6 +63,12 @@ Config parse_config(std::string_view text);
 
 /** The file with one option of `[main]` changed or added. Everything else, comments too, stays as it was. */
 std::string with_main_option(const std::string& text, const std::string& key, const std::string& value);
+
+/** The same for `[graph]`. */
+std::string with_graph_option(const std::string& text, const std::string& key, const std::string& value);
+
+/** How a list of names is written in the file. An empty one is "none". */
+std::string join_names(const std::vector<std::string>& names);
 
 /**
  * The same for the presets: writes how `presets[place]` differs from the file.

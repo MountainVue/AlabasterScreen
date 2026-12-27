@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace alabaster_screen::ui {
 
@@ -41,6 +42,7 @@ void Screen::page() {
     case Page::MeshProfiles: return mesh_profiles();
     case Page::Settings: return settings();
     case Page::Presets: return presets();
+    case Page::Graph: return graph_settings();
     }
 }
 
@@ -134,16 +136,22 @@ std::vector<Reading> Screen::readings() const {
                           s_.bed.temperature, s_.bed.target, HeaterId::Bed});
     }
     const Sensor* primary = primary_sensor(s_);
+    // Lines beside the usual three need colours of their own to be told apart.
+    constexpr Color kExtra[] = {kGreen, kYellow, kVermillion, kBlue};
+    std::size_t extra = 0;
     auto add = [&](const Sensor& sensor) {
         const bool board = &sensor != primary;
+        const Color own = board ? kExtra[extra++ % std::size(kExtra)] : kPurple;
+        const Color color = board && !is_drawn(s_, view_.graph.show, sensor.object) ? kWhite : own;
         result.push_back({sensor.object, sensor.name, board ? &icon_processor_20 : &icon_thermometer_half_20,
-                          board ? &icon_processor_24 : &icon_thermometer_half_24, board ? kWhite : kPurple,
-                          sensor.temperature, std::nullopt, std::nullopt});
+                          board ? &icon_processor_24 : &icon_thermometer_half_24, color, sensor.temperature,
+                          std::nullopt, std::nullopt});
     };
     if (primary != nullptr) add(*primary);
     for (const Sensor& sensor : s_.sensors) {
         if (&sensor != primary) add(sensor);
     }
+    for (Reading& reading : result) reading.drawn = is_drawn(s_, view_.graph.show, reading.object);
     return result;
 }
 

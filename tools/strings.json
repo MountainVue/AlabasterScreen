@@ -205,8 +205,28 @@
       "nb": "Slett"
     },
     "minutesAgo": {
-      "en": "-10 min",
-      "nb": "-10 min"
+      "en": "-{minutes} min",
+      "nb": "-{minutes} min"
+    },
+    "temperatureGraph": {
+      "en": "Temperature graph",
+      "nb": "Temperaturgraf"
+    },
+    "graphMinutes": {
+      "en": "Minutes",
+      "nb": "Minutter"
+    },
+    "graphMaximum": {
+      "en": "Top of the scale",
+      "nb": "Toppen av skalaen"
+    },
+    "graphAuto": {
+      "en": "Auto",
+      "nb": "Auto"
+    },
+    "heaterPower": {
+      "en": "Heater power",
+      "nb": "Varmeeffekt"
     },
     "nowLabel": {
       "en": "now",

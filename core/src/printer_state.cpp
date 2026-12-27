@@ -47,6 +47,7 @@ void apply_heater(Heater& heater, JsonObjectConst object) {
         heater.temperature = object["temperature"];
     }
     assign_if_number(heater.target, object["target"]);
+    assign_if_number(heater.power, object["power"]);
 }
 
 void apply_optional_int(std::optional<int>& target, JsonObjectConst object, const char* key) {
@@ -75,13 +76,14 @@ std::string display_label(std::string_view object) {
     return name;
 }
 
-void apply_sensor(std::vector<Sensor>& sensors, std::string_view object, JsonVariantConst temperature) {
-    if (!temperature.is<double>()) return;
+void apply_sensor(std::vector<Sensor>& sensors, std::string_view object, JsonVariantConst values) {
     auto sensor = std::find_if(sensors.begin(), sensors.end(), [&](const Sensor& s) { return s.object == object; });
     if (sensor == sensors.end()) {
-        sensor = sensors.insert(sensors.end(), Sensor{std::string(object), display_label(object), 0});
+        if (!values["temperature"].is<double>()) return;
+        sensor = sensors.insert(sensors.end(), Sensor{std::string(object), display_label(object), 0, std::nullopt});
     }
-    sensor->temperature = temperature;
+    assign_if_number(sensor->temperature, values["temperature"]);
+    if (values["power"].is<double>()) sensor->power = values["power"].as<double>();
 }
 
 bool starts_with(std::string_view text, std::string_view prefix) { return text.substr(0, prefix.size()) == prefix; }
@@ -238,7 +240,7 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
     }
     for (JsonPairConst entry : status) {
         const std::string_view object = entry.key().c_str();
-        if (is_sensor(object)) apply_sensor(state.sensors, object, entry.value()["temperature"]);
+        if (is_sensor(object)) apply_sensor(state.sensors, object, entry.value());
     }
     if (JsonObjectConst webhooks = status["webhooks"]; !webhooks.isNull()) {
         if (webhooks["state"].is<const char*>()) state.klippy = parse_klippy(webhooks["state"]);
@@ -366,6 +368,24 @@ const Sensor* primary_sensor(const PrinterState& state) {
         if (sensor.object.find("chamber") != std::string::npos) return &sensor;
     }
     return state.sensors.empty() ? nullptr : &state.sensors.front();
+}
+
+std::vector<std::string> temperature_objects(const PrinterState& state) {
+    std::vector<std::string> objects;
+    if (state.extruder.present) objects.emplace_back("extruder");
+    if (state.bed.present) objects.emplace_back("heater_bed");
+    const Sensor* primary = primary_sensor(state);
+    if (primary != nullptr) objects.push_back(primary->object);
+    for (const Sensor& sensor : state.sensors) {
+        if (&sensor != primary) objects.push_back(sensor.object);
+    }
+    return objects;
+}
+
+bool is_drawn(const PrinterState& state, const std::optional<std::vector<std::string>>& show, const std::string& object) {
+    if (show) return std::find(show->begin(), show->end(), object) != show->end();
+    const Sensor* primary = primary_sensor(state);
+    return object == "extruder" || object == "heater_bed" || (primary != nullptr && object == primary->object);
 }
 
 std::optional<LastJob> finished_job(const PrinterState& state) {

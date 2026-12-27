@@ -16,6 +16,7 @@ void go(Navigation& navigation, Page page) {
 Page parent(Page page) {
     switch (page) {
     case Page::Tune: return Page::Home;
+    case Page::Graph: return Page::Heat;
     case Page::Spools: return Page::Filament;
     case Page::FileDetails:
     case Page::Folders: return Page::Files;

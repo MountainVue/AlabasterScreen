@@ -19,8 +19,8 @@ void write_subscription(JsonObject objects, const PrinterState& state, const std
     fields(objects, "print_stats", {"state", "filename", "print_duration", "filament_used", "info"});
     fields(objects, "virtual_sdcard", {"progress", "file_position", "is_active"});
     fields(objects, "display_status", {"progress", "message"});
-    fields(objects, "extruder", {"temperature", "target"});
-    fields(objects, "heater_bed", {"temperature", "target"});
+    fields(objects, "extruder", {"temperature", "target", "power"});
+    fields(objects, "heater_bed", {"temperature", "target", "power"});
     fields(objects, "fan", {"speed"});
     fields(objects, "webhooks", {"state", "state_message"});
     fields(objects, "toolhead", {"homed_axes", "axis_minimum", "axis_maximum"});
@@ -31,7 +31,11 @@ void write_subscription(JsonObject objects, const PrinterState& state, const std
         fields(objects, output.object.c_str(), {output.kind == OutputKind::Light ? "color_data" : pin ? "value" : "speed"});
     }
     for (const std::string& sensor : sensors) {
-        fields(objects, sensor.c_str(), {"temperature"});
+        if (sensor.rfind("heater_generic ", 0) == 0) {
+            fields(objects, sensor.c_str(), {"temperature", "power"});
+        } else {
+            fields(objects, sensor.c_str(), {"temperature"});
+        }
     }
 }
 

@@ -137,7 +137,7 @@ Only name lookups and thumbnail downloads happen on other threads.
 `AlabasterScreen.conf` has KlipperScreen.conf's shape: `[main]`,
 `[printer <name>]` sections with `moonraker_host`, `moonraker_port` and
 `moonraker_api_key`, plus `[preset <name>]` sections with `extruder` and
-`heater_bed`. A preset missing a temperature leaves that heater alone; a file
+`heater_bed`, and `[graph]` for the graph on Heat. A preset missing a temperature leaves that heater alone; a file
 with no presets gets Alabaster's own (PLA, PETG, ABS).
 
 The Settings page changes single lines of this file and leaves the rest,

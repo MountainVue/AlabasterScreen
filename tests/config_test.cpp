@@ -86,3 +86,20 @@ TEST_CASE("changing a default preset writes out all of them") {
     CHECK(config.presets[1].extruder == 235);
     CHECK(config.presets[1].bed == 80);
 }
+
+TEST_CASE("the graph's options are read back as they were written") {
+    std::string file = "[main]\nlanguage: nb\n";
+    CHECK_FALSE(parse_config(file).graph.show.has_value());
+    file = with_graph_option(file, "minutes", "20");
+    file = with_graph_option(file, "maximum", "300");
+    file = with_graph_option(file, "power", "true");
+    const std::vector<std::string> names{"heater_bed", "temperature_sensor chamber"};
+    const Config config = parse_config(with_graph_option(file, "show", join_names(names)));
+    CHECK(config.warnings.empty());
+    CHECK(config.graph.minutes == 20);
+    CHECK(config.graph.maximum == 300);
+    CHECK(config.graph.power);
+    CHECK(config.graph.show == names);
+    CHECK(parse_config(with_graph_option(file, "show", join_names({}))).graph.show->empty());
+    CHECK(parse_config("[graph]\nminutes: 90\nmaximum: 5\npower: maybe\n").warnings.size() == 3);
+}

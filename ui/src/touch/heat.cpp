@@ -35,7 +35,7 @@ void Screen::heat() {
         if (r.heater) p_.icon(list.right() - 39, middle - 12, icon_edit_24, kWhite, kMutedText);
     }
 
-    graph(cards[1], all, fitting);
+    graph(cards[1], all);
 
     std::vector<double> shares(preset_count(), 1.0);
     shares.push_back(1.5);
@@ -48,45 +48,75 @@ void Screen::heat() {
                       live_ && heating && s_.job != JobState::Printing});
 }
 
-void Screen::graph(const Rect& r, const std::vector<Reading>& all, std::size_t count) {
-    card(r);
-    const Rect plot{r.x + 55, r.y + 15, r.w - 70, r.h - 55};
-
+int Screen::graph_top(const std::vector<Reading>& all, std::size_t seconds) const {
+    if (view_.graph.maximum > 0) return view_.graph.maximum;
     double highest = 0;
-    if (view_.temperatures != nullptr) {
-        for (std::size_t i = 0; i < count; ++i) {
-            for (float value : view_.temperatures->series(all[i].object)) highest = std::max<double>(highest, value);
+    for (const Reading& reading : all) {
+        if (!reading.drawn) continue;
+        // The target too, so the scale does not jump on the way there.
+        highest = std::max(highest, reading.target.value_or(0));
+        if (view_.temperatures == nullptr) continue;
+        const auto& values = view_.temperatures->series(reading.object);
+        for (std::size_t i = values.size() - std::min(values.size(), seconds); i < values.size(); ++i) {
+            highest = std::max<double>(highest, values[i]);
         }
     }
-    const int step = highest <= 300 ? 100 : 200;
-    const int intervals = highest <= 300 ? 3 : 1 + static_cast<int>(highest / step);
-    const double span = step * intervals;
-    for (int i = 0; i <= intervals; ++i) {
-        const int y = plot.bottom() - round(plot.h * static_cast<double>(i) / intervals);
-        p_.box({plot.x, y, plot.w, 1}, {kWhite, kSubtleBorder});
-        const std::string label = std::to_string(i * step);
-        const int label_y = std::clamp(y, plot.y + 9, plot.bottom() - 9);
-        p_.text(plot.x - 6, label_y, label, kSmall, {kWhite, kMutedText, Align::Right});
+    // Room above, or a heater that hovers around a round number would keep changing the scale.
+    constexpr double kRoom = 10;
+    for (int top : {100, 150, 200, 250, 300}) {
+        if (highest + kRoom <= top) return top;
     }
-    p_.text(plot.x, r.bottom() - 25, t_(Text::MinutesAgo), kSmall, muted());
-    p_.text(plot.right(), r.bottom() - 25, t_(Text::NowLabel), kSmall, {kWhite, kMutedText, Align::Right});
+    return static_cast<int>(std::ceil((highest + kRoom) / 100)) * 100;
+}
+
+void Screen::graph(const Rect& r, const std::vector<Reading>& all) {
+    card(r, Command{Action::ShowPage, static_cast<int>(Page::Graph)});
+    const bool power = view_.graph.power;
+    const Rect plot{r.x + 55, r.y + 15, r.w - (power ? 110 : 70), r.h - 55};
+    const auto seconds = static_cast<std::size_t>(view_.graph.minutes) * 60;
+    const int top = graph_top(all, seconds);
+    const int step = top <= 100 ? 25 : top <= 250 ? 50 : 100;
+    const int intervals = top % step == 0 ? top / step : 2;
+    const auto height = [&](double share) { return plot.bottom() - round(plot.h * std::clamp(share, 0.0, 1.0)); };
+    const auto label_middle = [&](int y) { return std::clamp(y, plot.y + 9, plot.bottom() - 9); };
+    for (int i = 0; i <= intervals; ++i) {
+        const int y = height(static_cast<double>(i) / intervals);
+        p_.box({plot.x, y, plot.w, 1}, {kWhite, kSubtleBorder});
+        p_.text(plot.x - 6, label_middle(y), std::to_string(i * top / intervals), kSmall, {kWhite, kMutedText, Align::Right});
+    }
+    if (power) {
+        for (int percent : {0, 50, 100}) {
+            p_.text(plot.right() + 6, label_middle(height(percent / 100.0)), std::to_string(percent) + "%", kSmall, muted());
+        }
+    }
+    const int below = r.bottom() - 25;
+    p_.text(plot.x, below, format(t_(Text::MinutesAgo), {{"minutes", std::to_string(view_.graph.minutes)}}), kSmall, muted());
+    p_.icon(plot.x + (plot.w - kIcon) / 2, below - kIcon / 2, icon_settings_24, kWhite, kMutedText);
+    p_.text(plot.right(), below, t_(Text::NowLabel), kSmall, {kWhite, kMutedText, Align::Right});
 
     if (view_.temperatures == nullptr) return;
-    // Drawn in reverse so the hotend ends up on top. The board sensors are left out, as in the mockup.
-    for (std::size_t i = count; i-- > 0;) {
-        if (all[i].color == kWhite) continue;
-        const auto& values = view_.temperatures->series(all[i].object);
-        const std::size_t stride = std::max<std::size_t>(1, 2 * TemperatureHistory::kSeconds / static_cast<std::size_t>(plot.w));
+    const std::size_t stride = std::max<std::size_t>(1, 2 * seconds / static_cast<std::size_t>(plot.w));
+    // Each point is the mean of the readings it stands for, which calms the jumps of the power.
+    const auto draw = [&](const std::deque<float>& values, double full, Color color, int width) {
         std::vector<lv_point_precise_t> points;
-        for (std::size_t age = 0; age < values.size(); age += stride) {
-            const double value = values[values.size() - 1 - age];
+        const std::size_t known = std::min(values.size(), seconds);
+        for (std::size_t age = 0; age < known; age += stride) {
+            const std::size_t count = std::min(stride, known - age);
+            double sum = 0;
+            for (std::size_t i = 0; i < count; ++i) sum += values[values.size() - 1 - age - i];
             lv_point_precise_t point;
-            point.x = plot.right() - 1 -
-                      round((plot.w - 1) * static_cast<double>(age) / (TemperatureHistory::kSeconds - 1));
-            point.y = plot.bottom() - round(plot.h * std::clamp(value / span, 0.0, 1.0));
+            point.x = plot.right() - 1 - round((plot.w - 1) * static_cast<double>(age) / static_cast<double>(seconds - 1));
+            point.y = height(sum / static_cast<double>(count) / full);
             points.push_back(point);
         }
-        p_.line(std::move(points), all[i].color, 2);
+        if (points.size() > 1) p_.line(std::move(points), color, width);
+    };
+    // Drawn in reverse so the hotend ends up on top, and the power below every temperature.
+    for (auto reading = all.rbegin(); power && reading != all.rend(); ++reading) {
+        if (reading->drawn) draw(view_.temperatures->power(reading->object), 1, mix(reading->color, 50, kSurfaceRaised), 1);
+    }
+    for (auto reading = all.rbegin(); reading != all.rend(); ++reading) {
+        if (reading->drawn) draw(view_.temperatures->series(reading->object), top, reading->color, 2);
     }
 }
 

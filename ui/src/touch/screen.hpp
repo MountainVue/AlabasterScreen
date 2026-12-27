@@ -117,6 +117,7 @@ struct Reading {
     double temperature;
     std::optional<double> target;
     std::optional<HeaterId> heater;
+    bool drawn = false; // in the graph
 };
 
 enum class ButtonKind { Neutral, Primary, Danger, Critical };
@@ -188,7 +189,9 @@ private:
 
     // ---- Heat: heat.cpp ----
     void heat();
-    void graph(const Rect& r, const std::vector<Reading>& all, std::size_t count);
+    void graph(const Rect& r, const std::vector<Reading>& all);
+    /** Degrees at the top of the graph. */
+    int graph_top(const std::vector<Reading>& all, std::size_t seconds) const;
     void keypad(const Keypad& pad);
     void digit(const Rect& r, int value);
 
@@ -224,6 +227,7 @@ private:
     // ---- Settings: settings.cpp ----
     void settings();
     void presets();
+    void graph_settings();
 
     // ---- interruptions: interruptions.cpp ----
     void dialog();

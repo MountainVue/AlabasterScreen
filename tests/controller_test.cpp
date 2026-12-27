@@ -326,3 +326,23 @@ TEST_CASE("settings take effect and are saved together") {
     CHECK(app.profile.view.invert_z);
     CHECK_FALSE(app.profile.view.notice.empty());
 }
+
+TEST_CASE("the graph's settings take effect and are saved") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ChooseGraphMinutes, 3);
+    app.controller.on_action(Action::ChooseGraphMaximum, 2);
+    app.controller.on_action(Action::ToggleGraphPower, 0);
+    app.controller.on_action(Action::ToggleGraphLine, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.graph.minutes == 20);
+    CHECK(app.profile.view.graph.maximum == 200);
+    CHECK(app.profile.view.graph.power);
+    CHECK(app.profile.view.graph.show->empty());
+    app.controller.on_action(Action::ToggleGraphLine, 0);
+    const GraphOptions saved = parse_config(app.file).graph;
+    CHECK(saved.minutes == 20);
+    CHECK(saved.maximum == 200);
+    CHECK(saved.power);
+    CHECK(saved.show == std::vector<std::string>{"extruder"});
+}

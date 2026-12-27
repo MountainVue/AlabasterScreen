@@ -80,6 +80,12 @@ bool Controller::open(ui::Action action, int argument) {
 
 bool Controller::change_setting(ui::Action action, int argument) {
     bool saved = true;
+    const auto place = static_cast<std::size_t>(argument);
+    const auto save_graph = [&](const char* key, const std::string& value, const GraphOptions& changed) {
+        saved = settings_.save([&](const std::string& text) { return with_graph_option(text, key, value); });
+        if (saved) settings_.graph = changed;
+    };
+    GraphOptions graph = settings_.graph;
     switch (action) {
     case ui::Action::ChooseLanguage: {
         const auto all = languages();
@@ -114,6 +120,39 @@ bool Controller::change_setting(ui::Action action, int argument) {
             argument < 0 ? std::nullopt : std::optional(argument);
         saved = settings_.save([&](const std::string& text) { return with_preset(text, changed, *keypad->preset); });
         if (saved) presets_ = std::move(changed);
+        break;
+    }
+    case ui::Action::ChooseGraphMinutes:
+        if (place >= kGraphMinutes.size()) return true;
+        graph.minutes = kGraphMinutes[place];
+        save_graph("minutes", std::to_string(graph.minutes), graph);
+        break;
+    case ui::Action::ChooseGraphMaximum:
+        if (place >= kGraphMaximums.size()) return true;
+        graph.maximum = kGraphMaximums[place];
+        save_graph("maximum", graph.maximum == 0 ? "auto" : std::to_string(graph.maximum), graph);
+        break;
+    case ui::Action::ToggleGraphPower:
+        graph.power = !graph.power;
+        save_graph("power", graph.power ? "true" : "false", graph);
+        break;
+    case ui::Action::ToggleGraphLine: {
+        const PrinterState& state = session_.state();
+        const std::vector<std::string> objects = temperature_objects(state);
+        if (place >= objects.size()) return true;
+        if (!graph.show) {
+            graph.show.emplace();
+            for (const std::string& object : objects) {
+                if (is_drawn(state, std::nullopt, object)) graph.show->push_back(object);
+            }
+        }
+        const auto drawn = std::find(graph.show->begin(), graph.show->end(), objects[place]);
+        if (drawn == graph.show->end()) {
+            graph.show->push_back(objects[place]);
+        } else {
+            graph.show->erase(drawn);
+        }
+        save_graph("show", join_names(*graph.show), graph);
         break;
     }
     default: return false;
@@ -489,6 +528,7 @@ void Controller::show(std::time_t now) {
     view.pending = pending_;
     view.choices = navigation_.choices;
     view.invert_z = settings_.invert_z;
+    view.graph = settings_.graph;
     view.folder = &session_.folder();
     view.spools = &session_.spools();
     view.row_pictures = &row_pictures_;

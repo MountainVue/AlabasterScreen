@@ -84,6 +84,13 @@ enum class Action {
     EditPreset,
     /** Argument: degrees, or -1 to leave the heater alone. */
     SetPresetTarget,
+    /** Argument: a place in `kGraphMinutes`. */
+    ChooseGraphMinutes,
+    /** Argument: a place in `kGraphMaximums`. */
+    ChooseGraphMaximum,
+    ToggleGraphPower,
+    /** Argument: a place in `temperature_objects`. */
+    ToggleGraphLine,
 };
 
 /** Something a tap asks for. */
@@ -103,6 +110,7 @@ enum class Page {
     Files,
     More,
     // Below one of the above.
+    Graph,
     Tune,
     Spools,
     FileDetails,

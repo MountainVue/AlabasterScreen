@@ -359,6 +359,21 @@ TEST_CASE("a thumbnail knows where its model is and survives bad data") {
     CHECK(Thumbnail::decode_png(pixels.data(), pixels.size()).empty());
 }
 
+TEST_CASE("a heater hovering at its target does not move the graph's scale") {
+    const auto labels = [](double overshoot) {
+        Screen screen;
+        TemperatureHistory history;
+        screen.view.page = Page::Heat;
+        screen.view.graph.show = {"heater_bed"};
+        screen.view.temperatures = &history;
+        screen.state.bed.temperature = 100 + overshoot;
+        history.sample(screen.state);
+        screen.state.bed.temperature = 100;
+        return screen.pixels();
+    };
+    CHECK(labels(-0.4) == labels(0.4));
+}
+
 TEST_CASE("inverting Z swaps what the arrows do") {
     Screen screen;
     screen.state.job = JobState::Standby;
