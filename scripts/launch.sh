@@ -20,6 +20,11 @@ say() {
     if [ -t 0 ]; then printf '\n  %s\n' "$1" >/dev/tty 2>/dev/null || true; fi
 }
 
+# What is left on the terminal shows again whenever the program stops.
+clear_screen() {
+    if [ -t 0 ]; then printf '\033[H\033[2J\033[3J' >/dev/tty 2>/dev/null || true; fi
+}
+
 parallel_jobs() {
     local cores memory
     cores=$(($(nproc) - 1))
@@ -61,6 +66,7 @@ build() {
 revision="$(git -C "$root" rev-parse HEAD)"
 if [ ! -x "$program" ] || [ "$(cat "$installed/revision" 2>/dev/null)" != "$revision" ]; then
     if [ -t 0 ]; then chvt "$(tty | tr -dc '0-9')" 2>/dev/null || true; fi
+    clear_screen
     say "Building AlabasterScreen. This takes a few minutes."
     if ! build "$@"; then
         if [ "${1:-}" = "--build-only" ] || [ ! -x "$program" ]; then
@@ -72,4 +78,5 @@ if [ ! -x "$program" ] || [ "$(cat "$installed/revision" 2>/dev/null)" != "$revi
 fi
 
 [ "${1:-}" = "--build-only" ] && exit 0
+clear_screen
 exec "$program" "$@"
