@@ -102,21 +102,16 @@ void Screen::keypad(const Keypad& pad) {
             kTitle, at_most(room - 34));
     // Until something is typed, the number is the target the heater has.
     const int value = pad.digits.empty() ? static_cast<int>(std::lround(heater.target)) : std::stoi(pad.digits);
-    const int digits = p_.text(x, info.y + 83, std::to_string(value), kEntry);
-    p_.text(x + digits, info.y + 95, "°C", kUnit, muted());
+    int end = x + p_.text(x, info.y + 90, std::to_string(std::lround(heater.temperature)) + "/", kHero, muted());
+    end += p_.text(end, info.y + 83, std::to_string(value), kEntry);
+    p_.text(end, info.y + 95, "°C", kUnit, muted());
 
     const bool too_high = !pad.digits.empty() && heater.max_temperature && value > *heater.max_temperature;
-    const auto reading = [&](int middle, Text label, double temperature, Color color) {
-        p_.text(x, middle, t_(label), kTitle);
-        p_.text(x + room, middle, degrees(temperature), kValue, {color, LV_OPA_COVER, Align::Right});
-    };
-    reading(info.y + 146, Text::CurrentTemperature, heater.temperature, kWhite);
     if (heater.max_temperature) {
-        reading(info.y + 182, Text::TemperatureLimit, *heater.max_temperature, too_high ? kCautionText : kWhite);
-    }
-    if (too_high) {
-        p_.text(x, info.y + 216, format(t_(Text::AboveLimit), {{"limit", std::to_string(std::lround(*heater.max_temperature))}}),
-                kBody, colored(kCautionText, room));
+        p_.text(x, info.y + 140,
+                format(t_(too_high ? Text::AboveLimit : Text::TemperatureLimit),
+                       {{"limit", std::to_string(std::lround(*heater.max_temperature))}}),
+                kBody, colored(too_high ? kCautionText : kWhite, room));
     }
     const Action set = bed ? Action::SetBedTarget : Action::SetExtruderTarget;
     const int back_y = info.bottom() - kInset - 56;

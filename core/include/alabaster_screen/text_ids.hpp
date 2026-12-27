@@ -89,7 +89,6 @@ enum class Text : std::uint16_t {
     HeaterTarget,
     BuildingTitle,
     BuildingDetail,
-    CurrentTemperature,
     TemperatureLimit,
     AboveLimit,
     TurnOff,

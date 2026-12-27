@@ -152,13 +152,9 @@
       "en": "This can take a few minutes.",
       "nb": "Dette kan ta noen minutter."
     },
-    "currentTemperature": {
-      "en": "Now",
-      "nb": "Nå"
-    },
     "temperatureLimit": {
-      "en": "Limit",
-      "nb": "Grense"
+      "en": "Limit {limit}°",
+      "nb": "Grense {limit}°"
     },
     "aboveLimit": {
       "en": "Above the {limit}° limit",
