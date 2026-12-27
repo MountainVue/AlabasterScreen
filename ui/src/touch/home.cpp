@@ -151,7 +151,8 @@ void Screen::idle() {
         p_.text(x, main.y + 63, display_name(last->filename), kValue, at_most(room));
         p_.text(x, main.y + 99, usage_line(*last), kBody, muted(room));
         const std::vector<Rect> actions = buttons(x, actions_y, room, 56, {1, 1.2});
-        button(actions[0], {t_(Text::PrintAgain), {Action::PrintAgain}, &icon_refresh_24, ButtonKind::Neutral, live_});
+        button(actions[0], {t_(Text::PrintAgain), {Action::PrintAgain}, &icon_refresh_24, ButtonKind::Neutral,
+                            live_ && !moving()});
         button(actions[1], {t_(Text::ChooseFile), {Action::ShowPage, static_cast<int>(Page::Files)},
                             &icon_folder_24, ButtonKind::Primary});
     } else {

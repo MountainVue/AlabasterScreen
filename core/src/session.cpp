@@ -257,7 +257,7 @@ void Session::command(const char* method, const JsonDocument& params, CommandRes
 
 void Session::gcode(const std::string& script, CommandResult done) {
     JsonDocument params;
-    params["script"] = script;
+    params["script"] = with_builtin_commands(state_, script);
     command("printer.gcode.script", params, std::move(done));
 }
 
@@ -314,14 +314,18 @@ void Session::jog(Axis axis, double step, bool forward, CommandResult done) {
                   return;
               }
               // The next press is cut short from here, so it must not see the old position.
-              JsonDocument params;
-              params["objects"]["gcode_move"] = nullptr;
-              rpc_.call("printer.objects.query", params.as<JsonVariantConst>(),
-                        [this, done](JsonVariantConst result, const RpcError* query_error) {
-                            if (query_error == nullptr) apply(result["status"]);
-                            if (done) done(nullptr);
-                        });
+              reread("gcode_move", done);
           });
+}
+
+void Session::reread(const char* object, CommandResult done) {
+    JsonDocument params;
+    params["objects"][object] = nullptr;
+    rpc_.call("printer.objects.query", params.as<JsonVariantConst>(),
+              [this, done = std::move(done)](JsonVariantConst result, const RpcError* error) {
+                  if (error == nullptr) apply(result["status"]);
+                  if (done) done(nullptr);
+              });
 }
 
 void Session::motors_off(CommandResult done) { gcode("M84", std::move(done)); }
@@ -376,7 +380,11 @@ void Session::set_output(const Output& output, double value, CommandResult done)
     }
 }
 
-void Session::run_macro(const std::string& name, CommandResult done) { gcode(name, std::move(done)); }
+void Session::run_macro(const std::string& name, CommandResult done) {
+    JsonDocument params;
+    params["script"] = name;
+    command("printer.gcode.script", params, std::move(done));
+}
 
 void Session::calibrate_mesh(CommandResult done) {
     gcode(all_homed(state_) ? "BED_MESH_CALIBRATE" : "G28\nBED_MESH_CALIBRATE", std::move(done));
@@ -387,6 +395,55 @@ void Session::load_mesh(const std::string& profile, CommandResult done) {
 }
 
 void Session::clear_mesh(CommandResult done) { gcode("BED_MESH_CLEAR", std::move(done)); }
+
+void Session::start_z_calibration(CommandResult done) {
+    constexpr double kTravelHeight = 10;
+    const ZCalibration& calibration = state_.z_calibration;
+    const Motion& motion = state_.motion;
+    const bool homed = all_homed(state_);
+    std::string script = homed ? "" : "G28\n";
+    std::array<double, 2> over_bed{};
+    for (std::size_t i = 0; i < 2; ++i) {
+        over_bed[i] = calibration.over_bed ? (*calibration.over_bed)[i]
+                                           : (motion.minimum[i].value_or(0) + motion.maximum[i].value_or(0)) / 2;
+    }
+    script += "SAVE_GCODE_STATE NAME=_alabaster_screen_move\nG90\n";
+    if (!homed || motion.position[2] < kTravelHeight) script += "G1 Z" + number(kTravelHeight) + " F600\n";
+    script += "G1 X" + number(over_bed[0]) + " Y" + number(over_bed[1]) +
+              " F6000\nRESTORE_GCODE_STATE NAME=_alabaster_screen_move\n";
+    gcode(script + calibration.command, [this, connection = connection_, done = std::move(done)](const RpcError* error) {
+        if (error != nullptr || connection != connection_) {
+            if (done) done(error);
+            return;
+        }
+        reread("manual_probe", done);
+    });
+}
+
+void Session::move_paper_test(double step, bool closer, CommandResult done) {
+    gcode("TESTZ Z=" + number(paper_distance(state_, step, closer)) + "\nM400",
+          [this, connection = connection_, done = std::move(done)](const RpcError* error) {
+              if (error != nullptr || connection != connection_) {
+                  if (done) done(error);
+                  return;
+              }
+              reread("manual_probe", done);
+          });
+}
+
+void Session::end_z_calibration(bool accept, CommandResult done) {
+    constexpr double kLift = 10;
+    gcode(accept ? "ACCEPT" : "ABORT", [this, connection = connection_, done = std::move(done)](const RpcError* error) {
+        if (error != nullptr || connection != connection_) {
+            if (done) done(error);
+            return;
+        }
+        // A manual mesh goes on to its next point, and is still active then. `jog` leaves that alone.
+        reread("manual_probe", [this, done](const RpcError*) { jog(Axis::Z, kLift, true, done); });
+    });
+}
+
+void Session::save_config(CommandResult done) { gcode("SAVE_CONFIG", std::move(done)); }
 
 void Session::browse(const std::string& path) {
     if (!browsing_ || folder_.path != path) folder_ = Folder{path, false, {}, {}};

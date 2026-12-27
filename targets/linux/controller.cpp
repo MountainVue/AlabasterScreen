@@ -192,8 +192,11 @@ void Controller::report(ui::Action action, const RpcError& error) {
     // A restart or an emergency stop takes the connection down with it.
     const bool lost = error.code == RpcClient::kConnectionLostCode || error.code == RpcClient::kNotSentCode;
     const bool expected = action == ui::Action::ConfirmEmergencyStop || action == ui::Action::FirmwareRestart ||
-                          action == ui::Action::RestartKlipper;
+                          action == ui::Action::RestartKlipper || action == ui::Action::SaveConfig;
     std::cerr << "command failed: " << error.message << "\n";
+    // Moonraker's answer to a script whose own last line restarted Klipper.
+    constexpr int kKlippyDisconnected = 503;
+    if (action == ui::Action::SaveConfig && error.code == kKlippyDisconnected) return;
     if (expected && error.code == RpcClient::kConnectionLostCode) return;
     show_notice(lost ? strings_(Text::CommandLost) : error.message.substr(0, error.message.find('\n')));
 }
@@ -260,13 +263,16 @@ void Controller::command(ui::Action action, int argument) {
     const PrinterState& state = session_.state();
     const bool active = has_active_job(state);
     const auto place = static_cast<std::size_t>(argument);
+    const bool testing = state.z_calibration.active;
+    const bool calibrating = testing || is_pending(Action::StartZCalibration);
+    const bool ending = is_pending(Action::AcceptZ) || is_pending(Action::AbortZ);
     // The screen draws these rules too. They are checked again here because a tap must never outrun them.
     switch (action) {
     case Action::Pause: session_.pause(track(action)); break;
     case Action::Resume: session_.resume(track(action)); break;
     case Action::ConfirmCancel: session_.cancel(track(action)); break;
     case Action::ConfirmStart:
-        if (const auto job = finished_job(state); job && !active) session_.start(job->filename, track(action));
+        if (const auto job = finished_job(state); job && !active && !calibrating) session_.start(job->filename, track(action));
         break;
     case Action::Preset:
         if (place < presets_.size()) {
@@ -287,13 +293,13 @@ void Controller::command(ui::Action action, int argument) {
         break;
     }
     case Action::HomeAxes: {
-        if (active) break;
+        if (active || calibrating) break;
         const auto axes = static_cast<ui::HomeAxes>(argument);
         session_.home(axes == ui::HomeAxes::XY ? "XY" : axes == ui::HomeAxes::Z ? "Z" : "", track(action, argument));
         break;
     }
     case Action::MotorsOff:
-        if (!active) session_.motors_off(track(action));
+        if (!active && !calibrating) session_.motors_off(track(action));
         break;
 
     case Action::LoadFilament:
@@ -366,7 +372,7 @@ void Controller::command(ui::Action action, int argument) {
     }
 
     case Action::PrintFile:
-        if (chosen_file() != nullptr && !active) session_.start(navigation_.choices.file, track(action));
+        if (chosen_file() != nullptr && !active && !calibrating) session_.start(navigation_.choices.file, track(action));
         break;
     case Action::ConfirmDeleteFile:
         if (chosen_file() != nullptr && !(active && state.filename == navigation_.choices.file)) {
@@ -375,6 +381,7 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::ConfirmRunMacro:
+        if (calibrating) break;
         for (std::size_t i = 0; i < state.macros.size(); ++i) {
             if (state.macros[i].name != navigation_.choices.macro) continue;
             session_.run_macro(state.macros[i].name, track(Action::RunMacro, static_cast<int>(i)));
@@ -383,14 +390,41 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::CalibrateMesh:
-        if (!active) session_.calibrate_mesh(track(action));
+        if (!active && !calibrating) session_.calibrate_mesh(track(action));
         break;
     case Action::LoadMesh:
-        if (active || !state.mesh) break;
+        if (active || calibrating || !state.mesh) break;
         if (argument < 0) {
             session_.clear_mesh(track(action, argument));
         } else if (place < state.mesh->profiles.size()) {
             session_.load_mesh(state.mesh->profiles[place], track(action, argument));
+        }
+        break;
+
+    case Action::StartZCalibration: {
+        const bool moving = std::any_of(pending_.begin(), pending_.end(), [](const ui::Command& c) {
+            return c.action == Action::Jog || c.action == Action::HomeAxes || c.action == Action::MotorsOff ||
+                   c.action == Action::CalibrateMesh || c.action == Action::RunMacro ||
+                   c.action == Action::LoadFilament || c.action == Action::UnloadFilament || c.action == Action::AcceptZ ||
+                   c.action == Action::AbortZ || c.action == Action::SaveConfig;
+        });
+        if (active || calibrating || moving || state.z_calibration.command.empty()) break;
+        session_.start_z_calibration(track(action));
+        break;
+    }
+    case Action::MovePaperTest:
+        if (!testing || ending || is_pending(Action::MovePaperTest)) break;
+        session_.move_paper_test(ui::kPaperSteps[navigation_.choices.paper_step], argument == 1, track(action, argument));
+        break;
+    case Action::AcceptZ:
+        if (testing && !ending && !is_pending(Action::MovePaperTest)) session_.end_z_calibration(true, track(action));
+        break;
+    case Action::AbortZ:
+        if (testing && !ending) session_.end_z_calibration(false, track(action));
+        break;
+    case Action::SaveConfig:
+        if (!active && !calibrating && !ending && state.config_pending && !is_pending(action)) {
+            session_.save_config(track(action));
         }
         break;
     default: break;

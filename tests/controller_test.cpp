@@ -358,3 +358,84 @@ TEST_CASE("the graph's settings take effect and are saved") {
     CHECK(saved.power);
     CHECK(saved.show == std::vector<std::string>{"extruder"});
 }
+
+namespace {
+
+void status(App& app, const std::string& json) {
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_status_update","params":[)" + json + ",1]}");
+    app.controller.tick(app.now);
+}
+
+} // namespace
+
+TEST_CASE("the paper test homes, moves over the bed and starts Klipper's calibration") {
+    App app;
+    app.equipped("standby", "");
+    app.controller.on_action(Action::StartZCalibration, 0);
+    CHECK(app.script() == "G28\nSAVE_GCODE_STATE NAME=_alabaster_screen_move\nG90\nG1 Z10 F600\nG1 X150 Y150 F6000\n"
+                          "RESTORE_GCODE_STATE NAME=_alabaster_screen_move\nPROBE_CALIBRATE");
+    app.controller.on_action(Action::StartZCalibration, 0);
+    app.controller.on_action(Action::HomeAxes, 0);
+    CHECK(app.transport.sent.size() == 1);
+}
+
+TEST_CASE("the paper test moves one step at a time, and slowly near the bed") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::MovePaperTest, 1);
+    app.controller.on_action(Action::AcceptZ, 0);
+    CHECK(app.transport.sent.empty());
+
+    status(app, R"({"manual_probe":{"is_active":true,"z_position":1.4}})");
+    app.controller.on_action(Action::MovePaperTest, 1);
+    CHECK(app.script() == "TESTZ Z=-0.4\nM400");
+    app.controller.on_action(Action::MovePaperTest, 1);
+    app.controller.on_action(Action::AcceptZ, 0);
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+    app.controller.on_action(Action::MovePaperTest, 1);
+    CHECK(app.transport.sent.size() == 2);
+    app.transport.respond("printer.objects.query", R"({"status":{"manual_probe":{"is_active":true,"z_position":1.0}}})");
+    app.controller.on_action(Action::MovePaperTest, 1);
+    CHECK(app.script() == "TESTZ Z=-0.1\nM400");
+}
+
+TEST_CASE("nothing else moves the printer during the paper test") {
+    App app;
+    app.equipped("standby");
+    status(app, R"({"manual_probe":{"is_active":true,"z_position":0.2}})");
+    app.controller.on_action(Action::RunMacro, 0);
+    for (Action action : {Action::Jog, Action::HomeAxes, Action::MotorsOff, Action::Extrude, Action::Retract,
+                          Action::LoadFilament, Action::ConfirmRunMacro, Action::CalibrateMesh, Action::LoadMesh,
+                          Action::ConfirmStart, Action::StartZCalibration, Action::SaveConfig}) {
+        app.controller.on_action(action, 0);
+    }
+    CHECK(app.transport.sent.empty());
+}
+
+TEST_CASE("accepting lifts the nozzle, and the result is saved when asked") {
+    App app;
+    app.equipped("standby");
+    status(app, R"({"manual_probe":{"is_active":true,"z_position":0.1}})");
+    app.controller.on_action(Action::SaveConfig, 0);
+    app.controller.on_action(Action::AcceptZ, 0);
+    CHECK(app.script() == "ACCEPT");
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+    app.transport.respond("printer.objects.query", R"({"status":{"manual_probe":{"is_active":false,"z_position":null}}})");
+    CHECK(app.script().find("G1 Z10 F600") != std::string::npos);
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+    app.transport.respond("printer.objects.query", R"({"status":{}})");
+    app.controller.on_action(Action::SaveConfig, 0);
+    CHECK(app.script() != "SAVE_CONFIG");
+    status(app, R"({"configfile":{"save_config_pending":true}})");
+    app.controller.on_action(Action::SaveConfig, 0);
+    CHECK(app.script() == "SAVE_CONFIG");
+}
+
+TEST_CASE("a print refuses the paper test and saving") {
+    App app;
+    app.equipped("paused");
+    status(app, R"({"configfile":{"save_config_pending":true}})");
+    app.controller.on_action(Action::StartZCalibration, 0);
+    app.controller.on_action(Action::SaveConfig, 0);
+    CHECK(app.transport.sent.empty());
+}

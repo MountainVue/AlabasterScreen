@@ -67,6 +67,7 @@ std::optional<ui::Action> parse_action(const char* value) {
     if (v == "resume") return ui::Action::Resume;
     if (v == "confirm_cancel") return ui::Action::ConfirmCancel;
     if (v == "firmware_restart") return ui::Action::FirmwareRestart;
+    if (v == "start_z") return ui::Action::StartZCalibration;
     if (v == "cooldown") return ui::Action::Cooldown;
     return std::nullopt;
 }
@@ -77,7 +78,7 @@ ui::Page parse_page(const std::string& value) {
         {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
-        {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings},
+        {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"z_offset", ui::Page::ZOffset},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;

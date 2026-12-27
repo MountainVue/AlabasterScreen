@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -115,6 +116,17 @@ struct BedMesh {
 /** Which command keeps the live Z offset; Klipper has at most one of them. */
 enum class ZOffsetHome { None, Probe, Endstop };
 
+/** The paper test: Klipper's manual probe, which finds where the nozzle meets the bed. */
+struct ZCalibration {
+    /** `PROBE_CALIBRATE` or `Z_ENDSTOP_CALIBRATE`; empty when the printer has neither. */
+    std::string command;
+    /** Where homing puts the probe over the bed; absent: the middle of the travel. */
+    std::optional<std::array<double, 2>> over_bed;
+    bool active = false;
+    /** The nozzle's height by the offset Klipper has now. */
+    std::optional<double> height;
+};
+
 /** A spool of filament in Spoolman. */
 struct Spool {
     int id = 0;
@@ -153,6 +165,11 @@ struct PrinterState {
     double flow_factor = 1;
     double z_offset = 0;
     ZOffsetHome z_offset_home = ZOffsetHome::None;
+    ZCalibration z_calibration;
+    /** Klipper's own commands that a macro has replaced, with the name each still answers to. */
+    std::map<std::string, std::string> renamed_commands;
+    /** Klipper has results that only `SAVE_CONFIG` writes to its configuration. */
+    bool config_pending = false;
     /** `min_extrude_temp`. Zero turns Klipper's own protection off. */
     double min_extrude_temperature = 170;
 
@@ -182,6 +199,9 @@ void apply_status(PrinterState& state, JsonObjectConst status);
 
 /** Reads limits, pin types and macro descriptions from a `configfile.settings` object. */
 void apply_settings(PrinterState& state, JsonObjectConst settings);
+
+/** `script` with every command that a macro has replaced called by the name Klipper's own still has. */
+std::string with_builtin_commands(const PrinterState& state, const std::string& script);
 
 FileMetadata parse_metadata(JsonObjectConst metadata);
 
@@ -218,6 +238,13 @@ bool can_jog(const PrinterState& state, Axis axis);
  * below the bed.
  */
 double jog_distance(const PrinterState& state, Axis axis, double step, bool forward);
+
+/**
+ * How far one press of the paper test moves the nozzle, negative towards the
+ * bed. The bed can be anywhere near 0 until the test is done, so the last
+ * millimetre goes in steps of at most 0.1.
+ */
+double paper_distance(const PrinterState& state, double step, bool closer);
 
 /**
  * The hotend temperature extruding needs: Klipper's limit, or its default when

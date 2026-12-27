@@ -78,6 +78,15 @@ enum class Action {
     /** Argument: 1 for the 3D view, 0 for the flat one. */
     ChooseMeshView,
 
+    StartZCalibration,
+    /** Argument: 1 towards the bed, 0 away from it. */
+    MovePaperTest,
+    /** Argument: a place in `kPaperSteps`. */
+    ChoosePaperStep,
+    AcceptZ,
+    AbortZ,
+    SaveConfig,
+
     /** Opens the list of languages under its button. */
     OpenLanguages,
     /** Argument: a place in `languages()`. */
@@ -124,6 +133,7 @@ enum class Page {
     MeshProfiles,
     /** The mesh over the whole screen. */
     MeshFullscreen,
+    ZOffset,
     Settings,
 };
 
@@ -135,6 +145,7 @@ enum class HomeAxes { All, XY, Z };
 enum class Dial { Speed, Flow, PartFan, ZOffset };
 
 inline constexpr std::array<double, 5> kJogSteps{0.1, 1, 10, 50, 100};
+inline constexpr std::array<double, 5> kPaperSteps{0.01, 0.05, 0.1, 1, 5};
 inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
 inline constexpr int kFileRows = 50;
 
@@ -152,6 +163,7 @@ struct Keypad {
 struct Choices {
     std::size_t jog_step = 2;
     std::size_t extrude_length = 2;
+    std::size_t paper_step = 3;
     FileOrder file_order = FileOrder::Newest;
     int file_rows = kFileRows;
     /** The path of the file whose details are open. */

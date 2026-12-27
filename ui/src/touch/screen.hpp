@@ -234,6 +234,10 @@ private:
     void mesh_views(const Rect& r);
     void mesh_profiles();
 
+    // ---- Z offset: z_offset.cpp ----
+    void z_offset();
+    void paper_test(const Rect& area);
+
     // ---- Settings: settings.cpp ----
     void settings();
 

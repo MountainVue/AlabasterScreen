@@ -416,6 +416,58 @@
       "en": "Z offset noted. Run SAVE_CONFIG after the print to keep it.",
       "nb": "Z-avstand notert. Kjør SAVE_CONFIG etter utskriften for å beholde den."
     },
+    "zCalibrating": {
+      "en": "Calibrating Z offset",
+      "nb": "Kalibrerer Z-avstand"
+    },
+    "paperClean": {
+      "en": "Clean the nozzle and take everything off the bed.",
+      "nb": "Rengjør dysen og fjern alt fra byggeplaten."
+    },
+    "paperStart": {
+      "en": "Press Start. The printer homes if it needs to and moves over the bed.",
+      "nb": "Trykk Start. Skriveren nullstiller ved behov og går over byggeplaten."
+    },
+    "paperLower": {
+      "en": "Lower the nozzle until a sheet of paper just drags, then accept.",
+      "nb": "Senk dysen til et papirark så vidt tar imot, og godta."
+    },
+    "startCalibration": {
+      "en": "Start",
+      "nb": "Start"
+    },
+    "findingBed": {
+      "en": "Homing and finding the bed",
+      "nb": "Nullstiller og finner byggeplaten"
+    },
+    "nozzleHeight": {
+      "en": "Nozzle height",
+      "nb": "Dysehøyde"
+    },
+    "paperHint": {
+      "en": "Slide a sheet of paper under the nozzle. Stop when it just drags.",
+      "nb": "Skyv et papirark under dysen. Stopp når det så vidt tar imot."
+    },
+    "paperCloser": {
+      "en": "Closer {length} mm",
+      "nb": "Nærmere {length} mm"
+    },
+    "paperAway": {
+      "en": "Away {length} mm",
+      "nb": "Unna {length} mm"
+    },
+    "acceptHeight": {
+      "en": "Accept",
+      "nb": "Godta"
+    },
+    "configPending": {
+      "en": "Klipper has unsaved results. Saving restarts it and turns the heaters off.",
+      "nb": "Klipper har ulagrede resultater. Lagring starter den på nytt og slår av varmen."
+    },
+    "saveAndRestart": {
+      "en": "Save and restart",
+      "nb": "Lagre og start på nytt"
+    },
     "automatic": {
       "en": "Automatic",
       "nb": "Automatisk"

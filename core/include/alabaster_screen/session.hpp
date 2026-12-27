@@ -91,11 +91,21 @@ public:
     void keep_z_offset(CommandResult done);
     /** `value` is 0-1; lights and switches are on above 0. */
     void set_output(const Output& output, double value, CommandResult done);
+    /** The only way to a macro: the user picked it. */
     void run_macro(const std::string& name, CommandResult done);
     /** Homes first when needed. */
     void calibrate_mesh(CommandResult done);
     void load_mesh(const std::string& profile, CommandResult done);
     void clear_mesh(CommandResult done);
+
+    /** Homes when needed, moves over the bed and starts the paper test. */
+    void start_z_calibration(CommandResult done);
+    /** One press of the paper test, see `paper_distance`. Answered once `state()` has the new height. */
+    void move_paper_test(double step, bool closer, CommandResult done);
+    /** Ends the paper test, keeping its result or not, and lifts the nozzle off the paper. */
+    void end_z_calibration(bool accept, CommandResult done);
+    /** Writes what Klipper has learnt to its configuration, and restarts it. */
+    void save_config(CommandResult done);
 
     /** Lists a folder below `gcodes`, and keeps the list current until another is asked for. */
     void browse(const std::string& path);
@@ -124,7 +134,10 @@ private:
     void apply(JsonObjectConst status);
     void set_availability(Availability availability);
     void klippy_state_changed();
+    /** Runs Klipper's own commands, never a macro that has replaced one. */
     void gcode(const std::string& script, CommandResult done);
+    /** Reads one of Klipper's objects again, ahead of its next report. */
+    void reread(const char* object, CommandResult done);
     void command(const char* method, CommandResult done);
     void command(const char* method, const JsonDocument& params, CommandResult done);
     void changed();

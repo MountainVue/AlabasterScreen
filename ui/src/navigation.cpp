@@ -22,6 +22,7 @@ Page parent(Page page) {
     case Page::Outputs:
     case Page::Macros:
     case Page::Settings:
+    case Page::ZOffset:
     case Page::BedMesh: return Page::More;
     case Page::MeshProfiles:
     case Page::MeshFullscreen: return Page::BedMesh;
@@ -71,6 +72,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::PrintFile:
     case Action::ConfirmEmergencyStop: go(navigation, Page::Home); return false;
     case Action::ChooseJogStep: navigation.choices.jog_step = static_cast<std::size_t>(argument); return true;
+    case Action::ChoosePaperStep: navigation.choices.paper_step = static_cast<std::size_t>(argument); return true;
     case Action::ChooseExtrudeLength:
         navigation.choices.extrude_length = static_cast<std::size_t>(argument);
         return true;

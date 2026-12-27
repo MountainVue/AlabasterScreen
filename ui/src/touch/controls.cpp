@@ -59,8 +59,10 @@ void Screen::segments(const Rect& r, const std::vector<std::string>& labels, std
 }
 
 bool Screen::moving() const {
+    if (s_.z_calibration.active) return true;
     for (Action action : {Action::HomeAxes, Action::MotorsOff, Action::LoadFilament, Action::UnloadFilament,
-                          Action::CalibrateMesh, Action::RunMacro}) {
+                          Action::CalibrateMesh, Action::RunMacro, Action::StartZCalibration, Action::AcceptZ,
+                          Action::AbortZ, Action::SaveConfig}) {
         if (view_.is_pending(action)) return true;
     }
     return false;
@@ -371,7 +373,8 @@ void Screen::macros() {
     p_.begin_scroll(area, "macros");
     for (std::size_t i = 0; i < s_.macros.size(); ++i) {
         const std::vector<Rect> row = cells(area.x, area.y + static_cast<int>(i / 3) * (80 + kGap), area.w, 80, {1, 1, 1});
-        button(row[i % 3], {s_.macros[i].label, {Action::RunMacro, static_cast<int>(i)}, nullptr, ButtonKind::Neutral, live_});
+        button(row[i % 3], {s_.macros[i].label, {Action::RunMacro, static_cast<int>(i)}, nullptr, ButtonKind::Neutral,
+                           live_ && !s_.z_calibration.active && !view_.is_pending(Action::StartZCalibration)});
     }
     p_.end_scroll();
 }

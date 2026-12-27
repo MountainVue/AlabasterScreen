@@ -64,6 +64,12 @@ std::string lower(std::string_view text) {
     return result;
 }
 
+std::string upper(std::string_view text) {
+    std::string result(text);
+    for (char& c : result) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return result;
+}
+
 /** "temperature_sensor raspberry_pi" and "gcode_macro RASPBERRY_PI" both read "Raspberry Pi". */
 std::string display_label(std::string_view object) {
     std::string name = lower(object.substr(object.find(' ') + 1));
@@ -246,6 +252,16 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
         apply_axes(state.motion.toolhead, move["position"]);
         apply_axes(state.motion.position, move["gcode_position"]);
     }
+    if (JsonObjectConst probe = status["manual_probe"]; !probe.isNull()) {
+        if (probe["is_active"].is<bool>()) state.z_calibration.active = probe["is_active"];
+        if (!probe["z_position"].isUnbound()) {
+            JsonVariantConst height = probe["z_position"];
+            state.z_calibration.height = height.is<double>() ? std::optional(height.as<double>()) : std::nullopt;
+        }
+    }
+    if (JsonVariantConst pending = status["configfile"]["save_config_pending"]; pending.is<bool>()) {
+        state.config_pending = pending;
+    }
     for (JsonPairConst entry : status) {
         const std::string_view object = entry.key().c_str();
         if (is_sensor(object)) apply_sensor(state.sensors, object, entry.value());
@@ -256,6 +272,20 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
             state.klippy_message = webhooks["state_message"].as<const char*>();
         }
     }
+}
+
+std::string with_builtin_commands(const PrinterState& state, const std::string& script) {
+    std::string result;
+    for (std::size_t start = 0; start <= script.size();) {
+        const std::size_t end = std::min(script.find('\n', start), script.size());
+        const std::string line = script.substr(start, end - start);
+        const std::string command = line.substr(0, line.find(' '));
+        const auto renamed = state.renamed_commands.find(command);
+        if (start > 0) result += '\n';
+        result += (renamed == state.renamed_commands.end() ? command : renamed->second) + line.substr(command.size());
+        start = end + 1;
+    }
+    return result;
 }
 
 FileMetadata parse_metadata(JsonObjectConst metadata) {
@@ -303,13 +333,35 @@ void apply_settings(PrinterState& state, JsonObjectConst settings) {
     limit(state.bed, "heater_bed");
     assign_if_number(state.min_extrude_temperature, settings["extruder"]["min_extrude_temp"]);
 
-    state.z_offset_home = settings["stepper_z"]["position_endstop"].is<double>() ||
-                                  settings["printer"]["kinematics"] == "delta"
-                              ? ZOffsetHome::Endstop
-                              : ZOffsetHome::None;
+    const bool endstop =
+        settings["stepper_z"]["position_endstop"].is<double>() || settings["printer"]["kinematics"] == "delta";
+    state.z_offset_home = endstop ? ZOffsetHome::Endstop : ZOffsetHome::None;
     for (const char* probe : {"probe", "bltouch", "smart_effector", "dockable_probe", "beacon", "cartographer", "scanner",
                               "probe_eddy_current", "load_cell_probe"}) {
-        if (!settings[probe].isNull()) state.z_offset_home = ZOffsetHome::Probe;
+        // A probe next to an endstop measures the mesh; the endstop still decides where Z is 0.
+        if (!endstop && !settings[probe].isNull()) state.z_offset_home = ZOffsetHome::Probe;
+    }
+
+    ZCalibration& calibration = state.z_calibration;
+    calibration.command = endstop ? "Z_ENDSTOP_CALIBRATE" : "";
+    calibration.over_bed.reset();
+    for (const char* probe : {"probe", "bltouch", "smart_effector", "dockable_probe"}) {
+        if (endstop || settings[probe].isNull()) continue;
+        calibration.command = "PROBE_CALIBRATE";
+        JsonVariantConst home = settings["safe_z_home"]["home_xy_position"];
+        if (home[0].is<double>() && home[1].is<double>()) {
+            calibration.over_bed = {home[0].as<double>(), home[1].as<double>()};
+        }
+    }
+
+    state.renamed_commands.clear();
+    for (JsonPairConst section : settings) {
+        constexpr std::string_view kMacro = "gcode_macro ";
+        const std::string_view name = section.key().c_str();
+        const std::string renamed = section.value()["rename_existing"] | "";
+        if (starts_with(name, kMacro) && !renamed.empty()) {
+            state.renamed_commands[upper(name.substr(kMacro.size()))] = upper(renamed);
+        }
     }
 
     // Klipper lists the settings under lower-case names.
@@ -425,7 +477,8 @@ bool all_homed(const PrinterState& state) {
 }
 
 bool can_jog(const PrinterState& state, Axis axis) {
-    return state.job != JobState::Printing && state.job != JobState::Unknown && state.motion.homed[index(axis)];
+    return state.job != JobState::Printing && state.job != JobState::Unknown && !state.z_calibration.active &&
+           state.motion.homed[index(axis)];
 }
 
 double jog_distance(const PrinterState& state, Axis axis, double step, bool forward) {
@@ -442,6 +495,15 @@ double jog_distance(const PrinterState& state, Axis axis, double step, bool forw
     return forward ? distance : -distance;
 }
 
+double paper_distance(const PrinterState& state, double step, bool closer) {
+    constexpr double kNearBed = 1;
+    constexpr double kFineStep = 0.1;
+    if (!closer) return step;
+    if (step <= kFineStep) return -step;
+    const double room = state.z_calibration.height.value_or(0) - kNearBed;
+    return -std::clamp(std::floor(room * 100 + 1e-3) / 100, kFineStep, step);
+}
+
 double extrude_floor(const PrinterState& state) {
     constexpr double kKlipperDefault = 170;
     return state.min_extrude_temperature > 0 ? state.min_extrude_temperature : kKlipperDefault;
@@ -452,7 +514,8 @@ bool hot_enough(const PrinterState& state) {
 }
 
 bool can_extrude(const PrinterState& state) {
-    return state.job != JobState::Printing && state.job != JobState::Unknown && hot_enough(state);
+    return state.job != JobState::Printing && state.job != JobState::Unknown && !state.z_calibration.active &&
+           hot_enough(state);
 }
 
 double progress(const PrinterState& state) {

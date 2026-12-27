@@ -107,6 +107,14 @@ and when its command is sent:
   and changing the mesh also wait while a print is paused.
 - An axis moves only when homed, within its travel, and Z not below 0.
 - Extruding needs the printer's `min_extrude_temp`, or 170° where that is 0.
+- While the nozzle is calibrated against a sheet of paper nothing else moves the
+  printer, one step is sent at a time, and below 1 mm a step down is at most
+  0.1 mm.
+
+G-code from the screen uses Klipper's built-in commands. Where a macro has
+replaced one with `rename_existing`, `Session` calls the renamed original. The
+exceptions are the macros the user runs from Macros, Load and Unload on
+Filament, and pause, resume and cancel, which Moonraker runs.
 
 Speed, flow, fans and Z offset can be pressed faster than Klipper answers. The
 controller adds the presses up, keeps one command on its way, and sends only the
@@ -202,5 +210,5 @@ converted by `tools/gen_touch_icons.mjs`.
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Tune, Outputs, Macros, Bed
-   mesh and Settings. **Done; to be validated on a real printer.**
+   mesh, Z offset and Settings. **Done; to be validated on a real printer.**
 4. The other tiles under More, which have no design yet.

@@ -6,7 +6,7 @@ controls you reach for. The companion to
 language and its translations.
 
 > Early development. Home, Heat, Move, Filament, Files and Tune work, and under
-> More: outputs, macros, bed mesh and settings. The other tiles under More are drawn but
+> More: outputs, macros, bed mesh, Z offset and settings. The other tiles under More are drawn but
 > not built yet.
 
 ## What you need

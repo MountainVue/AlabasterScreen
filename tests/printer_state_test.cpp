@@ -154,3 +154,41 @@ TEST_CASE("outputs and macros come from the printer's objects") {
     CHECK(state.outputs[1].value == doctest::Approx(0.5));
     CHECK(state.outputs[2].value == doctest::Approx(0.8));
 }
+
+TEST_CASE("the paper test uses what decides where Z is 0") {
+    PrinterState state;
+    JsonDocument doc;
+    const auto read = [&](const char* json) {
+        deserializeJson(doc, json);
+        apply_settings(state, doc.as<JsonObjectConst>());
+        return state.z_calibration.command;
+    };
+    CHECK(read(R"({"probe":{},"stepper_z":{"position_endstop":-0.5}})") == "Z_ENDSTOP_CALIBRATE");
+    CHECK(state.z_offset_home == ZOffsetHome::Endstop);
+    CHECK(read(R"({"probe":{},"safe_z_home":{"home_xy_position":[150,100]}})") ==
+          "PROBE_CALIBRATE");
+    CHECK(state.z_calibration.over_bed == std::array<double, 2>{150, 100});
+    CHECK(read(R"({"beacon":{}})").empty());
+}
+
+TEST_CASE("a paper test step is cut short above the bed, but never upwards") {
+    PrinterState state;
+    CHECK(paper_distance(state, 5, true) == doctest::Approx(-0.1));
+    state.z_calibration.height = 6.4;
+    CHECK(paper_distance(state, 5, true) == doctest::Approx(-5));
+    state.z_calibration.height = 3;
+    CHECK(paper_distance(state, 5, true) == doctest::Approx(-2));
+    state.z_calibration.height = -0.3;
+    CHECK(paper_distance(state, 1, true) == doctest::Approx(-0.1));
+    CHECK(paper_distance(state, 0.01, true) == doctest::Approx(-0.01));
+    CHECK(paper_distance(state, 5, false) == doctest::Approx(5));
+}
+
+TEST_CASE("a macro that replaced a command is passed over for Klipper's own") {
+    PrinterState state;
+    JsonDocument doc;
+    deserializeJson(doc, R"({"gcode_macro probe_calibrate":{"rename_existing":"Probe_Calibrate_Base"},
+                             "gcode_macro m84":{"rename_existing":"M84.1"},"gcode_macro park":{}})");
+    apply_settings(state, doc.as<JsonObjectConst>());
+    CHECK(with_builtin_commands(state, "G28 X\nPROBE_CALIBRATE\nM84 X") == "G28 X\nPROBE_CALIBRATE_BASE\nM84.1 X");
+}

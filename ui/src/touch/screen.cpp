@@ -48,6 +48,7 @@ void Screen::page() {
     case Page::MeshFullscreen: return mesh();
     case Page::MeshProfiles: return mesh_profiles();
     case Page::Settings: return settings();
+    case Page::ZOffset: return z_offset();
     }
 }
 
@@ -245,6 +246,7 @@ Screen::Status Screen::status(bool known) const {
     case Availability::KlipperError: return {kVermillion, t_(Text::KlipperError)};
     case Availability::Ready: break;
     }
+    if (known && s_.z_calibration.active) return {kOrange, t_(Text::ZCalibrating)};
     if (!known || !has_active_job(s_)) return {kGreen, t_(Text::Ready)};
     const bool paused = s_.job == JobState::Paused;
     const std::string label = t_(paused ? Text::Paused : Text::Printing);
