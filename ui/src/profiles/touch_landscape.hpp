@@ -28,6 +28,8 @@ public:
     static std::unique_ptr<Profile> create();
 
     void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) override;
+    ~TouchLandscapeProfile() override;
+    void show_startup() override;
     void show(const ScreenView& view) override;
     DisplayInfo camera_size() const override;
     void show_build(const BuildLog& log) override;
@@ -38,6 +40,7 @@ private:
     const lv_image_dsc_t* camera_picture(const ScreenView& view);
     const MeshPicture* mesh_picture(const PrinterState& state, int width, int height);
 
+    lv_obj_t* startup_ = nullptr;
     lv_obj_t* screen_ = nullptr;
     const Strings* strings_ = nullptr;
     std::unique_ptr<Painter> painter_;

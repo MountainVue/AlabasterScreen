@@ -190,7 +190,7 @@ const nets=[['Verksted',4,'password'],['Verksted 5G',3,'password'],['Hytta',2,'p
 const fresh=()=>({scr:'home',camera:'on',job:'idle',overlay:null,step:'10',fil:'25',speed:100,flow:100,fan:40,beep:50,z:-0.035,heat:'Hotend',material:null,pad:'',view:'2D',
  tgt:{Hotend:0,Bed:0},homed:true,lost:false,notice:'',spool:0,order:'Newest first',macro:'',profile:'default',
  checking:null,installing:'',update:'',restart:'',lowPower:false,cal:null,height:6.4,paper:'1',unsaved:false,
- lang:'English',langOpen:false,menu:false,adding:false,name:'',invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
+ lang:'English',langOpen:false,menu:false,adding:false,name:'',startup:true,invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
  kb:'abc',line:'',pass:'',wrong:false,net:'Verksted',known:['Verksted','Hytta'],ssid:'',joining:'',scanning:false,wired:false,manager:true,
  dev:'',relays:{Printer:'on','Chamber Light':'on','Air Filter':'off','Dry Box':'off'},turning:'',down:false,reach:false,log:[...said],
  presets:{PLA:[210,60],PETG:[240,80],ABS:[250,100]}})
@@ -321,7 +321,7 @@ zoffset(){
 settings(){
  const tg=(key,name,on,icon='',c='mut')=>`<button class="row" data-tg="${key}">${icon?`<span class="${c}" style="display:flex">${I(icon)}</span>`:''}<span class="t">${name}</span><span class="tog sp" role="switch" aria-checked="${on}"></span></button>`
  const ctl=(name,x)=>`<div class="row ctl"><span class="t">${name}</span><span class="sp">${x}</span></div>`
- return sub('Settings',`<div class="set" data-keep="1"><h3>General</h3><div class="card">${ctl('Language',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-lang="open">${S.lang}${I('down')}</button>`)}${ctl('Picture','<button class="b" style="width:240px;min-height:52px" data-flip="1">Turn 180°</button>')}</div>
+ return sub('Settings',`<div class="set" data-keep="1"><h3>General</h3><div class="card">${ctl('Language',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-lang="open">${S.lang}${I('down')}</button>`)}${ctl('Picture','<button class="b" style="width:240px;min-height:52px" data-flip="1">Turn 180°</button>')}${tg('startup','Startup animation',S.startup)}</div>
  ${S.langOpen?`<div class="list">${['English','Norsk'].map(l=>`<button data-lang="${l}">${l}${l===S.lang?`<span class="ok" style="display:flex">${I('check')}</span>`:''}</button>`).join('')}</div>`:''}
  <h3>Move</h3><div class="card">${tg('invert','Invert Z direction',S.invert)}</div>
  <h3>Material presets</h3><div class="card">${Object.entries(S.presets).map(([n,t],_,all)=>ctl(n,`<span class="fx">${['Hotend','Bed'].map((h,i)=>`<button class="b" style="width:170px;min-height:52px" data-pad="${h}" data-material="${n}">${t[i]===null?`${h} not set`:`${h} ${degrees(t[i])}`}</button>`).join('')}<button class="b" style="width:56px;min-height:52px" data-remove="${n}" aria-label="Delete ${n}" ${all.length>1?'':'disabled'}>${I('trash')}</button></span>`)).join('')}<button class="row" data-key="new">${I('add')}<span class="t">Add preset</span></button></div>

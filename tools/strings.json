@@ -184,6 +184,10 @@
       "en": "Turn 180°",
       "nb": "Snu 180°"
     },
+    "startupAnimation": {
+      "en": "Startup animation",
+      "nb": "Oppstartsanimasjon"
+    },
     "invertZ": {
       "en": "Invert Z direction",
       "nb": "Snu Z-retningen"

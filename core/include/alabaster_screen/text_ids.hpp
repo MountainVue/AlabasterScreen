@@ -109,6 +109,7 @@ enum class Text : std::uint16_t {
     Language,
     Picture,
     FlipScreen,
+    StartupAnimation,
     InvertZ,
     MaterialPresets,
     AddPreset,

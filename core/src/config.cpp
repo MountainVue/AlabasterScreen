@@ -145,6 +145,8 @@ Config parse_config(std::string_view text) {
                 config.language = std::string(value);
             } else if (key == "screen") {
                 config.screen = value.empty() ? "auto" : lower(value);
+            } else if (key == "startup_animation") {
+                boolean([&](bool v) { config.startup_animation = v; });
             } else if (key == "invert_z") {
                 boolean([&](bool v) { config.invert_z = v; });
             } else if (key == "mesh_view") {

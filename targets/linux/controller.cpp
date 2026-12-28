@@ -179,6 +179,14 @@ bool Controller::change_setting(ui::Action action, int argument) {
         settings_.rotate(rotation);
         break;
     }
+    case ui::Action::ToggleStartupAnimation: {
+        const bool enabled = !settings_.startup_animation;
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "startup_animation", enabled ? "true" : "false");
+        });
+        if (saved) settings_.startup_animation = enabled;
+        break;
+    }
     case ui::Action::ToggleInvertZ: {
         const bool invert = !settings_.invert_z;
         saved = settings_.save(
@@ -860,6 +868,7 @@ void Controller::show(std::time_t now) {
     view.pending = pending_;
     view.choices = navigation_.choices;
     view.invert_z = settings_.invert_z;
+    view.startup_animation = settings_.startup_animation;
     view.graph = settings_.graph;
     view.mesh_3d = settings_.mesh_3d;
     view.folder = &session_.folder();

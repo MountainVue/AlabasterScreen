@@ -323,6 +323,7 @@ int main(int argc, char** argv) {
                 view.graph.show->push_back(name.as<std::string>());
             }
         }
+        view.startup_animation = fixture["startup_animation"] | true;
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";

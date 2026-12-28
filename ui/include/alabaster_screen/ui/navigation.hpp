@@ -93,6 +93,7 @@ enum class Action {
     /** Argument: a place in `languages()`. */
     ChooseLanguage,
     FlipScreen,
+    ToggleStartupAnimation,
     ToggleInvertZ,
     /** Opens the keypad. Argument: 2 x the place of the preset, plus its `HeaterId`. */
     EditPreset,

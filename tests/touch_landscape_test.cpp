@@ -72,6 +72,13 @@ public:
         return buffer_;
     }
 
+    void startup() { profile_->show_startup(); }
+    void advance(std::uint32_t ms) {
+        now_ += ms;
+        lv_timer_handler();
+        lv_refr_now(display_);
+    }
+
     void press(int x, int y) { finger(x, y, true); }
     void drag(int x, int y) { finger(x, y, true); }
     void release() { finger(point_.x, point_.y, false); }
@@ -563,6 +570,63 @@ TEST_CASE("inverting Z swaps the paper test's buttons") {
         screen.tap(660, 284);
         CHECK(screen.taps == Taps{{Action::MovePaperTest, invert}, {Action::MovePaperTest, !invert}});
     }
+}
+
+TEST_CASE("the startup logo builds, moves left, reveals the name and yields to Home") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    const auto home = screen.pixels();
+    screen.startup();
+    screen.advance(660);
+    const auto mark = screen.pixels();
+    // The yellow stripe sits at the bottom of the printer, initially centered.
+    const auto yellow = [](const auto& pixels, int x) {
+        const int i = (316 * kWidth + x) * 4;
+        return pixels[i] < 100 && pixels[i + 1] > 200 && pixels[i + 2] > 200;
+    };
+    CHECK(yellow(mark, 400));
+    screen.advance(960);
+    const auto name = screen.pixels();
+    CHECK_FALSE(yellow(name, 400));
+    CHECK(yellow(name, 175));
+    screen.advance(300);
+    CHECK(screen.pixels() == name);
+    screen.advance(240);
+    const auto fade = screen.pixels();
+    CHECK(fade != name);
+    CHECK(fade != home);
+    screen.advance(160);
+    CHECK(screen.pixels() == home);
+}
+
+TEST_CASE("a startup tap is consumed and an active print or shutdown dismisses the logo") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    const auto home = screen.pixels();
+    screen.startup();
+    screen.show();
+    screen.tap(kStopButton.x, kStopButton.y);
+    CHECK(screen.taps.empty());
+    CHECK(screen.pixels() == home);
+    screen.state.job = JobState::Printing;
+    const auto printing = screen.pixels();
+    screen.startup();
+    CHECK(screen.pixels() == printing);
+    screen.state.job = JobState::Standby;
+    screen.view.availability = Availability::KlipperShutdown;
+    const auto shutdown = screen.pixels();
+    screen.startup();
+    CHECK(screen.pixels() == shutdown);
+}
+
+TEST_CASE("General offers the startup animation switch") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    const auto enabled = screen.pixels();
+    screen.tap(700, 340);
+    CHECK(screen.taps == Taps{{Action::ToggleStartupAnimation, 0}});
+    screen.view.startup_animation = false;
+    CHECK(screen.pixels() != enabled);
 }
 
 TEST_CASE("the language list opens under its button and closes when anything else is touched") {

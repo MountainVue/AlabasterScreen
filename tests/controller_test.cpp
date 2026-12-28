@@ -380,6 +380,26 @@ TEST_CASE("files are listed, opened, printed and deleted by name") {
     CHECK(app.transport.last("printer.print.start")["params"]["filename"] == "sub/in.gcode");
 }
 
+TEST_CASE("the startup animation is on by default and only changes after a successful save") {
+    App app;
+    app.equipped("standby");
+    CHECK(parse_config("").startup_animation);
+    app.controller.on_action(Action::ToggleStartupAnimation, 0);
+    app.controller.tick(app.now);
+    CHECK_FALSE(app.profile.view.startup_animation);
+    CHECK_FALSE(parse_config(app.file).startup_animation);
+    app.writable = false;
+    app.controller.on_action(Action::ToggleStartupAnimation, 0);
+    app.controller.tick(app.now);
+    CHECK_FALSE(app.profile.view.startup_animation);
+    CHECK_FALSE(app.profile.view.notice.empty());
+    app.writable = true;
+    app.controller.on_action(Action::ToggleStartupAnimation, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.startup_animation);
+    CHECK(parse_config(app.file).startup_animation);
+}
+
 TEST_CASE("settings take effect and are saved together") {
     App app;
     app.equipped("standby");

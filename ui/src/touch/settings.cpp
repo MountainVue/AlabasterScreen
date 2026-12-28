@@ -47,7 +47,7 @@ void Screen::settings() {
         return static_cast<std::size_t>(std::find(values.begin(), values.end(), value) - values.begin());
     };
 
-    group(t_(Text::General), 2 * kControlRow);
+    group(t_(Text::General), 2 * kControlRow + kSwitchRow);
     const Rect language = control(row(kControlRow), t_(Text::Language), kLanguageWidth);
     button(language, {"", {Action::OpenLanguages}});
     p_.text(language.x + kInset, language.y + language.h / 2, t_(Text::LanguageName), kControl);
@@ -55,6 +55,10 @@ void Screen::settings() {
     divider();
     const Rect picture = control(row(kControlRow), t_(Text::Picture), kLanguageWidth);
     button(picture, {t_(Text::FlipScreen), {Action::FlipScreen}});
+    divider();
+    const Rect startup = row(kSwitchRow, Command{Action::ToggleStartupAnimation});
+    p_.text(startup.x + kInset, startup.y + startup.h / 2, t_(Text::StartupAnimation), kTitle);
+    toggle(startup.right() - 71, startup.y + startup.h / 2, view_.startup_animation);
 
     group(t_(Text::Move), kSwitchRow);
     const Rect invert = row(kSwitchRow, Command{Action::ToggleInvertZ});

@@ -279,6 +279,7 @@ int main(int argc, char** argv) {
     app::Settings settings;
     settings.rotation = config.rotation;
     settings.invert_z = config.invert_z;
+    settings.startup_animation = config.startup_animation;
     settings.graph = config.graph;
     settings.mesh_3d = config.mesh_3d;
     settings.save = [&](const app::Settings::Edit& edit) {
@@ -300,6 +301,7 @@ int main(int argc, char** argv) {
     profile->attach(lv_display_get_screen_active(screen.display), strings,
                     [&](ui::Action tapped, int argument) { controller.on_action(tapped, argument); });
 
+    if (live && config.startup_animation) profile->show_startup();
     const std::time_t started = std::time(nullptr);
     while (!g_quit && (live || std::time(nullptr) - started < options.seconds)) {
         socket.service();

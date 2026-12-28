@@ -90,6 +90,9 @@ the script again if you installed AlabasterScreen before this page existed.
 
 ## Settings
 
+To skip the logo on launch, turn off **More > Settings > General > Startup animation**.
+The change applies on the next launch.
+
 More > Settings has the language, turning the picture 180°, inverting the Z
 direction for a printer whose bed moves, your material presets, which you can
 add, change and delete, what the graph on Heat draws: its lines, time span and scale, and

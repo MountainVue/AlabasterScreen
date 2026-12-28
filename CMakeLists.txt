@@ -76,6 +76,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/mesh.cpp
   ui/src/touch/more.cpp
   ui/src/touch/settings.cpp
+  ui/src/touch/startup.cpp
   ui/src/touch/system.cpp
   ui/src/touch/updates.cpp
   ui/src/touch/z_offset.cpp

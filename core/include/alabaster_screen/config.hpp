@@ -43,6 +43,7 @@ struct Config {
     int rotation = 0;
     /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
     bool invert_z = false;
+    bool startup_animation = true;
     /** The bed mesh as a surface instead of a flat map. */
     bool mesh_3d = false;
     GraphOptions graph;

@@ -72,6 +72,7 @@ struct ScreenView {
     Choices choices;
     /** See `Config::invert_z`. */
     bool invert_z = false;
+    bool startup_animation = true;
     GraphOptions graph;
     /** See `Config::mesh_3d`. */
     bool mesh_3d = false;
@@ -129,6 +130,7 @@ class Profile {
 public:
     virtual ~Profile() = default;
     virtual void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) = 0;
+    virtual void show_startup() {}
     virtual void show(const ScreenView& view) = 0;
     /** The room for a camera's picture. A picture that fits it is drawn as it is. */
     virtual DisplayInfo camera_size() const { return {}; }
