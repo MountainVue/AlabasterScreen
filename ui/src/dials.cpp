@@ -47,6 +47,10 @@ std::string row_picture_key(const GcodeFile& file) {
     return beside(file.path, file.metadata.small_thumbnail) + "?" + std::to_string(file.modified);
 }
 
+std::string limit_key(Limit limit) { return "limit " + std::to_string(static_cast<int>(limit)); }
+
+std::string shaper_key(std::size_t axis) { return "shaper " + std::to_string(axis); }
+
 std::string card_picture_key(const GcodeFile& file) {
     return beside(file.path, file.metadata.thumbnail) + "?" + std::to_string(file.modified);
 }

@@ -66,7 +66,7 @@ const ConsoleLine* ConsoleLog::find(int id) const {
 }
 
 bool can_send_gcode(const PrinterState& state) {
-    return state.job != JobState::Unknown && !has_active_job(state) && !state.z_calibration.active;
+    return is_free(state);
 }
 
 } // namespace alabaster_screen

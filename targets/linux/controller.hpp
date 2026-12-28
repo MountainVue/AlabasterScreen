@@ -103,6 +103,8 @@ private:
     void update_network();
     void report_join(JoinResult result);
     void drop_stale_dialogs();
+    void leave_missing_page();
+    void set_limit(Limit limit, double value);
     void update_thumbnail();
     std::optional<int> active_preset() const;
     void show(std::time_t now);

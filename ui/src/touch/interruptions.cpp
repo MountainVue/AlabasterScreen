@@ -26,11 +26,38 @@ void Screen::dialog() {
         break;
     case Overlay::ConfirmStart: {
         const std::optional<LastJob> last = finished_job(s_);
-        if (has_active_job(s_) || !last) return;
+        if (!is_idle() || !last) return;
         title = t_(Text::ConfirmStartTitle);
         detail = display_name(last->filename);
         keep = {t_(Text::Back), {Action::Back}};
         confirm = {t_(Text::PrintAgain), {Action::ConfirmStart}, &icon_play_24, ButtonKind::Primary};
+        break;
+    }
+    case Overlay::ConfirmRepeatPastPrint:
+    case Overlay::ConfirmRemovePastPrint: {
+        const PastPrint* print = view_.history ? view_.history->find(view_.choices.past_print) : nullptr;
+        if (print == nullptr) return;
+        keep = {t_(Text::Back), {Action::Back}};
+        if (view_.overlay == Overlay::ConfirmRemovePastPrint) {
+            title = t_(Text::RemovePrintTitle);
+            detail = format(t_(Text::RemovePrintDetail), {{"name", display_name(print->filename)}});
+            confirm = {t_(Text::Remove), {Action::ConfirmRemovePastPrint}, &icon_trash_24, ButtonKind::Critical};
+            break;
+        }
+        if (!print->file_exists || !is_idle()) return;
+        title = t_(Text::ConfirmStartTitle);
+        detail = display_name(print->filename);
+        confirm = {t_(Text::PrintAgain), {Action::ConfirmRepeatPastPrint}, &icon_play_24, ButtonKind::Primary};
+        break;
+    }
+    case Overlay::ConfirmMeasureShaper: {
+        const ShaperAxes axes = view_.choices.measure_axes;
+        if (!s_.shaper.can_measure || !is_idle()) return;
+        title = axes == ShaperAxes::Both ? std::string(t_(Text::MeasureBothTitle))
+                                         : format(t_(Text::MeasureAxisTitle), {{"axis", axes == ShaperAxes::X ? "X" : "Y"}});
+        detail = t_(Text::MeasureDetail);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::Measure), {Action::ConfirmMeasureShaper}, &icon_chart_bars_24, ButtonKind::Primary};
         break;
     }
     case Overlay::ConfirmDeleteFile:

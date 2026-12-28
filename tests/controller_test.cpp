@@ -509,7 +509,7 @@ TEST_CASE("nothing else moves the printer during the paper test") {
     app.controller.on_action(Action::RunMacro, 0);
     for (Action action : {Action::Jog, Action::HomeAxes, Action::MotorsOff, Action::Extrude, Action::Retract,
                           Action::LoadFilament, Action::ConfirmRunMacro, Action::CalibrateMesh, Action::LoadMesh,
-                          Action::ConfirmStart, Action::StartZCalibration, Action::SaveConfig}) {
+                          Action::ConfirmStart, Action::ConfirmRepeatPastPrint, Action::StartZCalibration, Action::SaveConfig}) {
         app.controller.on_action(action, 0);
     }
     CHECK(app.transport.sent.empty());
@@ -670,7 +670,7 @@ TEST_CASE("an update never meets a print, a paper test or a move") {
     REQUIRE(ask(app));
     app.transport.sent.clear();
     for (Action action : {Action::Jog, Action::HomeAxes, Action::Extrude, Action::LoadFilament, Action::ConfirmRunMacro,
-                          Action::CalibrateMesh, Action::StartZCalibration, Action::ConfirmStart, Action::PrintFile}) {
+                          Action::CalibrateMesh, Action::StartZCalibration, Action::ConfirmStart, Action::ConfirmRepeatPastPrint, Action::PrintFile}) {
         app.controller.on_action(action, 0);
     }
     CHECK(app.transport.sent.empty());
@@ -1016,4 +1016,268 @@ TEST_CASE("the result of a print stays on Home until it is closed, also after a 
         app.controller.tick(app.now);
         CHECK_FALSE(app.profile.view.open_result);
     }
+}
+
+namespace {
+/** Klipper with every page's section, homed, and with one past print. */
+void calibratable(App& app, const char* job = "standby", const char* homed = "xyz") {
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_ready"})");
+    app.transport.respond("printer.objects.list",
+                          R"({"objects":["screws_tilt_adjust","bed_screws","gcode_macro LOAD_FILAMENT","gcode_macro PARK","bed_mesh"]})");
+    app.transport.respond("printer.objects.query", R"({"status":{"configfile":{"settings":{"probe":{},
+        "screws_tilt_adjust":{"screw1":[30,30],"screw2":[300,30]},"bed_screws":{"screw1":[30,30],"screw2":[300,30]},
+        "input_shaper":{"shaper_type_x":"mzv","shaper_freq_x":50},"resonance_tester":{},
+        "printer":{"max_velocity":300,"max_accel":3000}}}}})");
+    app.transport.respond("printer.objects.subscribe", std::string(R"({"status":{"webhooks":{"state":"ready"},
+        "print_stats":{"state":")") + job + R"(","filename":"a.gcode"},"extruder":{"temperature":240,"target":240},
+        "toolhead":{"homed_axes":")" + homed + R"(","axis_minimum":[0,0,-2,0],"axis_maximum":[300,300,300,0],
+                    "max_velocity":300,"max_accel":5000},
+        "gcode_move":{"speed_factor":1,"extrude_factor":1,"homing_origin":[0,0,0,0],
+                      "position":[100,100,5,0],"gcode_position":[100,100,5,0]},
+        "bed_mesh":{"profile_name":"","probed_matrix":[[]],"profiles":{"cold":{}}}}})");
+    app.controller.tick(++app.now);
+    app.transport.sent.clear();
+}
+
+/** Everything that moves the toolhead, starts a print or restarts Klipper. */
+void try_everything(App& app) {
+    app.controller.on_action(Action::RunMacro, 1);
+    app.controller.on_action(Action::AskRestart, static_cast<int>(Restart::Klipper));
+    for (Action action : {Action::Jog, Action::HomeAxes, Action::MotorsOff, Action::Extrude, Action::Retract,
+                          Action::LoadFilament, Action::ConfirmRunMacro, Action::CalibrateMesh, Action::LoadMesh,
+                          Action::StartZCalibration, Action::SaveConfig, Action::Resume, Action::MeasureScrews,
+                          Action::StartScrews, Action::ConfirmMeasureShaper, Action::ChooseShaper,
+                          Action::TurnShaperFrequency, Action::ResetLimits, Action::ConfirmRestart,
+                          Action::ConfirmRepeatPastPrint}) {
+        app.controller.on_action(action, 0);
+    }
+    app.controller.on_action(Action::TurnDial, 2 * static_cast<int>(ui::Dial::ZOffset));
+}
+
+void answer(App& app) { app.transport.respond("printer.gcode.script", "\"ok\""); }
+
+void open_past_print(App& app) {
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::History));
+    app.transport.respond("server.history.list", R"({"jobs":[
+        {"job_id":"02","filename":"gone.gcode","status":"completed","exists":false},
+        {"job_id":"01","filename":"dir/last.gcode","status":"completed","exists":true,
+         "metadata":{"thumbnails":[{"width":32,"relative_path":".thumbs/s.png"}]}}]})");
+    app.controller.on_action(Action::OpenPastPrint, 1);
+}
+} // namespace
+
+TEST_CASE("nothing else moves the printer during a round of the bed screws, whoever started it") {
+    for (const char* job : {"standby", "paused"}) {
+        App app;
+        calibratable(app, job);
+        open_past_print(app);
+        status(app, R"({"bed_screws":{"is_active":true,"state":"adjust","current_screw":0,"accepted_screws":0}})");
+        app.transport.sent.clear();
+        try_everything(app);
+        CHECK(app.transport.sent.empty());
+    }
+}
+
+TEST_CASE("nothing else moves the printer while the screws or the vibrations are measured") {
+    for (Action start : {Action::MeasureScrews, Action::StartScrews, Action::ConfirmMeasureShaper}) {
+        App app;
+        calibratable(app);
+        open_past_print(app);
+        app.controller.on_action(start, 0);
+        REQUIRE_FALSE(app.script().empty());
+        app.transport.sent.clear();
+        try_everything(app);
+        CHECK(app.transport.sent.empty());
+    }
+}
+
+TEST_CASE("a print or a move refuses every calibration") {
+    const auto start_all = [](App& app) {
+        for (Action action : {Action::MeasureScrews, Action::StartScrews, Action::ConfirmMeasureShaper, Action::ChooseShaper,
+                              Action::TurnShaperFrequency}) {
+            app.controller.on_action(action, 0);
+        }
+    };
+    for (const char* job : {"printing", "paused"}) {
+        App app;
+        calibratable(app, job);
+        start_all(app);
+        CHECK(app.transport.sent.empty());
+    }
+    App moving;
+    calibratable(moving);
+    moving.controller.on_action(Action::Jog, 1);
+    moving.transport.sent.clear();
+    start_all(moving);
+    CHECK(moving.transport.sent.empty());
+}
+
+TEST_CASE("the screws are measured after homing, only when that is needed") {
+    App app;
+    calibratable(app, "standby", "");
+    app.controller.on_action(Action::MeasureScrews, 0);
+    CHECK(app.script() == "G28\nSCREWS_TILT_CALCULATE");
+    App homed;
+    calibratable(homed);
+    homed.controller.on_action(Action::MeasureScrews, 0);
+    CHECK(homed.script() == "SCREWS_TILT_CALCULATE");
+    answer(homed);
+    homed.transport.respond("printer.objects.query", R"({"status":{"screws_tilt_adjust":{"results":{
+        "screw1":{"sign":"CW","adjust":"00:00","is_base":true},"screw2":{"sign":"CCW","adjust":"01:15","is_base":false}}}}})");
+    homed.controller.tick(++homed.now);
+    CHECK(homed.profile.view.pending.empty());
+    CHECK(homed.profile.view.state->screw_tilt->turns[1]->minutes == 75);
+}
+
+TEST_CASE("a round goes on one answer at a time, and cancelling lifts the nozzle once it is over") {
+    App app;
+    calibratable(app);
+    app.controller.on_action(Action::AcceptScrew, 0);
+    CHECK(app.transport.sent.empty());
+    app.controller.on_action(Action::StartScrews, 0);
+    CHECK(app.script() == "BED_SCREWS_ADJUST\nM400");
+    answer(app);
+    app.transport.respond("printer.objects.query",
+                          R"({"status":{"bed_screws":{"is_active":true,"state":"adjust","current_screw":0,"accepted_screws":0}}})");
+    app.controller.on_action(Action::AdjustedScrew, 0);
+    CHECK(app.script() == "ADJUSTED\nM400");
+    app.transport.sent.clear();
+    app.controller.on_action(Action::AcceptScrew, 0);
+    CHECK(app.transport.sent.empty());
+    app.controller.on_action(Action::AbortScrews, 0);
+    CHECK(app.script() == "ABORT");
+    answer(app);
+    CHECK(app.script() == "ABORT");
+    app.transport.respond("printer.objects.query",
+                          R"({"status":{"bed_screws":{"is_active":false,"state":null,"current_screw":0,"accepted_screws":0}}})");
+    CHECK(app.script().find("G1 Z10 F600") != std::string::npos);
+}
+
+TEST_CASE("measuring vibrations asks first, and ends when Klipper answers") {
+    App app;
+    calibratable(app);
+    app.controller.on_action(Action::AskMeasureShaper, static_cast<int>(ShaperAxes::Y));
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmMeasureShaper);
+    CHECK(app.transport.sent.empty());
+    app.controller.on_action(Action::ConfirmMeasureShaper, 0);
+    CHECK(app.script() == "SHAPER_CALIBRATE AXIS=Y");
+    CHECK(app.session.state().shaper.measuring());
+    const JsonDocument request = app.transport.last("printer.gcode.script");
+    app.transport.receive(R"({"jsonrpc":"2.0","id":)" + std::to_string(request["id"].as<unsigned>()) +
+                          R"(,"error":{"code":400,"message":"Unable to read data from accelerometer"}})");
+    CHECK_FALSE(app.session.state().shaper.measuring());
+}
+
+TEST_CASE("a lost connection ends the measurement on screen") {
+    App app;
+    calibratable(app);
+    app.controller.on_action(Action::ConfirmMeasureShaper, 0);
+    app.transport.close();
+    CHECK_FALSE(app.session.state().shaper.measuring());
+}
+
+TEST_CASE("the shaper is read when its page opens, and turned in the chosen steps") {
+    App app;
+    calibratable(app);
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::InputShaper));
+    CHECK(app.script() == "SET_INPUT_SHAPER");
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_gcode_response",
+        "params":["// shaper_type_x:ei shaper_freq_x:48.200 damping_ratio_x:0.100000"]})");
+    app.controller.on_action(Action::OpenShaperAxis, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.state->shaper.axes[0].type == "EI");
+    app.controller.on_action(Action::TurnShaperFrequency, 1);
+    CHECK(app.script() == "SET_INPUT_SHAPER SHAPER_FREQ_X=49.2");
+    app.controller.on_action(Action::ChooseShaper, 1);
+    CHECK(app.script() == "SET_INPUT_SHAPER SHAPER_TYPE_X=MZV");
+}
+
+TEST_CASE("a limit never goes above printer.cfg, and Reset sends only what differs") {
+    App app;
+    calibratable(app);
+    app.controller.on_action(Action::TurnLimit, 2 * static_cast<int>(Limit::Acceleration) + 1);
+    app.controller.on_action(Action::TurnLimit, 2 * static_cast<int>(Limit::Velocity) + 1);
+    for (const std::string& sent : app.transport.sent) {
+        CHECK(sent.find("ACCEL=5500") == std::string::npos);
+        CHECK(sent.find("VELOCITY=310") == std::string::npos);
+    }
+    App reset;
+    calibratable(reset);
+    reset.controller.on_action(Action::ResetLimits, 0);
+    CHECK(reset.transport.sent.size() == 1);
+    CHECK(reset.script() == "SET_VELOCITY_LIMIT ACCEL=3000");
+}
+
+TEST_CASE("a past print is printed again only after the question, and only while its file is there") {
+    App app;
+    calibratable(app);
+    open_past_print(app);
+    app.controller.on_action(Action::RepeatPastPrint, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmRepeatPastPrint);
+    CHECK_FALSE(app.sent("printer.print.start"));
+    app.controller.on_action(Action::ConfirmRepeatPastPrint, 0);
+    CHECK(app.transport.last("printer.print.start")["params"]["filename"] == "dir/last.gcode");
+    App gone;
+    calibratable(gone);
+    open_past_print(gone);
+    gone.controller.on_action(Action::Back, 0);
+    gone.controller.on_action(Action::OpenPastPrint, 0);
+    gone.controller.on_action(Action::ConfirmRepeatPastPrint, 0);
+    CHECK_FALSE(gone.sent("printer.print.start"));
+}
+
+TEST_CASE("removing a past print asks first, and leads back to the list") {
+    App app;
+    calibratable(app);
+    open_past_print(app);
+    app.controller.on_action(Action::RemovePastPrint, 0);
+    CHECK_FALSE(app.sent("server.history.delete_job"));
+    app.controller.on_action(Action::ConfirmRemovePastPrint, 0);
+    CHECK(app.transport.last("server.history.delete_job")["params"]["uid"] == "01");
+    app.transport.sent.clear();
+    app.transport.respond("server.history.delete_job", R"({"deleted_jobs":["01"]})");
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.page == ui::Page::History);
+}
+
+TEST_CASE("removing the newest print from the history does not make an older one the result on Home") {
+    App app;
+    app.subscribed(kStandby);
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_history_changed","params":[{"action":"finished","job":
+        {"job_id":"02","filename":"new.gcode","status":"completed"}}]})");
+    app.transport.respond("server.database.get_item", R"({"value":"00"})");
+    REQUIRE(app.session.has_open_result());
+    app.session.remove_past_print("02", {});
+    app.transport.respond("server.history.delete_job", R"({"deleted_jobs":["02"]})");
+    CHECK_FALSE(app.session.has_open_result());
+    CHECK(app.transport.last("server.database.post_item")["params"]["value"] == "02");
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_history_changed","params":[{"action":"finished","job":
+        {"job_id":"01","filename":"old.gcode","status":"completed"}}]})");
+    CHECK_FALSE(app.session.has_open_result());
+}
+
+TEST_CASE("notices gather warnings and news, and news can be dismissed") {
+    App app;
+    calibratable(app);
+    status(app, R"({"configfile":{"warnings":[{"type":"x","message":"old option"}]}})");
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Notices));
+    app.transport.respond("server.info", R"({"klippy_state":"ready","warnings":["a<br/>b"],"failed_components":["timelapse"]})");
+    app.transport.respond("server.announcements.list", R"({"entries":[
+        {"entry_id":"n/1","title":"News","description":"","feed":"klipper","dismissed":false}]})");
+    REQUIRE(app.session.notices().size() == 4);
+    app.controller.on_action(Action::OpenNotice, 3);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.page == ui::Page::NoticeDetails);
+    app.controller.on_action(Action::DismissNotice, 0);
+    CHECK(app.transport.last("server.announcements.dismiss")["params"]["entry_id"] == "n/1");
+}
+
+TEST_CASE("the clock stays away while the bed screws or the vibrations are worked on") {
+    App app;
+    calibratable(app);
+    status(app, R"({"bed_screws":{"is_active":true,"state":"adjust","current_screw":0,"accepted_screws":0}})");
+    for (int i = 0; i < 2000; ++i) app.controller.tick(++app.now);
+    CHECK(app.profile.view.page != ui::Page::Clock);
 }

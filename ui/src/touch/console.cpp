@@ -6,7 +6,8 @@ namespace alabaster_screen::ui {
 
 bool Screen::can_send() const {
     return live_ && can_send_gcode(s_) && !(view_.updates && view_.updates->installing) &&
-           !view_.is_pending(Action::ConfirmStart) && !view_.is_pending(Action::PrintFile) &&
+           !view_.is_pending(Action::ConfirmStart) && !view_.is_pending(Action::ConfirmRepeatPastPrint) &&
+           !view_.is_pending(Action::PrintFile) &&
            !view_.is_pending(Action::StartZCalibration);
 }
 
@@ -60,11 +61,11 @@ void Screen::console() {
 
     const Rect input{area.x, area.bottom() - kInput, area.w, kInput};
     const int middle = input.y + input.h / 2;
-    if (live_ && (s_.z_calibration.active || has_active_job(s_))) {
+    if (live_ && (is_calibrating(s_) || has_active_job(s_))) {
         card(input);
         p_.icon(input.x + kInset, middle - kIcon / 2, icon_lock_24, kWhite, kMutedText);
         p_.text(input.x + kInset + kIcon + kGap, middle,
-                t_(s_.z_calibration.active ? Text::SendingWaitsCalibration : Text::SendingWaits), kBody,
+                t_(is_calibrating(s_) ? Text::SendingWaitsCalibration : Text::SendingWaits), kBody,
                 at_most(input.w - 2 * kInset - kIcon - kGap));
         return;
     }

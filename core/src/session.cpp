@@ -69,6 +69,8 @@ void Session::on_open() {
                   query_server();
                   fetch_webcams();
                   fetch_power_devices();
+                  fetch_announcements();
+                  if (following_history_) fetch_history();
                   if (following_console_) fetch_console();
                   if (updates_.loaded) fetch_updates(false);
               });
@@ -86,6 +88,8 @@ void Session::query_server() {
     const std::uint32_t connection = connection_;
     rpc_.call("server.info", [this, connection](JsonVariantConst result, const RpcError* error) {
         if (error != nullptr || connection != connection_) return;
+        moonraker_warnings_ = parse_moonraker_warnings(result);
+        collect_notices();
         const char* klippy = result["klippy_state"] | "";
         if (std::strcmp(klippy, "ready") == 0) {
             discover_and_subscribe();
@@ -175,6 +179,7 @@ void Session::fetch_limits() {
               [this, connection](JsonVariantConst result, const RpcError* error) {
                   if (error != nullptr || connection != connection_) return;
                   apply_settings(state_, result["status"]["configfile"]["settings"]);
+                  if (shaper_asked_) fetch_shaper();
                   changed();
               });
 }
@@ -221,7 +226,7 @@ void Session::fetch_closed_result() {
 bool Session::has_open_result() const {
     if (!closed_result_ || has_active_job(state_)) return false;
     const std::optional<LastJob> job = finished_job(state_);
-    return job && !job->id.empty() && job->id != *closed_result_;
+    return job && !job->id.empty() && job->id > *closed_result_;
 }
 
 void Session::close_result() {
@@ -255,9 +260,17 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
             state_.last_job = std::move(job);
             changed();
         }
+        if (following_history_) fetch_history();
     } else if (method == "notify_filelist_changed") {
         fetch_recent_files();
         if (browsing_) fetch_folder();
+        if (following_history_) fetch_history();
+    } else if (method == "notify_announcement_update") {
+        announcements_ = parse_announcements(params[0]["entries"]);
+        collect_notices();
+        changed();
+    } else if (method == "notify_announcement_dismissed" || method == "notify_announcement_wake") {
+        fetch_announcements();
     } else if (method == "notify_active_spool_set") {
         JsonVariantConst id = params[0]["spool_id"];
         fetch_active_spool(id.is<int>() ? std::optional<int>(id.as<int>()) : std::nullopt);
@@ -281,9 +294,15 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
         apply_power_device(params[0]);
         changed();
     } else if (method == "notify_gcode_response") {
-        if (!following_console_) return;
-        console_.add_reply(params[0] | "", static_cast<double>(std::time(nullptr)));
-        changed();
+        const std::string reply = params[0] | "";
+        for (std::size_t start = 0; start < reply.size();) {
+            const std::size_t end = std::min(reply.find('\n', start), reply.size());
+            apply_shaper_reply(state_.shaper, std::string_view(reply).substr(start, end - start));
+            start = end + 1;
+        }
+        if (state_.screw_round) apply_screw_reply(*state_.screw_round, reply);
+        if (following_console_) console_.add_reply(reply, static_cast<double>(std::time(nullptr)));
+        if (following_console_ || shaper_asked_ || state_.screw_round) changed();
     } else if (method == "notify_klippy_disconnected") {
         set_availability(Availability::KlipperStarting);
     }
@@ -292,6 +311,7 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
 void Session::apply(JsonObjectConst status) {
     if (status.isNull()) return;
     apply_status(state_, status);
+    collect_notices();
     fetch_metadata_if_needed();
     changed();
 }
@@ -522,6 +542,83 @@ void Session::end_z_calibration(bool accept, CommandResult done) {
     });
 }
 
+void Session::run_homed(const std::string& script, const char* object, CommandResult done) {
+    gcode((all_homed(state_) ? "" : "G28\n") + script,
+          [this, object, connection = connection_, done = std::move(done)](const RpcError* error) {
+              if (error != nullptr || connection != connection_) {
+                  if (done) done(error);
+                  return;
+              }
+              reread(object, done);
+          });
+}
+
+void Session::measure_screws(CommandResult done) {
+    run_homed("SCREWS_TILT_CALCULATE", "screws_tilt_adjust", std::move(done));
+}
+
+void Session::start_screw_round(CommandResult done) {
+    run_homed("BED_SCREWS_ADJUST\nM400", "bed_screws", std::move(done));
+}
+
+void Session::accept_screw(bool adjusted, CommandResult done) {
+    gcode(adjusted ? "ADJUSTED\nM400" : "ACCEPT\nM400",
+          [this, connection = connection_, done = std::move(done)](const RpcError* error) {
+              if (error != nullptr || connection != connection_) {
+                  if (done) done(error);
+                  return;
+              }
+              reread("bed_screws", done);
+          });
+}
+
+void Session::abort_screw_round(CommandResult done) {
+    constexpr double kLift = 10;
+    gcode("ABORT", [this, connection = connection_, done = std::move(done)](const RpcError* error) {
+        if (error != nullptr || connection != connection_) {
+            if (done) done(error);
+            return;
+        }
+        // `jog` needs to know that the round is over.
+        reread("bed_screws", [this, done](const RpcError*) { jog(Axis::Z, kLift, true, done); });
+    });
+}
+
+void Session::fetch_shaper() {
+    shaper_asked_ = true;
+    if (state_.shaper.present) gcode("SET_INPUT_SHAPER", nullptr);
+}
+
+void Session::measure_shaper(ShaperAxes axes, CommandResult done) {
+    shaper_asked_ = true;
+    begin_measuring(state_.shaper, axes);
+    changed();
+    const char* axis = axes == ShaperAxes::X ? " AXIS=X" : axes == ShaperAxes::Y ? " AXIS=Y" : "";
+    gcode((all_homed(state_) ? "" : "G28\n") + std::string("SHAPER_CALIBRATE") + axis,
+          [this, done = std::move(done)](const RpcError* error) {
+              end_measuring(state_.shaper);
+              if (done) done(error);
+          });
+}
+
+void Session::set_shaper(Axis axis, const std::string& setting, const std::string& value, CommandResult done) {
+    gcode("SET_INPUT_SHAPER " + setting + (axis == Axis::X ? "_X=" : "_Y=") + value, std::move(done));
+}
+
+void Session::set_shaper_type(Axis axis, const std::string& type, CommandResult done) {
+    set_shaper(axis, "SHAPER_TYPE", type, std::move(done));
+}
+
+void Session::set_shaper_frequency(Axis axis, double frequency, CommandResult done) {
+    set_shaper(axis, "SHAPER_FREQ", number(frequency), std::move(done));
+}
+
+void Session::set_limit(Limit limit, double value, CommandResult done) {
+    constexpr const char* kNames[] = {"VELOCITY", "ACCEL", "SQUARE_CORNER_VELOCITY", "MINIMUM_CRUISE_RATIO"};
+    gcode(std::string("SET_VELOCITY_LIMIT ") + kNames[static_cast<std::size_t>(limit)] + "=" + number(value),
+          std::move(done));
+}
+
 void Session::save_config(CommandResult done) { gcode("SAVE_CONFIG", std::move(done)); }
 
 void Session::browse(const std::string& path) {
@@ -583,6 +680,91 @@ void Session::delete_file(const std::string& path, CommandResult done) {
     JsonDocument params;
     params["path"] = "gcodes/" + path;
     command("server.files.delete_file", params, std::move(done));
+}
+
+void Session::collect_notices() {
+    notices_ = state_.warnings;
+    notices_.insert(notices_.end(), moonraker_warnings_.begin(), moonraker_warnings_.end());
+    notices_.insert(notices_.end(), announcements_.begin(), announcements_.end());
+}
+
+void Session::fetch_notices() {
+    rpc_.call("server.info", [this](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr) return;
+        moonraker_warnings_ = parse_moonraker_warnings(result);
+        collect_notices();
+        changed();
+    });
+    fetch_announcements();
+}
+
+void Session::fetch_announcements() {
+    JsonDocument params;
+    params["include_dismissed"] = false;
+    rpc_.call("server.announcements.list", params.as<JsonVariantConst>(),
+              [this](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr) return;
+                  announcements_ = parse_announcements(result["entries"]);
+                  collect_notices();
+                  changed();
+              });
+}
+
+void Session::dismiss_notice(const std::string& id, CommandResult done) {
+    JsonDocument params;
+    params["entry_id"] = id;
+    command("server.announcements.dismiss", params, [this, done = std::move(done)](const RpcError* error) {
+        if (error == nullptr) fetch_announcements();
+        if (done) done(error);
+    });
+}
+
+void Session::follow_history(bool follow) {
+    following_history_ = follow;
+    history_rows_ = 0;
+    if (follow) fetch_more_history();
+}
+
+void Session::fetch_more_history() {
+    constexpr int kRows = 50;
+    history_rows_ += kRows;
+    fetch_history();
+}
+
+void Session::fetch_history() {
+    const int asked = ++history_asked_;
+    JsonDocument params;
+    params["limit"] = history_rows_;
+    params["order"] = "desc";
+    rpc_.call("server.history.list", params.as<JsonVariantConst>(),
+              [this, asked, rows = history_rows_](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr || asked != history_asked_) return;
+                  JsonArrayConst jobs = result["jobs"];
+                  history_.loaded = true;
+                  history_.prints = parse_history(jobs);
+                  history_.more = jobs.size() >= static_cast<std::size_t>(rows);
+                  changed();
+              });
+    rpc_.call("server.history.totals", [this](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr) return;
+        JsonVariantConst totals = result["job_totals"];
+        history_.total_prints = totals["total_jobs"] | 0;
+        history_.total_time = totals["total_print_time"] | 0.0;
+        history_.total_filament = totals["total_filament_used"] | 0.0;
+        changed();
+    });
+}
+
+void Session::remove_past_print(const std::string& id, CommandResult done) {
+    JsonDocument params;
+    params["uid"] = id;
+    command("server.history.delete_job", params, [this, id, done = std::move(done)](const RpcError* error) {
+        if (error == nullptr) {
+            if (has_open_result() && finished_job(state_)->id == id) close_result();
+            if (following_history_) fetch_history();
+        }
+        if (done) done(error);
+    });
 }
 
 void Session::fetch_spoolman() {

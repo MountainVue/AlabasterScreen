@@ -1,0 +1,178 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    },
+    "toolhead": {
+      "homed_axes": "xyz",
+      "axis_minimum": [
+        0,
+        0,
+        -2,
+        0
+      ],
+      "axis_maximum": [
+        350,
+        350,
+        330,
+        0
+      ],
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    },
+    "gcode_move": {
+      "speed_factor": 1,
+      "extrude_factor": 1,
+      "homing_origin": [
+        0,
+        0,
+        -0.035,
+        0
+      ],
+      "position": [
+        175,
+        175,
+        10,
+        0
+      ],
+      "gcode_position": [
+        175,
+        175,
+        10,
+        0
+      ]
+    },
+    "bed_mesh": {
+      "profile_name": "default",
+      "probed_matrix": [
+        [
+          0.11,
+          0.07,
+          0.04,
+          0.02,
+          0.01
+        ],
+        [
+          0.08,
+          0.05,
+          0.02,
+          0.01,
+          0.0
+        ],
+        [
+          0.06,
+          0.03,
+          0.0,
+          0.0,
+          -0.02
+        ],
+        [
+          0.05,
+          0.03,
+          0.01,
+          -0.01,
+          -0.02
+        ],
+        [
+          0.04,
+          0.02,
+          0.0,
+          -0.02,
+          -0.03
+        ]
+      ]
+    },
+    "configfile": {
+      "save_config_pending": false,
+      "warnings": [
+        {
+          "type": "deprecated_option",
+          "message": "Option 'max_accel_to_decel' in section 'printer' is deprecated.",
+          "section": "printer",
+          "option": "max_accel_to_decel"
+        }
+      ]
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300,
+      "min_extrude_temp": 170
+    },
+    "heater_bed": {
+      "max_temp": 120
+    },
+    "probe": {},
+    "printer": {
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    }
+  },
+  "thumbnail": "cube.png",
+  "page": "notices",
+  "announcements": [
+    {
+      "entry_id": "a/1",
+      "feed": "moonraker",
+      "title": "Changes to the update manager",
+      "description": "Extensions installed from git now need a primary_branch when it is not master. Sections without one keep working, and Moonraker warns about them at startup.",
+      "date": 1000,
+      "when": "2026-12-19",
+      "url": "https://moonraker.readthedocs.io/en/latest/changelog",
+      "dismissed": false
+    },
+    {
+      "entry_id": "a/2",
+      "feed": "klipper",
+      "title": "New behaviour for minimum_cruise_ratio",
+      "description": "The max_accel_to_decel option is deprecated.",
+      "date": 900,
+      "when": "2026-12-02",
+      "url": "https://www.klipper3d.org/Config_Changes.html",
+      "dismissed": false
+    }
+  ],
+  "server_info": {
+    "warnings": [
+      "[update_manager client]: Unparsed config option 'info_tags' detected. This may be an option no longer available or could be the result of a module that failed to load."
+    ],
+    "failed_components": [
+      "timelapse"
+    ]
+  }
+}

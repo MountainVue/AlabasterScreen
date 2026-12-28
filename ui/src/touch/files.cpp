@@ -71,8 +71,7 @@ void Screen::files() {
          });
 }
 
-void Screen::file_row(const Rect& r, const GcodeFile& file) {
-    const Rect frame{r.x + kInset, r.y + 10, kRowPictureSize, kRowPictureSize};
+void Screen::row_picture(const Rect& frame, const GcodeFile& file) {
     p_.box(frame, {kSurfaceCanvas, LV_OPA_COVER, std::nullopt, 0, 0, 4});
     if (const lv_image_dsc_t* picture = pictures_.row(file)) {
         p_.picture(frame.x + (frame.w - static_cast<int>(picture->header.w)) / 2,
@@ -81,6 +80,10 @@ void Screen::file_row(const Rect& r, const GcodeFile& file) {
         // Invisible, so the picture can take its place without rebuilding the rows below it.
         p_.icon(frame.x + 20, frame.y + 20, icon_folder_24, kWhite, LV_OPA_TRANSP);
     }
+}
+
+void Screen::file_row(const Rect& r, const GcodeFile& file) {
+    row_picture({r.x + kInset, r.y + 10, kRowPictureSize, kRowPictureSize}, file);
     const std::string when = view_.describe_time ? view_.describe_time(file.modified) : "";
     const int x = r.x + 91;
     const int room = r.right() - 51 - kSmall.width(when) - kGap - x;

@@ -49,7 +49,16 @@ Page parent(Page page) {
     case Page::Power:
     case Page::Console:
     case Page::Network:
+    case Page::BedScrews:
+    case Page::InputShaper:
+    case Page::Limits:
+    case Page::Notices:
+    case Page::History:
     case Page::BedMesh: return Page::More;
+    case Page::BedScrewsPaper: return Page::BedScrews;
+    case Page::ShaperAxis: return Page::InputShaper;
+    case Page::NoticeDetails: return Page::Notices;
+    case Page::PastPrint: return Page::History;
     case Page::MeshProfiles:
     case Page::MeshFullscreen: return Page::BedMesh;
     default: return page;
@@ -63,6 +72,19 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         return true;
     case Action::Cancel: navigation.overlay = Overlay::ConfirmCancel; return true;
     case Action::PrintAgain: navigation.overlay = Overlay::ConfirmStart; return true;
+    case Action::RepeatPastPrint: navigation.overlay = Overlay::ConfirmRepeatPastPrint; return true;
+    case Action::RemovePastPrint: navigation.overlay = Overlay::ConfirmRemovePastPrint; return true;
+    case Action::ConfirmRemovePastPrint: go(navigation, Page::History); return false;
+    case Action::DismissNotice: go(navigation, Page::Notices); return false;
+    case Action::OpenShaperAxis:
+        navigation.choices.shaper_axis = static_cast<std::size_t>(argument);
+        go(navigation, Page::ShaperAxis);
+        return true;
+    case Action::ChooseShaperStep: navigation.choices.shaper_step = static_cast<std::size_t>(argument); return true;
+    case Action::AskMeasureShaper:
+        navigation.choices.measure_axes = static_cast<ShaperAxes>(argument);
+        navigation.overlay = Overlay::ConfirmMeasureShaper;
+        return true;
     case Action::EmergencyStop:
         if (navigation.page == Page::Clock) go(navigation, Page::Home);
         navigation.overlay = Overlay::ConfirmEmergencyStop;
@@ -121,6 +143,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::SetExtruderTarget:
     case Action::SetBedTarget: navigation.keypad.reset(); return false;
     case Action::ConfirmStart:
+    case Action::ConfirmRepeatPastPrint:
     case Action::ConfirmCancel:
     case Action::PrintFile:
     case Action::ConfirmEmergencyStop: go(navigation, Page::Home); return false;
@@ -164,6 +187,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::ShowNewest: ++navigation.choices.newest; return true;
     case Action::ForgetNetwork:
     case Action::ConfirmPowerOff:
+    case Action::ConfirmMeasureShaper:
     case Action::ConfirmRestart:
     case Action::ConfirmUpdate:
     case Action::ConfirmRunMacro: navigation.overlay = Overlay::None; return false;

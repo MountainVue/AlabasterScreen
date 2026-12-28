@@ -50,7 +50,7 @@ void Screen::more() {
     struct Entry {
         Text label;
         const lv_image_dsc_t& icon;
-        std::optional<Page> page; // none: not built yet
+        std::optional<Page> page; // none: this printer does not have it
     };
     const Entry entries[] = {
         {Text::Files, icon_folder_24, Page::Files},
@@ -59,17 +59,19 @@ void Screen::more() {
         {Text::BedMesh, icon_mesh_24, s_.mesh ? std::optional(Page::BedMesh) : std::nullopt},
         {Text::ZOffset, icon_probe_24,
          s_.z_calibration.command.empty() ? std::nullopt : std::optional(Page::ZOffset)},
-        {Text::BedScrews, icon_adjust_24, std::nullopt},
-        {Text::InputShaper, icon_chart_bars_24, std::nullopt},
+        {Text::BedScrews, icon_adjust_24,
+         s_.screw_tilt || s_.screw_round ? std::optional(Page::BedScrews) : std::nullopt},
+        {Text::InputShaper, icon_chart_bars_24,
+         s_.shaper.present || s_.shaper.can_measure ? std::optional(Page::InputShaper) : std::nullopt},
         {Text::Console, icon_console_24, Page::Console},
         {Text::Power, icon_power_24,
          view_.power_devices && !view_.power_devices->empty() ? std::optional(Page::Power) : std::nullopt},
         {Text::Network, icon_lan_24, Page::Network},
         {Text::Updates, icon_system_update_24, Page::Updates},
         {Text::System, icon_machine_24, Page::System},
-        {Text::Limits, icon_speed_24, std::nullopt},
-        {Text::Notices, icon_bell_24, std::nullopt},
-        {Text::History, icon_history_24, std::nullopt},
+        {Text::Limits, icon_speed_24, Page::Limits},
+        {Text::Notices, icon_bell_24, Page::Notices},
+        {Text::History, icon_history_24, Page::History},
         {Text::Settings, icon_settings_24, Page::Settings},
     };
     const double step = (body_.h + kGap) / 4.0;
@@ -81,8 +83,20 @@ void Screen::more() {
                              {1, 1, 1, 1})[static_cast<std::size_t>(place % 4)];
         stacked_button(r, {t_(entry.label), {Action::ShowPage, static_cast<int>(entry.page.value_or(Page::More))},
                            &entry.icon, ButtonKind::Neutral, entry.page.has_value()}, true);
+        if (entry.label == Text::Notices) notice_count(r);
         ++place;
     }
+}
+
+void Screen::notice_count(const Rect& tile) {
+    if (!view_.notices || view_.notices->empty()) return;
+    const bool warning = std::any_of(view_.notices->begin(), view_.notices->end(), [](const Notice& n) { return n.is_warning(); });
+    const std::string count = std::to_string(view_.notices->size());
+    constexpr int kHeight = 26;
+    const int width = std::max(kHeight, kControl.width(count) + 14);
+    const Rect badge{tile.right() - 8 - width, tile.y + 8, width, kHeight};
+    p_.box(badge, {warning ? kOrange : kActionPrimary, LV_OPA_COVER, std::nullopt, 0, 0, kHeight / 2});
+    p_.text(badge.x + width / 2, badge.y + kHeight / 2, count, kControl, {kBlack, LV_OPA_COVER, Align::Center});
 }
 
 void Screen::mesh() {

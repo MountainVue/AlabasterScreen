@@ -1,5 +1,10 @@
 #pragma once
 
+#include "alabaster_screen/bed_screws.hpp"
+#include "alabaster_screen/input_shaper.hpp"
+#include "alabaster_screen/limits.hpp"
+#include "alabaster_screen/notices.hpp"
+
 #include <ArduinoJson.h>
 
 #include <array>
@@ -168,6 +173,12 @@ struct PrinterState {
     double z_offset = 0;
     ZOffsetHome z_offset_home = ZOffsetHome::None;
     ZCalibration z_calibration;
+    std::optional<ScrewTilt> screw_tilt;   // absent on a printer without a `[screws_tilt_adjust]`
+    std::optional<ScrewRound> screw_round; // absent on a printer without a `[bed_screws]`
+    InputShaper shaper;
+    MotionLimits limits;
+    /** What Klipper says about its configuration. */
+    std::vector<Notice> warnings;
     /** Klipper's own commands that a macro has replaced, with the name each still answers to. */
     std::map<std::string, std::string> renamed_commands;
     /** Klipper has results that only `SAVE_CONFIG` writes to its configuration. */
@@ -229,7 +240,20 @@ std::optional<double> filament_grams(const FileMetadata& metadata, double filame
 
 bool has_active_job(const PrinterState& state);
 
+/** The job "Print again" repeats on Home: the one just finished, else the newest in the history. */
+std::optional<LastJob> finished_job(const PrinterState& state);
+
 bool all_homed(const PrinterState& state);
+
+/**
+ * A paper test, a round of the bed screws or a measurement of vibrations has
+ * the toolhead, and nothing else may move it. The first two count whichever
+ * client started them; Klipper does not tell about the third.
+ */
+bool is_calibrating(const PrinterState& state);
+
+/** No print, not even a paused one, and no calibration. */
+bool is_free(const PrinterState& state);
 
 /** A paused print may be jogged, to reach the nozzle; a running one may not. */
 bool can_jog(const PrinterState& state, Axis axis);
@@ -255,9 +279,6 @@ double paper_distance(const PrinterState& state, double step, bool closer);
 double extrude_floor(const PrinterState& state);
 bool hot_enough(const PrinterState& state);
 bool can_extrude(const PrinterState& state);
-
-/** The job "Print again" repeats: the one just finished, else the newest in the history. */
-std::optional<LastJob> finished_job(const PrinterState& state);
 
 /** Fraction of the G-code done, bracketed by the slicer's byte range when known. */
 double progress(const PrinterState& state);

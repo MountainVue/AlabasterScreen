@@ -1,0 +1,268 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    },
+    "toolhead": {
+      "homed_axes": "xyz",
+      "axis_minimum": [
+        0,
+        0,
+        -2,
+        0
+      ],
+      "axis_maximum": [
+        350,
+        350,
+        330,
+        0
+      ],
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    },
+    "gcode_move": {
+      "speed_factor": 1,
+      "extrude_factor": 1,
+      "homing_origin": [
+        0,
+        0,
+        -0.035,
+        0
+      ],
+      "position": [
+        175,
+        175,
+        10,
+        0
+      ],
+      "gcode_position": [
+        175,
+        175,
+        10,
+        0
+      ]
+    },
+    "bed_mesh": {
+      "profile_name": "default",
+      "probed_matrix": [
+        [
+          0.11,
+          0.07,
+          0.04,
+          0.02,
+          0.01
+        ],
+        [
+          0.08,
+          0.05,
+          0.02,
+          0.01,
+          0.0
+        ],
+        [
+          0.06,
+          0.03,
+          0.0,
+          0.0,
+          -0.02
+        ],
+        [
+          0.05,
+          0.03,
+          0.01,
+          -0.01,
+          -0.02
+        ],
+        [
+          0.04,
+          0.02,
+          0.0,
+          -0.02,
+          -0.03
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300,
+      "min_extrude_temp": 170
+    },
+    "heater_bed": {
+      "max_temp": 120
+    },
+    "probe": {},
+    "printer": {
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    }
+  },
+  "thumbnail": "cube.png",
+  "page": "past_print",
+  "history": {
+    "jobs": [
+      {
+        "job_id": "000005",
+        "filename": "Voron_Design_Cube_v7.gcode",
+        "status": "completed",
+        "start_time": 8681100,
+        "when": "Today 11:25",
+        "end_time": 8692440,
+        "print_duration": 11340,
+        "filament_used": 16800,
+        "exists": true,
+        "metadata": {
+          "modified": 5,
+          "filament_total": 16800,
+          "filament_weight_total": 42,
+          "filament_type": "ABS",
+          "thumbnails": [
+            {
+              "width": 32,
+              "relative_path": ".thumbs/s.png"
+            },
+            {
+              "width": 300,
+              "relative_path": ".thumbs/a.png"
+            }
+          ]
+        }
+      },
+      {
+        "job_id": "000004",
+        "filename": "Skirt_front_left_x2.gcode",
+        "status": "klippy_shutdown",
+        "start_time": 8704920,
+        "when": "Yesterday",
+        "end_time": 8712240,
+        "print_duration": 7320,
+        "filament_used": 13600,
+        "exists": true,
+        "metadata": {
+          "modified": 4,
+          "filament_total": 38400,
+          "filament_weight_total": 96,
+          "filament_type": "ABS",
+          "thumbnails": [
+            {
+              "width": 32,
+              "relative_path": ".thumbs/s.png"
+            },
+            {
+              "width": 300,
+              "relative_path": ".thumbs/a.png"
+            }
+          ]
+        }
+      },
+      {
+        "job_id": "000003",
+        "filename": "Bearing_spacer_608_x12.gcode",
+        "status": "completed",
+        "start_time": 8696400,
+        "when": "Yesterday",
+        "end_time": 8698560,
+        "print_duration": 2160,
+        "filament_used": 3600,
+        "exists": true,
+        "metadata": {
+          "modified": 3,
+          "filament_total": 3600,
+          "filament_weight_total": 9,
+          "filament_type": "PETG",
+          "thumbnails": [
+            {
+              "width": 32,
+              "relative_path": ".thumbs/s.png"
+            },
+            {
+              "width": 300,
+              "relative_path": ".thumbs/a.png"
+            }
+          ]
+        }
+      },
+      {
+        "job_id": "000002",
+        "filename": "Cable_chain_mount_rev3_with_a_long_name.gcode",
+        "status": "cancelled",
+        "start_time": 8712660,
+        "when": "2026-12-24",
+        "end_time": 8713320,
+        "print_duration": 660,
+        "filament_used": 1200,
+        "exists": true,
+        "metadata": {
+          "modified": 2,
+          "filament_total": 7200,
+          "filament_weight_total": 18,
+          "filament_type": "ABS",
+          "thumbnails": [
+            {
+              "width": 32,
+              "relative_path": ".thumbs/s.png"
+            },
+            {
+              "width": 300,
+              "relative_path": ".thumbs/a.png"
+            }
+          ]
+        }
+      },
+      {
+        "job_id": "000001",
+        "filename": "Bearing_spacer_608_x4.gcode",
+        "status": "completed",
+        "start_time": 8674200,
+        "when": "2026-12-23",
+        "end_time": 8675040,
+        "print_duration": 840,
+        "filament_used": 1200,
+        "exists": false,
+        "metadata": {}
+      }
+    ],
+    "job_totals": {
+      "total_jobs": 214,
+      "total_print_time": 3909600,
+      "total_filament_used": 4200000.0
+    }
+  },
+  "past_print": "000005",
+  "overlay": "print_again"
+}

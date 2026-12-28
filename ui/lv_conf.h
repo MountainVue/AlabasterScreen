@@ -29,4 +29,7 @@
 #define LV_USE_LINUX_FBDEV 1
 #endif
 
+/* A comma or a full stop with a space after it would put that space first on the next line. */
+#define LV_TXT_BREAK_CHARS " -_)}"
+
 #endif

@@ -943,3 +943,49 @@ TEST_CASE("the result of the last print can be closed") {
     screen.release();
     CHECK(screen.taps.empty());
 }
+
+TEST_CASE("the bed screws' answers take a tap only in a round, and cancelling always does") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.state.screw_round.emplace();
+    screen.state.screw_round->screws = {{"A", 0, 0}, {"B", 10, 0}};
+    screen.view.page = Page::BedScrews;
+    screen.show();
+    constexpr lv_point_t kLeft{150, 440}, kRight{700, 440};
+    screen.tap(kRight.x, kRight.y);
+    CHECK(screen.taps == Taps{{Action::StartScrews, 0}});
+    screen.taps.clear();
+    screen.state.screw_round->active = true;
+    screen.show();
+    screen.tap(kRight.x, kRight.y);
+    screen.tap(kLeft.x, kLeft.y);
+    CHECK(screen.taps == Taps{{Action::AcceptScrew, 0}, {Action::AbortScrews, 0}});
+    screen.taps.clear();
+    screen.view.pending = {{Action::AcceptScrew, 0}};
+    screen.show();
+    screen.tap(kRight.x, kRight.y);
+    screen.tap(kLeft.x, kLeft.y);
+    CHECK(screen.taps == Taps{{Action::AbortScrews, 0}});
+}
+
+TEST_CASE("vibrations cannot be measured during a print, nor twice at once") {
+    Screen screen;
+    screen.state.shaper.present = screen.state.shaper.can_measure = true;
+    screen.view.page = Page::InputShaper;
+    screen.show();
+    constexpr lv_point_t kBoth{680, 440}, kCard{200, 200};
+    screen.tap(kBoth.x, kBoth.y);
+    screen.tap(kCard.x, kCard.y);
+    CHECK(screen.taps.empty());
+    screen.state.job = JobState::Standby;
+    screen.show();
+    screen.tap(kBoth.x, kBoth.y);
+    screen.tap(kCard.x, kCard.y);
+    CHECK(screen.taps == Taps{{Action::AskMeasureShaper, static_cast<int>(ShaperAxes::Both)}, {Action::OpenShaperAxis, 0}});
+    screen.taps.clear();
+    begin_measuring(screen.state.shaper, ShaperAxes::Both);
+    screen.show();
+    screen.tap(kBoth.x, kBoth.y);
+    screen.tap(kCard.x, kCard.y);
+    CHECK(screen.taps.empty());
+}

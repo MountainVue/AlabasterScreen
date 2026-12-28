@@ -47,7 +47,11 @@
         350,
         330,
         0
-      ]
+      ],
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
     },
     "gcode_move": {
       "speed_factor": 1,
@@ -110,6 +114,28 @@
           -0.03
         ]
       ]
+    },
+    "screws_tilt_adjust": {
+      "error": false,
+      "max_deviation": null,
+      "results": {}
+    },
+    "bed_screws": {
+      "is_active": false,
+      "state": null,
+      "current_screw": 0,
+      "accepted_screws": 0
+    },
+    "configfile": {
+      "save_config_pending": false,
+      "warnings": [
+        {
+          "type": "deprecated_option",
+          "message": "Option 'max_accel_to_decel' in section 'printer' is deprecated.",
+          "section": "printer",
+          "option": "max_accel_to_decel"
+        }
+      ]
     }
   },
   "settings": {
@@ -120,24 +146,97 @@
     "heater_bed": {
       "max_temp": 120
     },
-    "probe": {}
-  },
-  "thumbnail": "cube.png",
-  "last_job": {
-    "filename": "Voron_Design_Cube_v7.gcode",
-    "status": "completed",
-    "print_duration": 11340,
-    "filament_used": 16800,
-    "end_time": 1798378440,
-    "metadata": {
-      "estimated_time": 11640,
-      "filament_total": 16800,
-      "filament_weight_total": 42,
-      "filament_type": "ABS",
-      "layer_count": 212
+    "probe": {},
+    "printer": {
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    },
+    "screws_tilt_adjust": {
+      "screw1": [
+        50,
+        60
+      ],
+      "screw1_name": "front left screw",
+      "screw2": [
+        300,
+        60
+      ],
+      "screw2_name": "front right screw",
+      "screw3": [
+        300,
+        300
+      ],
+      "screw3_name": "rear right screw",
+      "screw4": [
+        50,
+        300
+      ],
+      "screw4_name": "rear left screw"
+    },
+    "bed_screws": {
+      "screw1": [
+        50,
+        60
+      ],
+      "screw1_name": "front left screw",
+      "screw2": [
+        300,
+        60
+      ],
+      "screw2_name": "front right screw",
+      "screw3": [
+        300,
+        300
+      ],
+      "screw3_name": "rear right screw",
+      "screw4": [
+        50,
+        300
+      ],
+      "screw4_name": "rear left screw"
+    },
+    "input_shaper": {
+      "shaper_type_x": "mzv",
+      "shaper_freq_x": 56.4,
+      "shaper_type_y": "ei",
+      "shaper_freq_y": 42.2
+    },
+    "resonance_tester": {
+      "accel_chip": "adxl345"
     }
   },
-  "last_job_time": "14:34",
-  "last_job_today": true,
-  "page": "more"
+  "thumbnail": "cube.png",
+  "page": "more",
+  "announcements": [
+    {
+      "entry_id": "a/1",
+      "feed": "moonraker",
+      "title": "Changes to the update manager",
+      "description": "Extensions installed from git now need a primary_branch when it is not master. Sections without one keep working, and Moonraker warns about them at startup.",
+      "date": 1000,
+      "when": "2026-12-19",
+      "url": "https://moonraker.readthedocs.io/en/latest/changelog",
+      "dismissed": false
+    },
+    {
+      "entry_id": "a/2",
+      "feed": "klipper",
+      "title": "New behaviour for minimum_cruise_ratio",
+      "description": "The max_accel_to_decel option is deprecated.",
+      "date": 900,
+      "when": "2026-12-02",
+      "url": "https://www.klipper3d.org/Config_Changes.html",
+      "dismissed": false
+    }
+  ],
+  "server_info": {
+    "warnings": [
+      "[update_manager client]: Unparsed config option 'info_tags' detected. This may be an option no longer available or could be the result of a module that failed to load."
+    ],
+    "failed_components": [
+      "timelapse"
+    ]
+  }
 }

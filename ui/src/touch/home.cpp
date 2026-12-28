@@ -93,7 +93,7 @@ void Screen::job() {
 
     const std::vector<Rect> actions = buttons(body_.x, actions_y, body_.w, 60, {1.3, 1.3, 1});
     if (paused) {
-        button(actions[0], {t_(Text::Resume), {Action::Resume}, &icon_play_24, ButtonKind::Primary, live_});
+        button(actions[0], {t_(Text::Resume), {Action::Resume}, &icon_play_24, ButtonKind::Primary, live_ && !is_calibrating(s_)});
     } else {
         button(actions[0], {t_(Text::Pause), {Action::Pause}, &icon_pause_24, ButtonKind::Neutral, live_});
     }
@@ -141,7 +141,7 @@ void Screen::result(const Rect& area, const LastJob& last) {
     p_.text(x, area.y + 99, usage_line(last), kBody, at_most(room));
     const std::vector<Rect> actions = buttons(x, area.bottom() - kInset - 56, room, 56, {1.2, 1});
     button(actions[0], {t_(Text::PrintAgain), {Action::PrintAgain}, &icon_refresh_24, ButtonKind::Neutral,
-                        live_ && !moving()});
+                        is_idle()});
     button(actions[1], {t_(Text::Close), {Action::CloseResult}, &icon_close_24, ButtonKind::Neutral, live_});
 }
 

@@ -58,7 +58,13 @@ bool waits_for_update(ui::Action action) {
     using ui::Action;
     switch (action) {
     case Action::ConfirmStart:
+    case Action::ConfirmRepeatPastPrint:
     case Action::PrintFile:
+    case Action::MeasureScrews:
+    case Action::StartScrews:
+    case Action::ConfirmMeasureShaper:
+    case Action::ChooseShaper:
+    case Action::TurnShaperFrequency:
     case Action::Jog:
     case Action::HomeAxes:
     case Action::MotorsOff:
@@ -151,6 +157,19 @@ bool Controller::open(ui::Action action, int argument) {
         navigation_.overlay = ui::Overlay::ConfirmPowerOff;
         return true;
     }
+    case ui::Action::OpenNotice:
+        if (place < session_.notices().size()) {
+            navigation_.choices.notice = session_.notices()[place].id;
+            navigation_.page = ui::Page::NoticeDetails;
+        }
+        return true;
+    case ui::Action::OpenPastPrint:
+        if (place < session_.history().prints.size()) {
+            navigation_.choices.past_print = session_.history().prints[place].id;
+            navigation_.page = ui::Page::PastPrint;
+        }
+        return true;
+    case ui::Action::ShowMoreHistory: session_.fetch_more_history(); return true;
     case ui::Action::ReuseGcode:
         if (const ConsoleLine* line = session_.console().find(argument)) {
             navigation_.typing = ui::Typing{ui::Typing::Purpose::Gcode, line->text};
@@ -332,6 +351,10 @@ void Controller::entered(ui::Page from) {
     }
     if (page == ui::Page::System) session_.fetch_host();
     if (page == ui::Page::Console || from == ui::Page::Console) session_.follow_console(page == ui::Page::Console);
+    if (page == ui::Page::InputShaper && from != ui::Page::ShaperAxis) session_.fetch_shaper();
+    if (page == ui::Page::Notices && from != ui::Page::NoticeDetails) session_.fetch_notices();
+    const auto shows_history = [](ui::Page p) { return p == ui::Page::History || p == ui::Page::PastPrint; };
+    if (shows_history(page) != shows_history(from)) session_.follow_history(shows_history(page));
     if (page == ui::Page::Network) {
         read_network(false);
         search_next_ = true;
@@ -348,7 +371,7 @@ void Controller::show_page(ui::Page page) {
 bool Controller::may_show_clock() const {
     const PrinterState& state = session_.state();
     return session_.availability() == Availability::Ready && state.job != JobState::Unknown && !has_active_job(state) &&
-           !state.z_calibration.active && !session_.updates().installing && pending_.empty();
+           !is_calibrating(state) && !session_.updates().installing && pending_.empty();
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -443,16 +466,22 @@ void Controller::command(ui::Action action, int argument) {
     const bool active = has_active_job(state);
     const auto place = static_cast<std::size_t>(argument);
     const bool testing = state.z_calibration.active;
-    const bool calibrating = testing || is_pending(Action::StartZCalibration);
+    const bool in_round = state.screw_round && state.screw_round->active;
+    const bool calibrating = is_calibrating(state) || is_pending(Action::StartZCalibration) ||
+                             is_pending(Action::MeasureScrews) || is_pending(Action::StartScrews) ||
+                             is_pending(Action::ConfirmMeasureShaper);
     const bool ending = is_pending(Action::AcceptZ) || is_pending(Action::AbortZ);
     const bool moving = std::any_of(pending_.begin(), pending_.end(), [](const ui::Command& c) {
         return c.action == Action::Jog || c.action == Action::HomeAxes || c.action == Action::MotorsOff ||
                c.action == Action::CalibrateMesh || c.action == Action::RunMacro || c.action == Action::SendGcode ||
                c.action == Action::LoadFilament || c.action == Action::UnloadFilament || c.action == Action::AcceptZ ||
-               c.action == Action::AbortZ || c.action == Action::SaveConfig;
+               c.action == Action::AbortZ || c.action == Action::SaveConfig || c.action == Action::AcceptScrew ||
+               c.action == Action::AdjustedScrew || c.action == Action::AbortScrews;
     });
-    const bool starting = is_pending(Action::ConfirmStart) || is_pending(Action::PrintFile) ||
+    const bool starting = is_pending(Action::ConfirmStart) || is_pending(Action::ConfirmRepeatPastPrint) ||
+                          is_pending(Action::PrintFile) ||
                           is_pending(Action::Extrude) || is_pending(Action::Retract);
+    const bool idle = !active && !calibrating && !moving && !starting;
     // The screen draws these rules too. They are checked again here because a tap must never outrun them.
     if (session_.updates().installing && waits_for_update(action)) {
         show_notice(strings_(Text::WaitForUpdate));
@@ -460,12 +489,25 @@ void Controller::command(ui::Action action, int argument) {
     }
     switch (action) {
     case Action::Pause: session_.pause(track(action)); break;
-    case Action::Resume: session_.resume(track(action)); break;
-    case Action::ConfirmCancel: session_.cancel(track(action)); break;
+    case Action::Resume:
+        if (!calibrating) session_.resume(track(action));
+        break;
     case Action::ConfirmStart:
         if (const auto job = finished_job(state); job && !active && !calibrating) session_.start(job->filename, track(action));
         break;
     case Action::CloseResult: session_.close_result(); break;
+    case Action::ConfirmCancel: session_.cancel(track(action)); break;
+    case Action::ConfirmRepeatPastPrint: {
+        const PastPrint* print = session_.history().find(navigation_.choices.past_print);
+        if (print != nullptr && print->file_exists && !active && !calibrating) {
+            session_.start(print->filename, track(action));
+        }
+        break;
+    }
+    case Action::ConfirmRemovePastPrint:
+        session_.remove_past_print(navigation_.choices.past_print, track(action));
+        break;
+    case Action::DismissNotice: session_.dismiss_notice(navigation_.choices.notice, track(action)); break;
     case Action::Preset:
         if (place < presets_.size() && state.job != JobState::Printing) {
             session_.set_targets(presets_[place].extruder, presets_[place].bed, track(action, argument));
@@ -482,7 +524,7 @@ void Controller::command(ui::Action action, int argument) {
 
     case Action::Jog: {
         const auto axis = static_cast<Axis>(argument / 2);
-        if (is_pending(Action::Jog) || !can_jog(state, axis)) break;
+        if (is_pending(Action::Jog) || calibrating || !can_jog(state, axis)) break;
         session_.jog(axis, ui::kJogSteps[navigation_.choices.jog_step], argument % 2 == 1, track(action));
         break;
     }
@@ -497,14 +539,14 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::LoadFilament:
-        if (can_extrude(state) && state.has_load_macro) session_.run_macro("LOAD_FILAMENT", track(action));
+        if (!calibrating && can_extrude(state) && state.has_load_macro) session_.run_macro("LOAD_FILAMENT", track(action));
         break;
     case Action::UnloadFilament:
-        if (can_extrude(state) && state.has_unload_macro) session_.run_macro("UNLOAD_FILAMENT", track(action));
+        if (!calibrating && can_extrude(state) && state.has_unload_macro) session_.run_macro("UNLOAD_FILAMENT", track(action));
         break;
     case Action::Extrude:
     case Action::Retract: {
-        if (is_pending(Action::Extrude) || is_pending(Action::Retract) || !can_extrude(state)) break;
+        if (is_pending(Action::Extrude) || is_pending(Action::Retract) || calibrating || !can_extrude(state)) break;
         const int length = ui::kExtrudeLengths[navigation_.choices.extrude_length];
         session_.extrude(action == Action::Extrude ? length : -length, track(action));
         break;
@@ -519,7 +561,7 @@ void Controller::command(ui::Action action, int argument) {
 
     case Action::TurnDial: {
         const auto dial = static_cast<ui::Dial>(argument / 2);
-        if (dial == ui::Dial::ZOffset && !state.motion.homed[2]) break;
+        if (dial == ui::Dial::ZOffset && (!state.motion.homed[2] || calibrating)) break;
         const std::string key = dial_key(dial);
         const auto turned = turns_.find(key);
         const double value = turned != turns_.end() ? turned->second.wanted : dial_value(state, dial);
@@ -614,6 +656,65 @@ void Controller::command(ui::Action action, int argument) {
             session_.save_config(track(action));
         }
         break;
+
+    case Action::MeasureScrews:
+        if (idle && state.screw_tilt) session_.measure_screws(track(action));
+        break;
+    case Action::StartScrews:
+        if (idle && state.screw_round) session_.start_screw_round(track(action));
+        break;
+    case Action::AcceptScrew:
+    case Action::AdjustedScrew:
+        if (in_round && !moving) session_.accept_screw(action == Action::AdjustedScrew, track(action));
+        break;
+    case Action::AbortScrews:
+        if (in_round && !is_pending(action)) session_.abort_screw_round(track(action));
+        break;
+
+    case Action::ConfirmMeasureShaper:
+        if (idle && state.shaper.can_measure) session_.measure_shaper(navigation_.choices.measure_axes, track(action));
+        break;
+    case Action::ChooseShaper: {
+        if (!idle || !state.shaper.present || is_pending(action) || place >= kShaperTypes.size()) break;
+        const Axis axis = navigation_.choices.shaper_axis == 0 ? Axis::X : Axis::Y;
+        session_.set_shaper_type(axis, kShaperTypes[place], track(action, argument));
+        break;
+    }
+    case Action::TurnShaperFrequency: {
+        if (!idle || !state.shaper.present) break;
+        const std::size_t axis = navigation_.choices.shaper_axis;
+        const std::string key = ui::shaper_key(axis);
+        const auto turned = turns_.find(key);
+        const double value = turned != turns_.end() ? turned->second.wanted : state.shaper.axes[axis].frequency;
+        Turn next;
+        next.wanted = turn_shaper_frequency(value, ui::kShaperSteps[navigation_.choices.shaper_step], argument == 1);
+        next.reported = [this, axis] { return session_.state().shaper.axes[axis].frequency; };
+        next.send = [this, axis](double wanted, CommandResult done) {
+            session_.set_shaper_frequency(axis == 0 ? Axis::X : Axis::Y, wanted, std::move(done));
+        };
+        turn(key, std::move(next));
+        break;
+    }
+
+    case Action::TurnLimit: {
+        const auto limit = static_cast<Limit>(argument / 2);
+        const auto& now = state.limits.now[place / 2];
+        if (calibrating || !now) break;
+        const auto turned = turns_.find(ui::limit_key(limit));
+        const double value = turned != turns_.end() ? turned->second.wanted : *now;
+        set_limit(limit, turn_limit(state.limits, limit, value, argument % 2 == 1));
+        break;
+    }
+    case Action::ResetLimits:
+        if (calibrating) break;
+        for (Limit limit : kLimits) {
+            const auto& configured = state.limits.configured[static_cast<std::size_t>(limit)];
+            if (configured && (state.limits.changed(limit) || turns_.count(ui::limit_key(limit)))) {
+                set_limit(limit, *configured);
+            }
+        }
+        break;
+
     case Action::CheckUpdates: session_.check_updates(argument == 1); break;
     case Action::ConfirmUpdate: {
         const UpdateSource* source = session_.updates().find(navigation_.choices.update);
@@ -660,6 +761,16 @@ void Controller::command(ui::Action action, int argument) {
     }
 }
 
+void Controller::set_limit(Limit limit, double value) {
+    Turn next;
+    next.wanted = value;
+    next.reported = [this, limit] {
+        return session_.state().limits.now[static_cast<std::size_t>(limit)].value_or(0);
+    };
+    next.send = [this, limit](double wanted, CommandResult done) { session_.set_limit(limit, wanted, std::move(done)); };
+    turn(ui::limit_key(limit), std::move(next));
+}
+
 /** A question nobody answered in time must not come back later about something else. */
 void Controller::drop_stale_dialogs() {
     const bool active = has_active_job(session_.state());
@@ -670,7 +781,9 @@ void Controller::drop_stale_dialogs() {
         (navigation_.overlay == ui::Overlay::ConfirmUpdate && !can_install_updates(session_.state())) ||
         (navigation_.overlay == ui::Overlay::ConfirmRestart &&
          !can_restart(session_.state(), navigation_.choices.restart)) ||
-        (navigation_.overlay == ui::Overlay::ConfirmStart && active)) {
+        ((navigation_.overlay == ui::Overlay::ConfirmStart || navigation_.overlay == ui::Overlay::ConfirmRepeatPastPrint ||
+          navigation_.overlay == ui::Overlay::ConfirmMeasureShaper) &&
+         !is_free(session_.state()))) {
         navigation_.overlay = ui::Overlay::None;
     }
     if (navigation_.page == ui::Page::Tune && session_.availability() == Availability::Ready && !active) {
@@ -681,6 +794,30 @@ void Controller::drop_stale_dialogs() {
         navigation_.page = navigation_.choices.file_from_home ? ui::Page::Home : ui::Page::Files;
         navigation_.overlay = ui::Overlay::None;
     }
+    leave_missing_page();
+}
+
+/** What the page is about may be gone from the printer or from its configuration. */
+void Controller::leave_missing_page() {
+    if (session_.availability() != Availability::Ready) return;
+    const PrinterState& state = session_.state();
+    const auto& notices = session_.notices();
+    bool missing = false;
+    switch (navigation_.page) {
+    case ui::Page::BedScrews: missing = !state.screw_tilt && !state.screw_round; break;
+    case ui::Page::BedScrewsPaper: missing = !state.screw_round; break;
+    case ui::Page::InputShaper: missing = !state.shaper.present && !state.shaper.can_measure; break;
+    case ui::Page::ShaperAxis: missing = !state.shaper.present; break;
+    case ui::Page::NoticeDetails:
+        missing = std::none_of(notices.begin(), notices.end(),
+                               [&](const Notice& n) { return n.id == navigation_.choices.notice; });
+        break;
+    case ui::Page::PastPrint: missing = session_.history().find(navigation_.choices.past_print) == nullptr; break;
+    default: break;
+    }
+    if (!missing) return;
+    navigation_.overlay = ui::Overlay::None;
+    navigation_.page = ui::parent(navigation_.page);
 }
 
 void Controller::update_file_pictures() {
@@ -711,6 +848,13 @@ void Controller::update_file_pictures() {
             const std::string key = ui::card_picture_key(file);
             if (file.metadata.thumbnail.empty() || card_pictures_.count(key)) continue;
             return fetch(file, file.metadata.thumbnail, key, true);
+        }
+    }
+    if (navigation_.page == ui::Page::History) {
+        for (const PastPrint& print : session_.history().prints) {
+            const std::string key = ui::row_picture_key(print.file());
+            if (!print.file_exists || print.metadata.small_thumbnail.empty() || row_pictures_.count(key)) continue;
+            return fetch(print.file(), print.metadata.small_thumbnail, key, false);
         }
     }
     if (navigation_.page != ui::Page::Files) return;
@@ -853,6 +997,11 @@ void Controller::update_thumbnail() {
     if (navigation_.page == ui::Page::FileDetails) {
         const GcodeFile* file = chosen_file();
         if (file != nullptr && !file->metadata.thumbnail.empty()) path = beside(file->path, file->metadata.thumbnail);
+    } else if (navigation_.page == ui::Page::PastPrint) {
+        const PastPrint* print = session_.history().find(navigation_.choices.past_print);
+        if (print != nullptr && print->file_exists && !print->metadata.thumbnail.empty()) {
+            path = beside(print->filename, print->metadata.thumbnail);
+        }
     } else if (has_active_job(state)) {
         if (state.metadata && !state.metadata->thumbnail.empty()) {
             path = beside(state.filename, state.metadata->thumbnail);
@@ -969,6 +1118,8 @@ void Controller::show(std::time_t now) {
     view.power_devices = &session_.power_devices();
     view.console = &session_.console();
     view.network = &network_;
+    view.notices = &session_.notices();
+    view.history = &session_.history();
     view.row_pictures = &row_pictures_;
     view.describe_time = [this](double time) { return describe_time(time); };
     view.clock_time = [](double time) { return local_time(static_cast<std::time_t>(time), "%H:%M"); };
@@ -977,7 +1128,7 @@ void Controller::show(std::time_t now) {
             view.wanted_dials[dial] = found->second.wanted;
         }
     }
-    for (const auto& [key, turn] : turns_) view.wanted_outputs[key] = turn.wanted;
+    for (const auto& [key, turn] : turns_) view.wanted_values[key] = turn.wanted;
     view.notice = notice_;
     profile_.show(view);
 }

@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built, and Bed screws, Input shaper, Limits, Notices and History as proposals |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -95,10 +95,9 @@ off a button, or onto one, does nothing.
 `navigate()` in the UI library decides what a tap does to the page, the dialog
 and the keypad, and whether it is also a command. A target runs that and sends
 the commands, so every target behaves the same. Emergency stop, cancel,
-printing again, deleting a file and running a macro always ask first. A file's
-own page is the question before printing it. While the readings are not current, every
-control that commands the printer is disabled. Controls whose page is not built
-yet are drawn disabled.
+printing again, deleting a file, measuring vibrations and running a macro always
+ask first. A file's own page is the question before printing it. While the
+readings are not current, every control that commands the printer is disabled.
 
 What is safe is decided in `core/` and checked twice, when a control is drawn
 and when its command is sent:
@@ -110,6 +109,9 @@ and when its command is sent:
 - While the nozzle is calibrated against a sheet of paper nothing else moves the
   printer, one step is sent at a time, and below 1 mm a step down is at most
   0.1 mm.
+- Nothing else moves the printer either during a round of the bed screws,
+  whichever client started it, or while this screen measures the bed at the
+  screws or vibrations. A paused print cannot resume meanwhile.
 
 G-code from the screen uses Klipper's built-in commands. Where a macro has
 replaced one with `rename_existing`, `Session` calls the renamed original. The
@@ -141,10 +143,10 @@ closed result stays closed after a restart and an unseen one is shown again.
 
 The clock is a page that opens by itself, after the minutes set in Settings
 without a touch anywhere on the screen, and only when nothing goes on: no print
-or pause, no paper test, no update, and a connection that is current. A print
-started by any client, a shutdown or a lost connection closes it at once. A touch
-closes it and does nothing else, except on the emergency stop, which asks as
-always. All of these lead to Home.
+or pause, no paper test, bed screws or measurement, no update, and a connection
+that is current. A print started by any client, a shutdown or a lost connection
+closes it at once. A touch closes it and does nothing else, except on the
+emergency stop, which asks as always. All of these lead to Home.
 
 Camera is in the side bar only when Moonraker lists an enabled camera; Files is
 under More, and behind All files on Home. The camera's snapshot is fetched once
@@ -164,20 +166,20 @@ On its own, each of MountainVue's sources, known by the owner of its repository,
 is checked when the page opens, at most every five minutes, and goes ahead of
 the others that wait. The others are checked on request, the system packages
 last. A check already under way cannot be interrupted. An update may restart
-Klipper, so it is refused during a print, a pause or the paper test, and nothing
+Klipper, so it is refused during a print, a pause or a calibration, and nothing
 that moves the printer starts until it is done, whichever client started it.
 
 System reads the computer's state with `machine.proc_stats` every two seconds,
 and only while it is open; `notify_proc_stat_update` stays discarded. Every
-restart asks first. All but restarting this screen wait for a print, a pause, the
-paper test or a move to end, and none starts while an update is being installed.
+restart asks first. All but restarting this screen wait for a print, a pause, a
+calibration or a move to end, and none starts while an update is being installed.
 
 **Console** shows Moonraker's `server.gcode_store`, then follows
 `notify_gcode_response`. Temperature reports are left out. The log stays at its
 newest line until it is scrolled up. Tapping a sent command puts it in the input
 line and does not send it. A typed command goes out as typed, so the rules in
 `core/` cannot judge what it moves; sending therefore waits for a print, a pause,
-the paper test or an update to end, and reading does not.
+a calibration or an update to end, and reading does not.
 
 **Power** lists Moonraker's `machine.device_power.devices` and follows
 `notify_power_changed`. Moonraker does not say what a device feeds, so turning one
@@ -197,20 +199,15 @@ to `AlabasterScreen.conf`. `targets/linux/network.cpp` runs `nmcli` on another
 thread and hands it the password on standard input, since anyone on the computer
 can read a program's arguments.
 
-On a larger screen, text and controls keep their size, and the cards and the
-picture of the print grow.
-
-### Designed, not built yet
-
 **Bed screws** offers what the printer has: `[screws_tilt_adjust]` measures with
 the probe, `[bed_screws]` goes from screw to screw with a sheet of paper. With
 both, the page measures and has a button for paper; with neither, the tile is
 dimmed. Both home first when needed, and wait for a print or a pause to end. A
 screw within 6 minutes of a turn is shown as level, the limit Klipper's manual
 gives. While the paper round is active nothing else may move the printer, as in
-the paper test. Klipper reports it in `bed_screws`, not `manual_probe`, so the
-rules in `core/` have to read both, whichever client started it. `ABORT` leaves
-the nozzle on the bed, so Cancel lifts it afterwards.
+the paper test. Klipper reports it in `bed_screws`, not `manual_probe`, and
+answers its commands before the nozzle has arrived, so each is followed by
+`M400`. `ABORT` leaves the nozzle on the bed, so Cancel lifts it afterwards.
 
 **Input shaper** measures with `SHAPER_CALIBRATE` when there is a
 `[resonance_tester]`, and sets an axis by hand with `SET_INPUT_SHAPER`. Klipper
@@ -219,7 +216,7 @@ has no status object for the shaper: the page asks with a bare
 Measuring homes first when needed and always asks, because only the emergency
 stop ends it early. Its result is in use at once and kept by `SAVE_CONFIG`; one
 set by hand lasts until Klipper restarts. Everything on the page waits for a
-print, a pause or the paper test to end. The tile is dimmed on a printer with
+print, a pause or a calibration to end. The tile is dimmed on a printer with
 neither section.
 
 **Limits** changes velocity, acceleration, square corner velocity and minimum
@@ -233,12 +230,16 @@ is and can only be lowered. Reset returns to `printer.cfg`, as a restart does.
 shows how many there are. A warning goes away with its cause; an announcement
 can be dismissed, which Moonraker remembers for every client.
 
-**History** lists Moonraker's jobs, 50 at a time as the list is scrolled, with
-the totals above it. The job being printed is left out. Every outcome but
+**History** lists Moonraker's jobs, 50 at a time with Show more below them, and
+the totals above. It is read again when Moonraker says it has changed, and only
+while it is open. The job being printed is left out. Every outcome but
 completed and cancelled is shown as failed. Print again asks first, waits like
 any other start, and is disabled when Moonraker says the file no longer exists,
 which it also does when the file has changed. Removing a job asks first and
 keeps the file and the totals.
+
+On a larger screen, text and controls keep their size, and the cards and the
+picture of the print grow.
 
 ## The Linux target
 
@@ -327,4 +328,4 @@ converted by `tools/gen_touch_icons.mjs`.
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
    mesh, Z offset, Updates, System, Power, Console, Network and Settings. **Done; to be validated on a real printer.**
-4. Bed screws, Input shaper, Limits, Notices and History. **Designed, not built.**
+4. Bed screws, Input shaper, Limits, Notices and History. **Done; to be validated on a real printer.**

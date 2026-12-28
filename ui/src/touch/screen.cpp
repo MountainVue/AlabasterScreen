@@ -71,6 +71,15 @@ void Screen::page() {
     case Page::Power: return power();
     case Page::Console: return console();
     case Page::Network: return network();
+    case Page::BedScrews: return bed_screws();
+    case Page::BedScrewsPaper: return bed_screws_paper();
+    case Page::InputShaper: return input_shaper();
+    case Page::ShaperAxis: return shaper_axis();
+    case Page::Limits: return limits();
+    case Page::Notices: return notices();
+    case Page::NoticeDetails: return notice_details();
+    case Page::History: return history();
+    case Page::PastPrint: return past_print();
     }
 }
 
@@ -151,6 +160,21 @@ void Screen::rows(const Rect& area, const std::string& key, std::size_t count, i
 
 void Screen::message(const Rect& r, const std::string& text) {
     p_.text(r.x + r.w / 2, r.y + r.h / 2, text, kBody, {kWhite, kMutedText, Align::Center, r.w - 40});
+}
+
+void Screen::paragraphs(const Rect& r, const std::vector<std::string>& texts) {
+    constexpr int kLine = 21;
+    constexpr int kBetween = 11;
+    constexpr int kMostLines = 6;
+    const int room = r.w - 2 * kInset;
+    int height = -kBetween;
+    for (const std::string& text : texts) height += std::min(kMostLines, Painter::count_lines(text, kBody, room)) * kLine + kBetween;
+    int top = r.y + (r.h - height) / 2;
+    for (const std::string& text : texts) {
+        const int lines = std::min(kMostLines, Painter::count_lines(text, kBody, room));
+        p_.paragraph(r.x + kInset, top + kLine / 2, room, kLine, lines, text, kBody, {});
+        top += lines * kLine + kBetween;
+    }
 }
 
 std::vector<Reading> Screen::readings() const {
@@ -259,6 +283,11 @@ Screen::Status Screen::status(bool known) const {
     case Availability::Ready: break;
     }
     if (known && s_.z_calibration.active) return {kOrange, t_(Text::ZCalibrating)};
+    if (known && s_.shaper.measuring()) return {kOrange, t_(Text::MeasuringVibrations)};
+    if (known && ((s_.screw_round && s_.screw_round->active) || view_.is_pending(Action::StartScrews) ||
+                  view_.is_pending(Action::MeasureScrews))) {
+        return {kOrange, t_(Text::AdjustingScrews)};
+    }
     if (!known || !has_active_job(s_)) return {kGreen, t_(Text::Ready)};
     const bool paused = s_.job == JobState::Paused;
     const std::string label = t_(paused ? Text::Paused : Text::Printing);

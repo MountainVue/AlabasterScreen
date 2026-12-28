@@ -59,10 +59,11 @@ void Screen::segments(const Rect& r, const std::vector<std::string>& labels, std
 }
 
 bool Screen::moving() const {
-    if (s_.z_calibration.active || (view_.updates && view_.updates->installing)) return true;
+    if (is_calibrating(s_) || (view_.updates && view_.updates->installing)) return true;
     for (Action action : {Action::HomeAxes, Action::MotorsOff, Action::LoadFilament, Action::UnloadFilament,
                           Action::CalibrateMesh, Action::RunMacro, Action::SendGcode, Action::StartZCalibration, Action::AcceptZ,
-                          Action::AbortZ, Action::SaveConfig}) {
+                          Action::AbortZ, Action::SaveConfig, Action::MeasureScrews, Action::StartScrews, Action::AcceptScrew,
+                          Action::AdjustedScrew, Action::AbortScrews, Action::ConfirmMeasureShaper}) {
         if (view_.is_pending(action)) return true;
     }
     return false;
@@ -281,7 +282,7 @@ void Screen::tune() {
 
         const auto wanted = view_.wanted_dials.find(dial);
         const double value = wanted != view_.wanted_dials.end() ? wanted->second : dial_value(s_, dial);
-        const bool usable = live_ && (dial != Dial::ZOffset || s_.motion.homed[2]);
+        const bool usable = live_ && (dial != Dial::ZOffset || (s_.motion.homed[2] && !is_calibrating(s_)));
         const auto turn = [&](int x, bool up) {
             const Rect at{x, middle - 28, 72, 56};
             const Command command{Action::TurnDial, 2 * static_cast<int>(dial) + up};
@@ -326,8 +327,8 @@ void Screen::outputs() {
 
 void Screen::output(const Rect& r, std::size_t place) {
     const Output& output = s_.outputs[place];
-    const auto wanted = view_.wanted_outputs.find(output.object);
-    const double value = wanted != view_.wanted_outputs.end() ? wanted->second : output.value;
+    const auto wanted = view_.wanted_values.find(output.object);
+    const double value = wanted != view_.wanted_values.end() ? wanted->second : output.value;
     const bool usable = live_ && output.known;
     const int middle = r.y + r.h / 2;
     const bool on = value > 0;
@@ -382,7 +383,8 @@ void Screen::macros() {
     for (std::size_t i = 0; i < s_.macros.size(); ++i) {
         const std::vector<Rect> row = cells(area.x, area.y + static_cast<int>(i / 3) * (80 + kGap), area.w, 80, {1, 1, 1});
         button(row[i % 3], {s_.macros[i].label, {Action::RunMacro, static_cast<int>(i)}, nullptr, ButtonKind::Neutral,
-                           live_ && !s_.z_calibration.active && !view_.is_pending(Action::StartZCalibration)});
+                           live_ && !is_calibrating(s_) && !view_.is_pending(Action::StartZCalibration) &&
+                               !view_.is_pending(Action::StartScrews) && !view_.is_pending(Action::MeasureScrews)});
     }
     p_.end_scroll();
 }

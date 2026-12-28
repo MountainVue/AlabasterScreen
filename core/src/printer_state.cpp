@@ -183,9 +183,13 @@ void apply_objects(PrinterState& state, const std::vector<std::string>& objects)
     state.macros.clear();
     state.has_load_macro = state.has_unload_macro = false;
     state.mesh.reset();
+    state.screw_tilt.reset();
+    state.screw_round.reset();
     for (const std::string& object : objects) {
         constexpr std::string_view kMacro = "gcode_macro ";
         if (object == "bed_mesh") state.mesh.emplace();
+        if (object == "screws_tilt_adjust") state.screw_tilt.emplace();
+        if (object == "bed_screws") state.screw_round.emplace();
         if (starts_with(object, kMacro)) {
             std::string name = object.substr(kMacro.size());
             for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -243,6 +247,7 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
         }
         apply_axes(state.motion.minimum, toolhead["axis_minimum"]);
         apply_axes(state.motion.maximum, toolhead["axis_maximum"]);
+        apply_limits(state.limits.now, toolhead);
     }
     if (JsonObjectConst move = status["gcode_move"]; !move.isNull()) {
         assign_if_number(state.speed_factor, move["speed_factor"]);
@@ -258,8 +263,13 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
             state.z_calibration.height = height.is<double>() ? std::optional(height.as<double>()) : std::nullopt;
         }
     }
+    if (state.screw_tilt) apply_screw_tilt(*state.screw_tilt, status["screws_tilt_adjust"]);
+    if (state.screw_round) apply_screw_round(*state.screw_round, status["bed_screws"]);
     if (JsonVariantConst pending = status["configfile"]["save_config_pending"]; pending.is<bool>()) {
         state.config_pending = pending;
+    }
+    if (JsonArrayConst warnings = status["configfile"]["warnings"]; !warnings.isNull()) {
+        state.warnings = parse_klipper_warnings(warnings);
     }
     for (JsonPairConst entry : status) {
         const std::string_view object = entry.key().c_str();
@@ -352,6 +362,14 @@ void apply_settings(PrinterState& state, JsonObjectConst settings) {
             calibration.over_bed = {home[0].as<double>(), home[1].as<double>()};
         }
     }
+
+    if (state.screw_tilt) state.screw_tilt->screws = parse_screws(settings["screws_tilt_adjust"]);
+    if (state.screw_round) {
+        state.screw_round->screws = parse_screws(settings["bed_screws"]);
+        state.screw_round->fine_screws = parse_screws(settings["bed_screws"], true);
+    }
+    apply_shaper_settings(state.shaper, settings);
+    apply_limits(state.limits.configured, settings["printer"]);
 
     state.renamed_commands.clear();
     for (JsonPairConst section : settings) {
@@ -448,19 +466,6 @@ bool is_drawn(const PrinterState& state, const std::optional<std::vector<std::st
     return object == "extruder" || object == "heater_bed" || (primary != nullptr && object == primary->object);
 }
 
-std::optional<LastJob> finished_job(const PrinterState& state) {
-    const std::optional<LastJob>& last = state.last_job;
-    if (state.job == JobState::Standby || state.filename.empty()) return last;
-    if (last && last->filename == state.filename && last->outcome == state.job) return last;
-    LastJob job;
-    job.filename = state.filename;
-    job.outcome = state.job;
-    job.print_duration = state.print_duration;
-    job.filament_used = state.filament_used;
-    if (state.metadata) job.metadata = *state.metadata;
-    return job;
-}
-
 std::optional<double> filament_grams(const FileMetadata& metadata, double filament_used) {
     if (!metadata.filament_weight_total || !metadata.filament_total || *metadata.filament_total <= 0) {
         return std::nullopt;
@@ -476,8 +481,29 @@ bool all_homed(const PrinterState& state) {
     return std::all_of(state.motion.homed.begin(), state.motion.homed.end(), [](bool homed) { return homed; });
 }
 
+std::optional<LastJob> finished_job(const PrinterState& state) {
+    const std::optional<LastJob>& last = state.last_job;
+    if (state.job == JobState::Standby || state.filename.empty()) return last;
+    if (last && last->filename == state.filename && last->outcome == state.job) return last;
+    LastJob job;
+    job.filename = state.filename;
+    job.outcome = state.job;
+    job.print_duration = state.print_duration;
+    job.filament_used = state.filament_used;
+    if (state.metadata) job.metadata = *state.metadata;
+    return job;
+}
+
+bool is_calibrating(const PrinterState& state) {
+    return state.z_calibration.active || (state.screw_round && state.screw_round->active) || state.shaper.measuring();
+}
+
+bool is_free(const PrinterState& state) {
+    return state.job != JobState::Unknown && !has_active_job(state) && !is_calibrating(state);
+}
+
 bool can_jog(const PrinterState& state, Axis axis) {
-    return state.job != JobState::Printing && state.job != JobState::Unknown && !state.z_calibration.active &&
+    return state.job != JobState::Printing && state.job != JobState::Unknown && !is_calibrating(state) &&
            state.motion.homed[index(axis)];
 }
 
@@ -514,7 +540,7 @@ bool hot_enough(const PrinterState& state) {
 }
 
 bool can_extrude(const PrinterState& state) {
-    return state.job != JobState::Printing && state.job != JobState::Unknown && !state.z_calibration.active &&
+    return state.job != JobState::Printing && state.job != JobState::Unknown && !is_calibrating(state) &&
            hot_enough(state);
 }
 

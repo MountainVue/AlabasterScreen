@@ -21,7 +21,7 @@ text=0x20-0x7E,0xA0-0xFF,0x2026
 gen 500 14 "$text"
 gen 500 15 "$text"
 gen 500 32 0x43,0xB0
-for size in 13 14 16 17 18 20 22; do gen 600 "$size" "$text"; done
+for size in 13 14 16 17 18 20 22 32; do gen 600 "$size" "$text"; done
 gen 600 26 0x30-0x39
 gen 600 46 "$text"
 gen 600 64 0x30-0x39

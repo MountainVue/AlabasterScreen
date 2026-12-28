@@ -2,6 +2,7 @@
 
 #include "alabaster_screen/files.hpp"
 #include "alabaster_screen/host.hpp"
+#include "alabaster_screen/input_shaper.hpp"
 
 #include <array>
 #include <optional>
@@ -92,6 +93,43 @@ enum class Action {
     AbortZ,
     SaveConfig,
 
+    MeasureScrews,
+    StartScrews,
+    /** The screw was right as it was. */
+    AcceptScrew,
+    /** The screw was turned. */
+    AdjustedScrew,
+    AbortScrews,
+
+    /** Argument: 0 for X, 1 for Y. */
+    OpenShaperAxis,
+    /** Argument: a `ShaperAxes`. */
+    AskMeasureShaper,
+    ConfirmMeasureShaper,
+    /** Argument: a place in `kShaperTypes`. */
+    ChooseShaper,
+    /** Argument: 1 to turn it up. */
+    TurnShaperFrequency,
+    /** Argument: a place in `kShaperSteps`. */
+    ChooseShaperStep,
+
+    /** Argument: 2 x `Limit`, plus 1 to turn it up. */
+    TurnLimit,
+    /** Back to what `printer.cfg` says. */
+    ResetLimits,
+
+    /** Argument: a place in `Session::notices`. */
+    OpenNotice,
+    DismissNotice,
+
+    /** Argument: a place in `PrintHistory::prints`. */
+    OpenPastPrint,
+    ShowMoreHistory,
+    RepeatPastPrint,
+    ConfirmRepeatPastPrint,
+    RemovePastPrint,
+    ConfirmRemovePastPrint,
+
     /** Opens the list of languages under its button. */
     OpenLanguages,
     /** Argument: a place in `languages()`. */
@@ -169,7 +207,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmJoin, SavedNetwork, Languages, Presets };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmRepeatPastPrint, ConfirmRemovePastPrint, ConfirmMeasureShaper, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmJoin, SavedNetwork, Languages, Presets };
 
 enum class Page {
     Home,
@@ -200,6 +238,16 @@ enum class Page {
     Power,
     Console,
     Network,
+    BedScrews,
+    /** With paper, on a printer whose Bed screws page measures with the probe. */
+    BedScrewsPaper,
+    InputShaper,
+    ShaperAxis,
+    Limits,
+    Notices,
+    NoticeDetails,
+    History,
+    PastPrint,
     /** Over the whole screen when nobody has touched it for a while. Opens by itself, never by a tap. */
     Clock,
 };
@@ -216,6 +264,8 @@ enum class Dial { Speed, Flow, PartFan, ZOffset };
 
 inline constexpr std::array<double, 5> kJogSteps{0.1, 1, 10, 50, 100};
 inline constexpr std::array<double, 5> kPaperSteps{0.01, 0.05, 0.1, 1, 5};
+/** Hz. */
+inline constexpr std::array<double, 3> kShaperSteps{0.1, 1, 5};
 inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
 inline constexpr int kFileRows = 50;
 /** 0: no clock. */
@@ -275,6 +325,15 @@ struct Choices {
     std::string power_device;
     /** The Wi-Fi network a dialog or the keyboard is about. */
     std::string network;
+    /** The axis whose shaper is open: 0 for X, 1 for Y. */
+    std::size_t shaper_axis = 0;
+    std::size_t shaper_step = 1;
+    /** What a dialog asks to measure. */
+    ShaperAxes measure_axes = ShaperAxes::Both;
+    /** The id of the notice that is open. */
+    std::string notice;
+    /** The id of the past print that is open. */
+    std::string past_print;
     /** Goes up when the console is to show its last line. */
     int newest = 0;
 };

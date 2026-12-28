@@ -25,6 +25,7 @@ LV_FONT_DECLARE(scp_600_18)
 LV_FONT_DECLARE(scp_600_20)
 LV_FONT_DECLARE(scp_600_22)
 LV_FONT_DECLARE(scp_600_26)
+LV_FONT_DECLARE(scp_600_32)
 LV_FONT_DECLARE(scp_600_46)
 LV_FONT_DECLARE(scp_600_64)
 LV_FONT_DECLARE(scp_600_168)
@@ -68,6 +69,7 @@ inline constexpr Face kName{&scp_600_18, 18};
 inline constexpr Face kHeading{&scp_600_20, 20};
 inline constexpr Face kValue{&scp_600_22, 22};
 inline constexpr Face kDigitKey{&scp_600_26, 26};
+inline constexpr Face kBig{&scp_600_32, 32};
 inline constexpr Face kHero{&scp_600_46, 46};
 inline constexpr Face kEntry{&scp_600_64, 64};
 inline constexpr Face kClock{&scp_600_168, 168};
@@ -178,6 +180,12 @@ private:
               const std::function<void(const Rect&, std::size_t)>& row);
     /** One muted line in the middle of an empty card. */
     void message(const Rect& r, const std::string& text);
+    /** Texts below each other, in the middle of a card. */
+    void paragraphs(const Rect& r, const std::vector<std::string>& texts);
+    /** What to do before pressing Start. */
+    void numbered_steps(const Rect& r, const std::vector<std::string>& steps);
+    /** Offers to save what Klipper has learnt, at the bottom of `area`. Returns what is left above it. */
+    Rect unsaved_results(const Rect& area);
     std::vector<Reading> readings() const;
     std::string target_suffix(const Reading& r) const;
     void tile(const Rect& r, const lv_image_dsc_t& icon, Color color, std::uint8_t opacity, const std::string& label,
@@ -239,9 +247,12 @@ private:
     void segments(const Rect& r, const std::vector<std::string>& labels, std::size_t chosen, Action action);
     /** The machine is busy with something that moves it. */
     bool moving() const;
+    /** Nothing that a calibration or a print would disturb. */
+    bool is_idle() const { return live_ && is_free(s_) && !moving(); }
 
     // ---- Files: files.cpp ----
     void files();
+    void row_picture(const Rect& frame, const GcodeFile& file);
     void file_row(const Rect& row, const GcodeFile& file);
     static std::string filament_amount(const FileMetadata& metadata);
     /** How long it prints and what it uses. */
@@ -256,6 +267,8 @@ private:
 
     // ---- More and Bed mesh: more.cpp ----
     void more();
+    /** On the tile of Notices. */
+    void notice_count(const Rect& tile);
     void mesh();
     void mesh_points(const Rect& r);
     bool mesh_loaded() const;
@@ -268,6 +281,52 @@ private:
     // ---- Z offset: z_offset.cpp ----
     void z_offset();
     void paper_test(const Rect& area);
+
+    // ---- Bed screws: bed_screws.cpp ----
+    struct ScrewCell {
+        std::string value;
+        std::string detail;
+        const lv_image_dsc_t* icon = nullptr;
+        Color color = kWhite;
+        std::uint8_t strength = LV_OPA_COVER;
+        /** The nozzle stands here. */
+        bool here = false;
+    };
+    void bed_screws();
+    void bed_screws_paper();
+    void screw_round(const Rect& area);
+    /** The screws as they lie on the bed, seen from in front of the printer. */
+    void screw_plate(const Rect& r, const std::vector<BedScrew>& screws,
+                     const std::function<ScrewCell(std::size_t)>& describe);
+    std::string screw_turns(int minutes) const;
+
+    // ---- Input shaper: input_shaper.cpp ----
+    void input_shaper();
+    void shaper_card(const Rect& r, std::size_t axis);
+    void shaper_axis();
+    double shaper_frequency(std::size_t axis) const;
+
+    // ---- Limits: limits.cpp ----
+    void limits();
+
+    // ---- Notices: notices.cpp ----
+    void notices();
+    void notice_details();
+    std::string notice_text(const Notice& notice) const;
+    std::string notice_origin(const Notice& notice) const;
+
+    // ---- History: history.cpp ----
+    struct Outcome {
+        std::string label;
+        const lv_image_dsc_t* icon;
+        Color color;
+    };
+    void history();
+    void past_print_row(const Rect& r, const PastPrint& print);
+    void past_print();
+    Outcome outcome(const PastPrint& print) const;
+    std::string filament_used(const PastPrint& print) const;
+    std::string started_at(const PastPrint& print) const;
 
     // ---- material presets on Home, Heat and Settings: presets.cpp ----
     /** The number of buttons that `preset_buttons` and `preset_menu` need. */

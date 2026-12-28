@@ -5,9 +5,11 @@ controls you reach for. The companion to
 [Alabaster](https://github.com/MountainVue/Alabaster), in its style, its
 language and its translations.
 
-> Early development. Home, Heat, Move, Filament, Camera and Tune work, and under
-> More: files, outputs, macros, bed mesh, Z offset, updates, system and settings. The other tiles under More are drawn but
-> not built yet.
+> Early development. Every page works: Home, Heat, Move, Filament, Camera and
+> Tune, and under More: files, outputs, macros, bed mesh, Z offset, bed screws,
+> input shaper, console, power, network, updates, system, limits, notices,
+> history and settings. A tile is dimmed when the printer does not have what it
+> needs.
 
 ## What you need
 

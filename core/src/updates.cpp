@@ -65,7 +65,7 @@ bool can_check_updates(const PrinterState& state) {
 }
 
 bool can_install_updates(const PrinterState& state) {
-    return can_check_updates(state) && !has_active_job(state) && !state.z_calibration.active;
+    return can_check_updates(state) && !has_active_job(state) && !is_calibrating(state);
 }
 
 } // namespace alabaster_screen

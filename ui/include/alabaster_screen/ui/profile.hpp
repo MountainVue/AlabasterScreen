@@ -93,6 +93,9 @@ struct ScreenView {
     const std::vector<PowerDevice>* power_devices = nullptr;
     const ConsoleLog* console = nullptr;
     const NetworkView* network = nullptr;
+    /** See `Session::notices`. */
+    const std::vector<Notice>* notices = nullptr;
+    const PrintHistory* history = nullptr;
     /** Pictures for the rows of the file list, by `row_picture_key`. */
     const std::map<std::string, Thumbnail>* row_pictures = nullptr;
     /** Reads a time since the epoch as "Today 11:20", "Yesterday" or a date. */
@@ -102,8 +105,8 @@ struct ScreenView {
 
     /** Dials the user has turned further than the printer has reported. */
     std::map<Dial, double> wanted_dials;
-    /** The same for `PrinterState::outputs`, by object. */
-    std::map<std::string, double> wanted_outputs;
+    /** The same for `PrinterState::outputs` by object, for the limits by `limit_key` and for the input shaper by `shaper_key`. */
+    std::map<std::string, double> wanted_values;
 
     /** The commands in flight, drawn as pending. */
     std::vector<Command> pending;
@@ -123,6 +126,9 @@ constexpr int kRowPictureSize = 64;
 /** Changes with the file, so a new version never shows an old picture. */
 std::string row_picture_key(const GcodeFile& file);
 std::string card_picture_key(const GcodeFile& file);
+
+std::string limit_key(Limit limit);
+std::string shaper_key(std::size_t axis);
 
 /** What a dial stands at: 1 is 100 % for all but the Z offset, which is in millimetres. */
 double dial_value(const PrinterState& state, Dial dial);

@@ -931,6 +931,278 @@
     "months": {
       "en": "January,February,March,April,May,June,July,August,September,October,November,December",
       "nb": "januar,februar,mars,april,mai,juni,juli,august,september,oktober,november,desember"
+    },
+    "adjustingScrews": {
+      "en": "Adjusting bed screws",
+      "nb": "Justerer bedskruer"
+    },
+    "screwReference": {
+      "en": "Reference",
+      "nb": "Referanse"
+    },
+    "screwLevel": {
+      "en": "Level",
+      "nb": "I vater"
+    },
+    "oneTurn": {
+      "en": "{count} turn",
+      "nb": "{count} runde"
+    },
+    "manyTurns": {
+      "en": "{count} turns",
+      "nb": "{count} runder"
+    },
+    "clockwise": {
+      "en": "Clockwise",
+      "nb": "Med klokka"
+    },
+    "counterclockwise": {
+      "en": "Counterclockwise",
+      "nb": "Mot klokka"
+    },
+    "quarterTurn": {
+      "en": "15 min is a quarter turn.",
+      "nb": "15 min er en kvart runde."
+    },
+    "measureAfterTurning": {
+      "en": "Measure again after turning the screws.",
+      "nb": "Mål på nytt når du har skrudd."
+    },
+    "probeScrewsDetail": {
+      "en": "The probe measures the bed at each screw, and shows how far to turn it.",
+      "nb": "Proben måler byggeplaten ved hver skrue og viser hvor langt den skal skrus."
+    },
+    "usePaper": {
+      "en": "Use paper",
+      "nb": "Bruk papir"
+    },
+    "measure": {
+      "en": "Measure",
+      "nb": "Mål"
+    },
+    "measureAgain": {
+      "en": "Measure again",
+      "nb": "Mål på nytt"
+    },
+    "probingScrews": {
+      "en": "Homing and measuring at each screw",
+      "nb": "Nullstiller og måler ved hver skrue"
+    },
+    "screwsStart": {
+      "en": "Press Start. The printer homes if it needs to and lowers the nozzle at each screw.",
+      "nb": "Trykk Start. Skriveren nullstiller ved behov og senker dysen ved hver skrue."
+    },
+    "screwsTurn": {
+      "en": "Turn the screw until a sheet of paper just drags.",
+      "nb": "Drei skruen til et papirark så vidt tar imot."
+    },
+    "startingScrews": {
+      "en": "Homing and moving to the first screw",
+      "nb": "Nullstiller og går til den første skruen"
+    },
+    "everyScrewAccepted": {
+      "en": "Every screw is accepted",
+      "nb": "Alle skruene er godtatt"
+    },
+    "nozzleHere": {
+      "en": "Nozzle here",
+      "nb": "Dysen er her"
+    },
+    "accepted": {
+      "en": "Accepted",
+      "nb": "Godtatt"
+    },
+    "countOf": {
+      "en": "{count} of {total}",
+      "nb": "{count} av {total}"
+    },
+    "screwTurnHint": {
+      "en": "Turn the screw until a sheet of paper just drags, and press Adjusted.",
+      "nb": "Drei skruen til et papirark så vidt tar imot, og trykk Justert."
+    },
+    "screwAcceptHint": {
+      "en": "If it already drags, press Accept.",
+      "nb": "Tar det allerede imot, trykk Godta."
+    },
+    "screwRepeatHint": {
+      "en": "After an adjustment, every screw is checked again.",
+      "nb": "Etter en justering sjekkes alle skruene på nytt."
+    },
+    "adjusted": {
+      "en": "Adjusted",
+      "nb": "Justert"
+    },
+    "axisName": {
+      "en": "{axis} axis",
+      "nb": "{axis}-aksen"
+    },
+    "vibrationLeft": {
+      "en": "Vibration left",
+      "nb": "Vibrasjon igjen"
+    },
+    "maxAcceleration": {
+      "en": "Max acceleration",
+      "nb": "Maks akselerasjon"
+    },
+    "measureAxis": {
+      "en": "Measure {axis}",
+      "nb": "Mål {axis}"
+    },
+    "measureBoth": {
+      "en": "Measure both",
+      "nb": "Mål begge"
+    },
+    "measuringVibrations": {
+      "en": "Measuring vibrations",
+      "nb": "Måler vibrasjoner"
+    },
+    "calculating": {
+      "en": "Calculating",
+      "nb": "Beregner"
+    },
+    "measuringCannotStop": {
+      "en": "Cannot be cancelled. Only the emergency stop ends it early.",
+      "nb": "Kan ikke avbrytes. Bare nødstopp avslutter før tiden."
+    },
+    "needsAccelerometer": {
+      "en": "Measuring needs an accelerometer. Tap an axis to set it by hand.",
+      "nb": "Måling krever et akselerometer. Trykk på en akse for å stille den selv."
+    },
+    "measureAxisTitle": {
+      "en": "Measure the {axis} axis?",
+      "nb": "Måle {axis}-aksen?"
+    },
+    "measureBothTitle": {
+      "en": "Measure both axes?",
+      "nb": "Måle begge aksene?"
+    },
+    "measureDetail": {
+      "en": "The toolhead shakes hard and loudly for a few minutes. Take everything off the bed. Only the emergency stop ends it early.",
+      "nb": "Verktøyhodet rister kraftig og høylytt i noen minutter. Fjern alt fra byggeplaten. Bare nødstopp avslutter før tiden."
+    },
+    "frequency": {
+      "en": "Frequency",
+      "nb": "Frekvens"
+    },
+    "stepHz": {
+      "en": "Step, Hz",
+      "nb": "Steg, Hz"
+    },
+    "shaperTemporary": {
+      "en": "Used at once, until Klipper restarts. Write it in printer.cfg to keep it.",
+      "nb": "Brukes med en gang, til Klipper starter på nytt. Skriv det i printer.cfg for å beholde det."
+    },
+    "velocity": {
+      "en": "Velocity",
+      "nb": "Hastighet"
+    },
+    "acceleration": {
+      "en": "Acceleration",
+      "nb": "Akselerasjon"
+    },
+    "squareCorner": {
+      "en": "Square corner velocity",
+      "nb": "Hjørnehastighet"
+    },
+    "minimumCruise": {
+      "en": "Minimum cruise ratio",
+      "nb": "Minste andel jevn fart"
+    },
+    "nowAndConfigured": {
+      "en": "Now / printer.cfg",
+      "nb": "Nå / printer.cfg"
+    },
+    "reset": {
+      "en": "Reset",
+      "nb": "Tilbakestill"
+    },
+    "warnings": {
+      "en": "Warnings",
+      "nb": "Advarsler"
+    },
+    "warning": {
+      "en": "Warning",
+      "nb": "Advarsel"
+    },
+    "news": {
+      "en": "News",
+      "nb": "Nyheter"
+    },
+    "noNotices": {
+      "en": "No notices",
+      "nb": "Ingen varsler"
+    },
+    "componentFailed": {
+      "en": "{name} did not start",
+      "nb": "{name} startet ikke"
+    },
+    "warningEnds": {
+      "en": "Goes away when the cause is fixed and {name} has restarted.",
+      "nb": "Forsvinner når årsaken er rettet og {name} har startet på nytt."
+    },
+    "dismiss": {
+      "en": "Dismiss",
+      "nb": "Avvis"
+    },
+    "readMore": {
+      "en": "Read more",
+      "nb": "Les mer"
+    },
+    "historyTotals": {
+      "en": "{count} prints, {hours} h, {length} of filament",
+      "nb": "{count} utskrifter, {hours} t, {length} filament"
+    },
+    "printFinished": {
+      "en": "Finished",
+      "nb": "Fullført"
+    },
+    "printFailed": {
+      "en": "Failed",
+      "nb": "Mislyktes"
+    },
+    "printCancelled": {
+      "en": "Cancelled",
+      "nb": "Avbrutt"
+    },
+    "usedOf": {
+      "en": "{used} of {amount}",
+      "nb": "{used} av {amount}"
+    },
+    "result": {
+      "en": "Result",
+      "nb": "Resultat"
+    },
+    "started": {
+      "en": "Started",
+      "nb": "Startet"
+    },
+    "fileGone": {
+      "en": "The file has been deleted or changed",
+      "nb": "Filen er slettet eller endret"
+    },
+    "noPicture": {
+      "en": "No picture",
+      "nb": "Ikke noe bilde"
+    },
+    "remove": {
+      "en": "Remove",
+      "nb": "Fjern"
+    },
+    "removePrintTitle": {
+      "en": "Remove from the history?",
+      "nb": "Fjerne fra historikken?"
+    },
+    "removePrintDetail": {
+      "en": "{name}. The file and the totals are kept.",
+      "nb": "{name}. Filen og totalene beholdes."
+    },
+    "noHistory": {
+      "en": "Nothing has been printed yet",
+      "nb": "Ingenting er skrevet ut ennå"
+    },
+    "loadingHistory": {
+      "en": "Getting the history from Moonraker",
+      "nb": "Henter historikken fra Moonraker"
     }
   }
 }

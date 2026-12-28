@@ -22,12 +22,17 @@ FetchContent_MakeAvailable(ArduinoJson)
 
 # ---- core: Moonraker, printer state, config, strings. No UI, no platform. ----
 add_library(alabaster_screen_core
+  core/src/bed_screws.cpp
   core/src/build_log.cpp
   core/src/config.cpp
   core/src/console.cpp
   core/src/files.cpp
+  core/src/history.cpp
   core/src/host.cpp
+  core/src/input_shaper.cpp
+  core/src/limits.cpp
   core/src/network.cpp
+  core/src/notices.cpp
   core/src/power.cpp
   core/src/printer_state.cpp
   core/src/rpc_client.cpp
@@ -60,16 +65,21 @@ add_library(alabaster_screen_ui
   ui/src/navigation.cpp
   ui/src/thumbnail.cpp
   ui/src/touch/build.cpp
+  ui/src/touch/bed_screws.cpp
   ui/src/touch/camera.cpp
   ui/src/touch/clock.cpp
   ui/src/touch/console.cpp
+  ui/src/touch/input_shaper.cpp
   ui/src/touch/keyboard.cpp
+  ui/src/touch/limits.cpp
   ui/src/touch/network.cpp
+  ui/src/touch/notices.cpp
   ui/src/touch/painter.cpp
   ui/src/touch/power.cpp
   ui/src/touch/presets.cpp
     ui/src/touch/presets.cpp
   ui/src/touch/screen.cpp
+  ui/src/touch/history.cpp
   ui/src/touch/home.cpp
   ui/src/touch/heat.cpp
   ui/src/touch/controls.cpp
@@ -122,11 +132,16 @@ if(ALABASTER_SCREEN_TESTS)
   enable_testing()
   add_executable(alabaster_screen_tests
     tests/main.cpp
+    tests/bed_screws_test.cpp
     tests/build_log_test.cpp
     tests/config_test.cpp
     tests/console_test.cpp
+    tests/history_test.cpp
     tests/host_test.cpp
+    tests/input_shaper_test.cpp
+    tests/limits_test.cpp
     tests/network_test.cpp
+    tests/notices_test.cpp
     tests/power_test.cpp
     tests/printer_state_test.cpp
     tests/rpc_client_test.cpp

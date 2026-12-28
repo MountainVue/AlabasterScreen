@@ -2,6 +2,7 @@
 
 #include "alabaster_screen/console.hpp"
 #include "alabaster_screen/files.hpp"
+#include "alabaster_screen/history.hpp"
 #include "alabaster_screen/host.hpp"
 #include "alabaster_screen/power.hpp"
 #include "alabaster_screen/printer_state.hpp"
@@ -70,6 +71,10 @@ public:
     const std::vector<PowerDevice>& power_devices() const { return power_devices_; }
     /** The console, while it is followed. */
     const ConsoleLog& console() const { return console_; }
+    /** Warnings first, then news. */
+    const std::vector<Notice>& notices() const { return notices_; }
+    /** Past prints, while they are followed. */
+    const PrintHistory& history() const { return history_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
@@ -125,12 +130,39 @@ public:
     void move_paper_test(double step, bool closer, CommandResult done);
     /** Ends the paper test, keeping its result or not, and lifts the nozzle off the paper. */
     void end_z_calibration(bool accept, CommandResult done);
+    /** Homes when needed and probes the bed at every screw. Answered once `state()` has the result. */
+    void measure_screws(CommandResult done);
+    /** Homes when needed and lowers the nozzle at the first screw. */
+    void start_screw_round(CommandResult done);
+    /** Goes on to the next screw. `adjusted`: this one was turned, so all of them are checked again. */
+    void accept_screw(bool adjusted, CommandResult done);
+    /** Ends the round and lifts the nozzle off the bed. */
+    void abort_screw_round(CommandResult done);
+
+    /** Asks for the input shaper's values, which Klipper answers on the console. */
+    void fetch_shaper();
+    /** Homes when needed and shakes the toolhead for minutes. Nothing but an emergency stop ends it early. */
+    void measure_shaper(ShaperAxes axes, CommandResult done);
+    void set_shaper_type(Axis axis, const std::string& type, CommandResult done);
+    void set_shaper_frequency(Axis axis, double frequency, CommandResult done);
+    void set_limit(Limit limit, double value, CommandResult done);
     /** Writes what Klipper has learnt to its configuration, and restarts it. */
     void save_config(CommandResult done);
 
     /** Lists a folder below `gcodes`, and keeps the list current until another is asked for. */
     void browse(const std::string& path);
     void delete_file(const std::string& path, CommandResult done);
+
+    /** Reads Moonraker's warnings and announcements again; Klipper's come by themselves. */
+    void fetch_notices();
+    /** Moonraker remembers it for every client. */
+    void dismiss_notice(const std::string& id, CommandResult done);
+
+    /** Reads the newest past prints and keeps them current, or stops doing so. */
+    void follow_history(bool follow);
+    void fetch_more_history();
+    /** Keeps the file and the totals. */
+    void remove_past_print(const std::string& id, CommandResult done);
 
     /** Reads the loaded spool again; Spoolman does not announce how much is left. */
     void fetch_spoolman();
@@ -185,6 +217,11 @@ private:
     void fetch_temperature_store();
     void fetch_last_job();
     void fetch_closed_result();
+    void fetch_announcements();
+    void fetch_history();
+    void collect_notices();
+    void run_homed(const std::string& script, const char* object, CommandResult done);
+    void set_shaper(Axis axis, const std::string& setting, const std::string& value, CommandResult done);
     void fetch_metadata_if_needed();
     void apply(JsonObjectConst status);
     void apply_updates(JsonVariantConst status);
@@ -219,6 +256,16 @@ private:
     std::vector<PowerDevice> power_devices_;
     ConsoleLog console_;
     bool following_console_ = false;
+    std::vector<Notice> moonraker_warnings_;
+    std::vector<Notice> announcements_;
+    std::vector<Notice> notices_;
+    PrintHistory history_;
+    bool following_history_ = false;
+    /** The input shaper is or has been on screen. */
+    bool shaper_asked_ = false;
+    int history_rows_ = 0;
+    /** Counts the questions, so only the answer to the last one is used. */
+    int history_asked_ = 0;
     /** Moonraker has not answered this screen's own update yet. */
     bool update_in_flight_ = false;
     bool reached_ = false;

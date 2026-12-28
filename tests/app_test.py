@@ -38,6 +38,7 @@ ANSWERS = {
     "server.temperature_store": {},
     "server.history.list": {"jobs": []},
     "server.database.get_item": {"value": "000001"},
+    "server.announcements.list": {"entries": []},
     "server.webcams.list": {"webcams": []},
     "server.spoolman.status": {"spoolman_connected": True, "spool_id": 4},
     "server.spoolman.proxy": {"response": {"id": 4, "remaining_weight": 640, "filament": {"name": "ABS"}}, "error": None},

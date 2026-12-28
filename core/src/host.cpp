@@ -37,7 +37,7 @@ void apply_system_info(Host& host, JsonVariantConst info) {
 
 bool can_restart(const PrinterState& state, Restart restart) {
     if (restart == Restart::Screen) return true;
-    return state.job != JobState::Unknown && !has_active_job(state) && !state.z_calibration.active;
+    return is_free(state);
 }
 
 } // namespace alabaster_screen

@@ -71,6 +71,8 @@ std::optional<ui::Action> parse_action(const char* value) {
     if (v == "start_z") return ui::Action::StartZCalibration;
     if (v == "power_on") return ui::Action::TogglePower;
     if (v == "cooldown") return ui::Action::Cooldown;
+    if (v == "measure_screws") return ui::Action::MeasureScrews;
+    if (v == "start_screws") return ui::Action::StartScrews;
     return std::nullopt;
 }
 
@@ -84,6 +86,11 @@ ui::Page parse_page(const std::string& value) {
         {"updates", ui::Page::Updates},   {"system", ui::Page::System},
         {"power", ui::Page::Power},       {"console", ui::Page::Console},   {"network", ui::Page::Network},
         {"clock", ui::Page::Clock},
+        {"bed_screws", ui::Page::BedScrews}, {"bed_screws_paper", ui::Page::BedScrewsPaper},
+        {"input_shaper", ui::Page::InputShaper}, {"shaper_axis", ui::Page::ShaperAxis},
+        {"limits", ui::Page::Limits},
+        {"notices", ui::Page::Notices}, {"notice", ui::Page::NoticeDetails},
+        {"history", ui::Page::History}, {"past_print", ui::Page::PastPrint},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -204,6 +211,23 @@ int main(int argc, char** argv) {
 
         if (fixture["settings"].is<JsonObjectConst>()) apply_settings(state, fixture["settings"]);
         state.last_job = parse_last_job(fixture["last_job"]);
+        if (fixture["measuring"].is<int>()) {
+            begin_measuring(state.shaper, static_cast<ShaperAxes>(fixture["measuring"].as<int>()));
+        }
+        for (JsonVariantConst reply : fixture["replies"].as<JsonArrayConst>()) {
+            const std::string line = reply | "";
+            apply_shaper_reply(state.shaper, line);
+            if (state.screw_round) apply_screw_reply(*state.screw_round, line);
+        }
+        std::vector<Notice> notices = state.warnings;
+        for (const Notice& notice : parse_moonraker_warnings(fixture["server_info"])) notices.push_back(notice);
+        for (const Notice& notice : parse_announcements(fixture["announcements"])) notices.push_back(notice);
+        PrintHistory past;
+        past.loaded = fixture["history"].is<JsonObjectConst>();
+        past.prints = parse_history(fixture["history"]["jobs"]);
+        past.total_prints = fixture["history"]["job_totals"]["total_jobs"] | 0;
+        past.total_time = fixture["history"]["job_totals"]["total_print_time"] | 0.0;
+        past.total_filament = fixture["history"]["job_totals"]["total_filament_used"] | 0.0;
         state.spoolman = fixture["spools"].is<JsonArrayConst>();
         std::vector<Spool> spools;
         for (JsonObjectConst entry : fixture["spools"].as<JsonArrayConst>()) {
@@ -283,6 +307,12 @@ int main(int argc, char** argv) {
         view.power_devices = &power_devices;
         view.console = &console;
         view.network = &network;
+        view.notices = &notices;
+        view.history = &past;
+        const auto open_notice = fixture["notice_place"] | std::size_t{0};
+        if (open_notice < notices.size()) view.choices.notice = notices[open_notice].id;
+        view.choices.past_print = fixture["past_print"] | "";
+        view.choices.shaper_axis = fixture["shaper_axis"] | std::size_t{0};
         view.clock_time = [](double time) {
             const int minutes = static_cast<int>(time / 60) % (24 * 60);
             char text[8];
@@ -345,12 +375,23 @@ int main(int argc, char** argv) {
             for (JsonObjectConst file : fixture["folder"]["files"].as<JsonArrayConst>()) {
                 if (file["modified"] == time) return std::string(file["when"] | "");
             }
+            for (JsonObjectConst job : fixture["history"]["jobs"].as<JsonArrayConst>()) {
+                if (job["start_time"] == time) return std::string(job["when"] | "");
+            }
+            for (JsonObjectConst entry : fixture["announcements"].as<JsonArrayConst>()) {
+                if (entry["date"] == time) return std::string(entry["when"] | "");
+            }
             return std::string();
         };
         std::map<std::string, ui::Thumbnail> row_pictures;
         for (const GcodeFile& file : folder.files) {
             if (!file.metadata.small_thumbnail.empty()) {
                 row_pictures[ui::row_picture_key(file)] = thumbnail.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+            }
+        }
+        for (const PastPrint& print : past.prints) {
+            if (print.file_exists && !print.metadata.small_thumbnail.empty()) {
+                row_pictures[ui::row_picture_key(print.file())] = thumbnail.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
             }
         }
         view.row_pictures = &row_pictures;
@@ -379,6 +420,9 @@ int main(int argc, char** argv) {
         const std::string overlay = fixture["overlay"] | "none";
         view.overlay = overlay == "confirm_cancel"  ? ui::Overlay::ConfirmCancel
                        : overlay == "confirm_start" ? ui::Overlay::ConfirmStart
+                       : overlay == "print_again"   ? ui::Overlay::ConfirmRepeatPastPrint
+                       : overlay == "remove_past_print" ? ui::Overlay::ConfirmRemovePastPrint
+                       : overlay == "measure_shaper" ? ui::Overlay::ConfirmMeasureShaper
                        : overlay == "confirm_stop"  ? ui::Overlay::ConfirmEmergencyStop
                        : overlay == "confirm_delete" ? ui::Overlay::ConfirmDeleteFile
                        : overlay == "delete_preset"  ? ui::Overlay::ConfirmDeletePreset

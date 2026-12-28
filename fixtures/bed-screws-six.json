@@ -1,0 +1,211 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    },
+    "toolhead": {
+      "homed_axes": "xyz",
+      "axis_minimum": [
+        0,
+        0,
+        -2,
+        0
+      ],
+      "axis_maximum": [
+        350,
+        350,
+        330,
+        0
+      ],
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    },
+    "gcode_move": {
+      "speed_factor": 1,
+      "extrude_factor": 1,
+      "homing_origin": [
+        0,
+        0,
+        -0.035,
+        0
+      ],
+      "position": [
+        175,
+        175,
+        10,
+        0
+      ],
+      "gcode_position": [
+        175,
+        175,
+        10,
+        0
+      ]
+    },
+    "bed_mesh": {
+      "profile_name": "default",
+      "probed_matrix": [
+        [
+          0.11,
+          0.07,
+          0.04,
+          0.02,
+          0.01
+        ],
+        [
+          0.08,
+          0.05,
+          0.02,
+          0.01,
+          0.0
+        ],
+        [
+          0.06,
+          0.03,
+          0.0,
+          0.0,
+          -0.02
+        ],
+        [
+          0.05,
+          0.03,
+          0.01,
+          -0.01,
+          -0.02
+        ],
+        [
+          0.04,
+          0.02,
+          0.0,
+          -0.02,
+          -0.03
+        ]
+      ]
+    },
+    "screws_tilt_adjust": {
+      "error": false,
+      "max_deviation": null,
+      "results": {
+        "screw1": {
+          "z": 0,
+          "sign": "CW",
+          "adjust": "00:00",
+          "is_base": true
+        },
+        "screw2": {
+          "z": 0,
+          "sign": "CCW",
+          "adjust": "01:15",
+          "is_base": false
+        },
+        "screw3": {
+          "z": 0,
+          "sign": "CCW",
+          "adjust": "02:45",
+          "is_base": false
+        },
+        "screw4": {
+          "z": 0,
+          "sign": "CW",
+          "adjust": "00:03",
+          "is_base": false
+        },
+        "screw5": {
+          "z": 0,
+          "sign": "CW",
+          "adjust": "00:30",
+          "is_base": false
+        },
+        "screw6": {
+          "z": 0,
+          "sign": "CCW",
+          "adjust": "00:18",
+          "is_base": false
+        }
+      }
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300,
+      "min_extrude_temp": 170
+    },
+    "heater_bed": {
+      "max_temp": 120
+    },
+    "probe": {},
+    "printer": {
+      "max_velocity": 300,
+      "max_accel": 10000,
+      "square_corner_velocity": 5,
+      "minimum_cruise_ratio": 0.5
+    },
+    "screws_tilt_adjust": {
+      "screw1": [
+        30,
+        30
+      ],
+      "screw1_name": "front left screw",
+      "screw2": [
+        175,
+        30
+      ],
+      "screw2_name": "front centre screw",
+      "screw3": [
+        320,
+        30
+      ],
+      "screw3_name": "front right screw",
+      "screw4": [
+        320,
+        320
+      ],
+      "screw4_name": "rear right screw",
+      "screw5": [
+        175,
+        320
+      ],
+      "screw5_name": "rear centre screw",
+      "screw6": [
+        30,
+        320
+      ],
+      "screw6_name": "rear left screw"
+    }
+  },
+  "thumbnail": "cube.png",
+  "page": "bed_screws"
+}

@@ -24,43 +24,45 @@ void Screen::z_offset() {
     if (s_.z_calibration.active) return paper_test(area);
 
     constexpr int kButton = 60;
-    constexpr int kSaveRow = 84;
     const bool starting = view_.is_pending(Action::StartZCalibration);
-    const bool free = live_ && !has_active_job(s_) && !moving();
     const Rect start{area.x, area.bottom() - kButton, area.w, kButton};
-    int bottom = start.y - kGap;
-
-    if (s_.config_pending) {
-        const Rect row{area.x, bottom - kSaveRow, area.w, kSaveRow};
-        card(row);
-        const ButtonSpec save{t_(Text::SaveAndRestart), {Action::SaveConfig}, &icon_save_24, ButtonKind::Primary, free};
-        const int width = natural_width(save);
-        button({row.right() - kInset - width, row.y + 14, width, 56}, save);
-        const int room = row.w - 2 * kInset - width - kGap;
-        const std::string text = t_(Text::ConfigPending);
-        const int lines = std::min(3, Painter::count_lines(text, kBody, room));
-        p_.paragraph(row.x + kInset, row.y + row.h / 2 - (lines - 1) * kBodyLine / 2, room, kBodyLine, lines, text, kBody, colored(kWhite));
-        bottom = row.y - kGap;
-    }
-
-    const Rect guide{area.x, area.y, area.w, bottom - area.y};
+    const Rect guide = unsaved_results({area.x, area.y, area.w, start.y - kGap - area.y});
     card(guide);
     if (starting) {
         message(guide, t_(Text::FindingBed));
     } else {
-        const Text steps[] = {Text::PaperClean, Text::PaperStart, view_.invert_z ? Text::PaperRaise : Text::PaperLower};
-        const double height = guide.h / 3.0;
-        for (int i = 0; i < 3; ++i) {
-            const int middle = guide.y + round(height * (i + 0.5));
-            const int room = guide.w - 2 * kInset - 34;
-            const std::string text = t_(steps[i]);
-            const int lines = std::min(2, Painter::count_lines(text, kTitle, room));
-            p_.text(guide.x + kInset, middle, std::to_string(i + 1), kValue, colored(kActionPrimary));
-            p_.paragraph(guide.x + kInset + 34, middle - (lines - 1) * kBodyLine / 2, room, kBodyLine, lines, text, kTitle, colored(kWhite));
-        }
+        numbered_steps(guide, {t_(Text::PaperClean), t_(Text::PaperStart),
+                               t_(view_.invert_z ? Text::PaperRaise : Text::PaperLower)});
     }
     button(start, {t_(Text::StartCalibration), {Action::StartZCalibration}, &icon_play_24,
-                   s_.config_pending ? ButtonKind::Neutral : ButtonKind::Primary, free});
+                   s_.config_pending ? ButtonKind::Neutral : ButtonKind::Primary, is_idle()});
+}
+
+Rect Screen::unsaved_results(const Rect& area) {
+    if (!s_.config_pending) return area;
+    constexpr int kRow = 84;
+    const Rect row{area.x, area.bottom() - kRow, area.w, kRow};
+    card(row);
+    const ButtonSpec save{t_(Text::SaveAndRestart), {Action::SaveConfig}, &icon_save_24, ButtonKind::Primary, is_idle()};
+    const int width = natural_width(save);
+    button({row.right() - kInset - width, row.y + 14, width, 56}, save);
+    const int room = row.w - 2 * kInset - width - kGap;
+    const std::string text = t_(Text::ConfigPending);
+    const int lines = std::min(3, Painter::count_lines(text, kBody, room));
+    p_.paragraph(row.x + kInset, row.y + row.h / 2 - (lines - 1) * kBodyLine / 2, room, kBodyLine, lines, text, kBody, colored(kWhite));
+    return {area.x, area.y, area.w, area.h - kRow - kGap};
+}
+
+void Screen::numbered_steps(const Rect& r, const std::vector<std::string>& steps) {
+    constexpr int kNumber = 34;
+    const double height = r.h / static_cast<double>(steps.size());
+    const int room = r.w - 2 * kInset - kNumber;
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        const int middle = r.y + round(height * (static_cast<double>(i) + 0.5));
+        const int lines = std::min(2, Painter::count_lines(steps[i], kTitle, room));
+        p_.text(r.x + kInset, middle, std::to_string(i + 1), kValue, colored(kActionPrimary));
+        p_.paragraph(r.x + kInset + kNumber, middle - (lines - 1) * kBodyLine / 2, room, kBodyLine, lines, steps[i], kTitle, colored(kWhite));
+    }
 }
 
 void Screen::paper_test(const Rect& area) {
