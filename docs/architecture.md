@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) approved; all its pages built |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 11 tiles under More have no design yet |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
