@@ -165,6 +165,7 @@ enum class Text : std::uint16_t {
     PaperClean,
     PaperStart,
     PaperLower,
+    PaperRaise,
     StartCalibration,
     FindingBed,
     NozzleHeight,

@@ -430,6 +430,43 @@ TEST_CASE("inverting Z swaps what the arrows do") {
     }
 }
 
+TEST_CASE("inverting Z swaps the Z offset buttons and no others") {
+    Screen screen;
+    screen.state.motion.homed = {true, true, true};
+    screen.state.fan_speed = 0.4;
+    screen.view.page = Page::Tune;
+    const int fan = 2 * static_cast<int>(Dial::PartFan);
+    const int z = 2 * static_cast<int>(Dial::ZOffset);
+    for (bool invert : {false, true}) {
+        screen.view.invert_z = invert;
+        screen.taps.clear();
+        screen.show();
+        screen.tap(527, 338);
+        screen.tap(739, 338);
+        screen.tap(527, 428);
+        screen.tap(739, 428);
+        CHECK(screen.taps == Taps{{Action::TurnDial, fan}, {Action::TurnDial, fan + 1},
+                                  {Action::TurnDial, z + invert}, {Action::TurnDial, z + !invert}});
+    }
+}
+
+TEST_CASE("inverting Z swaps the paper test's buttons") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.state.motion.homed = {true, true, true};
+    screen.state.z_calibration.active = true;
+    screen.state.z_calibration.height = 1.4;
+    screen.view.page = Page::ZOffset;
+    for (bool invert : {false, true}) {
+        screen.view.invert_z = invert;
+        screen.taps.clear();
+        screen.show();
+        screen.tap(660, 170);
+        screen.tap(660, 284);
+        CHECK(screen.taps == Taps{{Action::MovePaperTest, invert}, {Action::MovePaperTest, !invert}});
+    }
+}
+
 TEST_CASE("the language list opens under its button and closes when anything else is touched") {
     Screen screen;
     screen.view.page = Page::Settings;

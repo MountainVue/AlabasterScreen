@@ -48,7 +48,7 @@ void Screen::z_offset() {
     if (starting) {
         message(guide, t_(Text::FindingBed));
     } else {
-        const Text steps[] = {Text::PaperClean, Text::PaperStart, Text::PaperLower};
+        const Text steps[] = {Text::PaperClean, Text::PaperStart, view_.invert_z ? Text::PaperRaise : Text::PaperLower};
         const double height = guide.h / 3.0;
         for (int i = 0; i < 3; ++i) {
             const int middle = guide.y + round(height * (i + 0.5));

@@ -48,6 +48,7 @@ extern const lv_image_dsc_t icon_trash_24;
 extern const lv_image_dsc_t icon_save_24;
 extern const lv_image_dsc_t icon_speed_24;
 extern const lv_image_dsc_t icon_z_moves_nozzle_24;
+extern const lv_image_dsc_t icon_z_moves_bed_24;
 extern const lv_image_dsc_t icon_fan_24;
 extern const lv_image_dsc_t icon_bulb_24;
 extern const lv_image_dsc_t icon_function_24;

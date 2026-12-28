@@ -456,6 +456,10 @@
       "en": "Lower the nozzle until a sheet of paper just drags, then accept.",
       "nb": "Senk dysen til et papirark så vidt tar imot, og godta."
     },
+    "paperRaise": {
+      "en": "Raise the bed until a sheet of paper just drags, then accept.",
+      "nb": "Hev byggeplaten til et papirark så vidt tar imot, og godta."
+    },
     "startCalibration": {
       "en": "Start",
       "nb": "Start"

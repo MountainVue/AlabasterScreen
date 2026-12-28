@@ -267,7 +267,7 @@ void Screen::tune() {
     };
     std::vector<Row> shown{{Dial::Speed, Text::Speed, icon_speed_24}, {Dial::Flow, Text::Flow, icon_spool_24}};
     if (s_.fan_speed) shown.push_back({Dial::PartFan, Text::PartFan, icon_fan_24});
-    shown.push_back({Dial::ZOffset, Text::ZOffset, icon_z_moves_nozzle_24});
+    shown.push_back({Dial::ZOffset, Text::ZOffset, view_.invert_z ? icon_z_moves_bed_24 : icon_z_moves_nozzle_24});
 
     const double step = (area.h + kGap) / static_cast<double>(shown.size());
     for (std::size_t i = 0; i < shown.size(); ++i) {
@@ -284,13 +284,21 @@ void Screen::tune() {
         const bool usable = live_ && (dial != Dial::ZOffset || s_.motion.homed[2]);
         const auto turn = [&](int x, bool up) {
             const Rect at{x, middle - 28, 72, 56};
-            button(at, {"", {Action::TurnDial, 2 * static_cast<int>(dial) + up}, up ? &icon_add_24 : &icon_minus_24,
-                        ButtonKind::Neutral, usable && turn_dial(dial, value, up) != value});
+            const Command command{Action::TurnDial, 2 * static_cast<int>(dial) + up};
+            const bool enabled = usable && turn_dial(dial, value, up) != value;
+            if (dial == Dial::ZOffset) {
+                button(at, {up ? "+" : "-", command, up != view_.invert_z ? &icon_up_24 : &icon_down_24,
+                            ButtonKind::Neutral, enabled, &kHeading});
+            } else {
+                button(at, {"", command, up ? &icon_add_24 : &icon_minus_24, ButtonKind::Neutral, enabled});
+            }
         };
-        turn(r.right() - 297, false);
+        // The right-hand button moves the nozzle, or the bed, up.
+        const bool mirrored = dial == Dial::ZOffset && view_.invert_z;
+        turn(r.right() - 297, mirrored);
         p_.text(r.right() - 155, middle, dial == Dial::ZOffset ? decimals(value, 3, true) : percentage(value), kValue,
                 {kWhite, LV_OPA_COVER, Align::Center});
-        turn(r.right() - 85, true);
+        turn(r.right() - 85, !mirrored);
     }
 }
 
