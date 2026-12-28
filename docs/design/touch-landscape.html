@@ -199,7 +199,7 @@ const fresh=()=>({scr:'home',past:[],wait:'10',recent:false,result:'',camera:'on
  lang:'English',langOpen:false,menu:false,adding:false,name:'',startup:true,invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
  kb:'abc',line:'',pass:'',wrong:false,net:'Verksted',known:['Verksted','Hytta'],ssid:'',joining:'',scanning:false,wired:false,manager:true,
  screws:'both',tilt:false,corner:0,right:0,level:false,shaper:{X:['MZV',48.2],Y:['EI',39.6]},axis:'X',hz:'1',found:{},shaking:'',queue:[],sweep:62,chip:true,
- limit:{velocity:300,accel:10000,corner:5,cruise:50},notices:[...allNotices],read:0,newer:false,hours:'24',install:'Off',prints:[...allPrints],print:0,
+ limit:{velocity:300,accel:10000,corner:5,cruise:50},notices:[...allNotices],read:0,newer:false,days:'1',install:'Off',prints:[...allPrints],print:0,
  dev:'',relays:{Printer:'on','Chamber Light':'on','Air Filter':'off','Dry Box':'off'},turning:'',down:false,reach:false,log:[...said],
  presets:{PLA:[210,60],PETG:[240,80],ABS:[250,100]}})
 const pct=47
@@ -398,7 +398,7 @@ settings(){
  const tg=(key,name,on,icon='',c='mut')=>`<button class="row" data-tg="${key}">${icon?`<span class="${c}" style="display:flex">${I(icon)}</span>`:''}<span class="t">${name}</span><span class="tog sp" role="switch" aria-checked="${on}"></span></button>`
  const ctl=(name,x)=>`<div class="row ctl"><span class="t">${name}</span><span class="sp">${x}</span></div>`
  return sub('Settings',`<div class="set" data-keep="1"><h3>General</h3><div class="card">${ctl('Language',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-lang="open">${S.lang}${I('down')}</button>`)}${ctl('Picture','<button class="b" style="width:240px;min-height:52px" data-flip="1">Turn 180°</button>')}${tg('startup','Startup animation',S.startup)}${ctl('Clock after (min)',seg('wait',['Off','1','5','10','30']))}</div>
- <h3>AlabasterScreen updates</h3><div class="card">${ctl('Hours between checks',seg('hours',['Off','1','6','12','24']))}<div ${S.hours==='Off'?'inert style="opacity:.5"':''}>${ctl('Install when idle (min)',seg('install',['Off','10','30','60','120']))}</div></div>
+ <h3>AlabasterScreen updates</h3><div class="card">${ctl('Days between checks',seg('days',['Off','1','3','7','30']))}<div ${S.days==='Off'?'inert style="opacity:.5"':''}>${ctl('Install when idle (min)',seg('install',['Off','10','30','60','120']))}</div></div>
  ${S.langOpen?`<div class="list">${['English','Norsk'].map(l=>`<button data-lang="${l}">${l}${l===S.lang?`<span class="ok" style="display:flex">${I('check')}</span>`:''}</button>`).join('')}</div>`:''}
  <h3>Move</h3><div class="card">${tg('invert','Invert Z direction',S.invert)}</div>
  <h3>Material presets</h3><div class="card">${Object.entries(S.presets).map(([n,t],_,all)=>ctl(n,`<span class="fx">${['Hotend','Bed'].map((h,i)=>`<button class="b" style="width:170px;min-height:52px" data-pad="${h}" data-material="${n}">${t[i]===null?`${h} not set`:`${h} ${degrees(t[i])}`}</button>`).join('')}<button class="b" style="width:56px;min-height:52px" data-remove="${n}" aria-label="Delete ${n}" ${all.length>1?'':'disabled'}>${I('trash')}</button></span>`)).join('')}<button class="row" data-key="new">${I('add')}<span class="t">Add preset</span></button></div>

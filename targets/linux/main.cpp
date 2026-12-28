@@ -281,7 +281,7 @@ int main(int argc, char** argv) {
     settings.invert_z = config.invert_z;
     settings.startup_animation = config.startup_animation;
     settings.clock_minutes = config.clock_minutes;
-    settings.update_check_hours = config.update_check_hours;
+    settings.update_check_days = config.update_check_days;
     settings.update_install_minutes = config.update_install_minutes;
     settings.graph = config.graph;
     settings.mesh_3d = config.mesh_3d;

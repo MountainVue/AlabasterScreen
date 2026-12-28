@@ -29,8 +29,8 @@ struct Settings {
     bool startup_animation = true;
     /** See `Config::clock_minutes`. */
     int clock_minutes = 0;
-    /** See `Config::update_check_hours`. */
-    int update_check_hours = 0;
+    /** See `Config::update_check_days`. */
+    int update_check_days = 0;
     /** See `Config::update_install_minutes`. */
     int update_install_minutes = 0;
     GraphOptions graph;
@@ -90,6 +90,7 @@ private:
     bool may_show_clock() const;
     /** Looks for a new version of this screen, and installs it, as Settings says. Call once a second. */
     void keep_up_to_date();
+    bool update_check_is_due() const;
     void command(ui::Action action, int argument);
     void turn(const std::string& key, Turn next);
     void send_turn(const std::string& key);
@@ -136,10 +137,11 @@ private:
     int quiet_seconds_ = 0;
     /** The same, but goes on while the clock shows and starts over while a heater is on. */
     int unused_seconds_ = 0;
-    /** Since Settings last made it look for a new version of this screen. None: not since it started. */
+    int seconds_running_ = 0;
+    /** Since it last looked for a new version of this screen by itself. None: not since it started. */
     std::optional<int> seconds_since_check_;
-    /** Installing what the last check found has been tried, so a failure is not repeated every second. */
-    bool install_tried_ = false;
+    /** The same for installing one. */
+    std::optional<int> seconds_since_install_;
 
     std::string thumbnail_path_;
     std::future<std::optional<std::string>> thumbnail_download_;

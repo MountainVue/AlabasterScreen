@@ -64,6 +64,13 @@ struct Updates {
 /** Moonraker's `version_info`. */
 std::vector<UpdateSource> parse_update_sources(JsonObjectConst version_info);
 
+/** The last time this screen looked for a new version of itself without being asked. */
+struct ScreenCheck {
+    /** Seconds since the epoch; 0 for never. */
+    double time = 0;
+    bool succeeded = false;
+};
+
 /** This screen, when there is a new version of it; or null. */
 const UpdateSource* screen_update(const Updates& updates);
 

@@ -928,9 +928,9 @@
       "en": "AlabasterScreen updates",
       "nb": "Oppdatering av AlabasterScreen"
     },
-    "updateCheckHours": {
-      "en": "Hours between checks",
-      "nb": "Timer mellom hver sjekk"
+    "updateCheckDays": {
+      "en": "Days between checks",
+      "nb": "Dager mellom hver sjekk"
     },
     "updateInstallMinutes": {
       "en": "Install when idle (min)",

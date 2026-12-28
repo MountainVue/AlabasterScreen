@@ -367,7 +367,7 @@ int main(int argc, char** argv) {
         }
         view.startup_animation = fixture["startup_animation"] | true;
         view.clock_minutes = fixture["clock_minutes"] | 10;
-        view.update_check_hours = fixture["update_check_hours"] | 24;
+        view.update_check_days = fixture["update_check_days"] | 1;
         view.update_install_minutes = fixture["update_install_minutes"] | 0;
         view.choices.file_from_home = fixture["file_from_home"] | false;
         view.invert_z = fixture["invert_z"] | false;

@@ -182,14 +182,16 @@ last. A check already under way cannot be interrupted. An update may restart
 Klipper, so it is refused during a print, a pause or a calibration, and nothing
 that moves the printer starts until it is done, whichever client started it.
 
-This screen looks for a new version of itself, and only itself, when it starts
-and then as often as Settings says, at least once a day unless it is turned off.
-A print makes the check wait, and one that fails is tried again after ten
-minutes. A new version is a line under Notices and an icon beside the time, also
+This screen looks for a new version of itself, and only itself, as seldom as
+Settings says and never more than once a day. When it last did is kept in
+Moonraker's database, under `alabaster_screen`, so a restart does not make it
+look again. What Moonraker already knows is read at every connection, which asks
+nobody else. A print makes the check wait, and one that fails is tried again the
+next day. A new version is a line under Notices and an icon beside the time, also
 on the clock, both leading to Updates. Installing without a question is off by
-default. It needs a check that found something, and the chosen minutes without a
+default. It needs a known new version, checks that are on, and the chosen minutes without a
 touch, a job, a calibration, a command under way or a heater on
-(`can_install_unattended`). A failed attempt waits for the next check.
+(`can_install_unattended`). A failed attempt is repeated after a day.
 
 System reads the computer's state with `machine.proc_stats` every two seconds,
 and only while it is open; `notify_proc_stat_update` stays discarded. Every

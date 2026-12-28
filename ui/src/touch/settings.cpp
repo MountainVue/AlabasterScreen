@@ -68,9 +68,9 @@ void Screen::settings() {
     wait_choice(Text::ClockAfter, kClockMinutes, view_.clock_minutes, Action::ChooseClockMinutes);
 
     group(t_(Text::ScreenUpdates), 2 * kControlRow);
-    wait_choice(Text::UpdateCheckHours, kUpdateCheckHours, view_.update_check_hours, Action::ChooseUpdateCheckHours);
+    wait_choice(Text::UpdateCheckDays, kUpdateCheckDays, view_.update_check_days, Action::ChooseUpdateCheckDays);
     divider();
-    p_.set_dimmed(view_.update_check_hours == 0);
+    p_.set_dimmed(view_.update_check_days == 0);
     wait_choice(Text::UpdateInstallMinutes, kUpdateInstallMinutes, view_.update_install_minutes,
                 Action::ChooseUpdateInstallMinutes);
     p_.set_dimmed(false);

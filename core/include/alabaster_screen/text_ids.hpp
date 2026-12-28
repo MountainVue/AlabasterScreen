@@ -295,7 +295,7 @@ enum class Text : std::uint16_t {
     AllFiles,
     ClockAfter,
     ScreenUpdates,
-    UpdateCheckHours,
+    UpdateCheckDays,
     UpdateInstallMinutes,
     LongDate,
     Weekdays,

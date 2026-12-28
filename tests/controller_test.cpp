@@ -1387,42 +1387,65 @@ void refuse(App& app, const char* method, int code) {
                           R"(,"error":{"code":)" + std::to_string(code) + R"(,"message":"no"}})");
 }
 
-/** Looks every hour, and has just found a new version. The heaters are off. */
+constexpr int kDay = 86400;
+
+/** What an earlier run saved about its last check, or nothing. Call before anything else is asked for. */
+void last_check(App& app, const std::string& value) {
+    for (const std::string& text : app.transport.sent) {
+        JsonDocument request;
+        deserializeJson(request, text);
+        if (request["params"]["key"] != "update_check" || request["method"] != "server.database.get_item") continue;
+        const std::string id = std::to_string(request["id"].as<unsigned>());
+        app.transport.receive(R"({"jsonrpc":"2.0","id":)" + id +
+                              (value.empty() ? R"(,"error":{"code":404,"message":"Key not found"}})"
+                                             : R"(,"result":{"value":)" + value + "}}"));
+        return;
+    }
+    FAIL("the last check was not asked for");
+}
+
+/** Looks every third day, and has just found a new version. The heaters are off. */
 void with_new_version(App& app, int install_place) {
+    last_check(app, "");
     app.equipped("standby");
     status(app, R"({"extruder":{"target":0}})");
-    app.controller.on_action(Action::ChooseUpdateCheckHours, 1);
+    app.controller.on_action(Action::ChooseUpdateCheckDays, 2);
     app.controller.on_action(Action::ChooseUpdateInstallMinutes, install_place);
-    wait(app, 1);
+    wait(app, 300);
     app.transport.respond("machine.update.status", kNewScreen);
     app.transport.respond("machine.update.refresh", kNewScreen);
+    app.controller.touched();
     app.transport.sent.clear();
 }
 
 } // namespace
 
-TEST_CASE("a new version is looked for as often as Settings says") {
+TEST_CASE("a new version is looked for as seldom as Settings says") {
     App app;
     with_new_version(app, 0);
-    CHECK(parse_config(app.file).update_check_hours == 1);
+    CHECK(parse_config(app.file).update_check_days == 3);
     CHECK(app.session.notices().size() == 1);
-    wait(app, 3598);
+    wait(app, 3 * kDay - 2);
     CHECK_FALSE(app.sent("machine.update.status"));
     wait(app, 2);
     CHECK(app.sent("machine.update.status"));
     CHECK_FALSE(app.sent("machine.update.upgrade"));
 
-    SUBCASE("a check that fails is tried again sooner") {
+    SUBCASE("a check that fails is tried again the next day, not before") {
         app.transport.respond("machine.update.status", kNewScreen);
         refuse(app, "machine.update.refresh", 500);
         app.transport.sent.clear();
-        wait(app, 601);
-        CHECK(count_sent(app, "machine.update.status") == 1);
+        wait(app, kDay - 2);
+        CHECK_FALSE(app.sent("machine.update.status"));
+        wait(app, 2);
+        CHECK(app.sent("machine.update.status"));
     }
     SUBCASE("a print makes it wait") {
+        app.transport.respond("machine.update.status", kNewScreen);
+        app.transport.respond("machine.update.refresh", kNewScreen);
         status(app, R"({"print_stats":{"state":"printing"}})");
         app.transport.sent.clear();
-        wait(app, 7300);
+        wait(app, 4 * kDay);
         CHECK_FALSE(app.sent("machine.update.status"));
         status(app, R"({"print_stats":{"state":"complete"}})");
         wait(app, 1);
@@ -1430,16 +1453,44 @@ TEST_CASE("a new version is looked for as often as Settings says") {
     }
 }
 
+TEST_CASE("a restart does not make it look again within the day") {
+    App app;
+    const auto saved = [&](int seconds_ago, bool succeeded) {
+        last_check(app, R"({"time":)" + std::to_string(app.now - seconds_ago) + R"(,"succeeded":)" +
+                            (succeeded ? "true}" : "false}"));
+        app.equipped("standby");
+        app.controller.on_action(Action::ChooseUpdateCheckDays, 2);
+        app.transport.sent.clear();
+        wait(app, 1000);
+        return app.sent("machine.update.status");
+    };
+    SUBCASE("checked an hour ago") { CHECK_FALSE(saved(3600, true)); }
+    SUBCASE("failed an hour ago") { CHECK_FALSE(saved(3600, false)); }
+    SUBCASE("checked two days ago, of three") { CHECK_FALSE(saved(2 * kDay, true)); }
+    SUBCASE("failed two days ago") { CHECK(saved(2 * kDay, false)); }
+    SUBCASE("checked four days ago") { CHECK(saved(4 * kDay, true)); }
+    SUBCASE("saved by a clock that was ahead") { CHECK_FALSE(saved(-kDay, true)); }
+}
+
+TEST_CASE("the clock being set does not make it look twice") {
+    App app;
+    with_new_version(app, 0);
+    app.now += 1000 * kDay;
+    wait(app, 1000);
+    CHECK_FALSE(app.sent("machine.update.status"));
+}
+
 TEST_CASE("a new version is never looked for when that is off") {
     App app;
+    last_check(app, "");
     app.equipped("standby");
     app.controller.on_action(Action::ChooseUpdateInstallMinutes, 1);
-    wait(app, 90000);
+    wait(app, 2 * kDay);
     CHECK_FALSE(app.sent("machine.update.status"));
     CHECK_FALSE(app.sent("machine.update.upgrade"));
-    CHECK(parse_config("").update_check_hours == 24);
+    CHECK(parse_config("").update_check_days == 1);
     CHECK(parse_config("").update_install_minutes == 0);
-    CHECK(parse_config("[main]\nupdate_check_hours: 25\n").warnings.size() == 1);
+    CHECK(parse_config("[main]\nupdate_check_days: -1\n").warnings.size() == 1);
 }
 
 TEST_CASE("a new version is installed once nobody has used the printer for the chosen time") {
@@ -1469,11 +1520,13 @@ TEST_CASE("a new version is installed once nobody has used the printer for the c
         wait(app, 2000);
         CHECK_FALSE(app.sent("machine.update.upgrade"));
     }
-    SUBCASE("a failure is not repeated until the next check") {
+    SUBCASE("a failure is not repeated the same day") {
         wait(app, 101);
         refuse(app, "machine.update.upgrade", 500);
-        wait(app, 1000);
+        wait(app, kDay - 10);
         CHECK(count_sent(app, "machine.update.upgrade") == 1);
+        wait(app, 10);
+        CHECK(count_sent(app, "machine.update.upgrade") == 2);
     }
 }
 

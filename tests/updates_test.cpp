@@ -168,14 +168,16 @@ TEST_CASE("this screen is checked alone and ahead of the others, and a new versi
     Printer printer;
     printer.load();
     printer.session.check_updates(false);
-    printer.session.check_screen_update();
+    printer.session.check_screen_update(1000);
     printer.transport.respond("machine.update.status", kStatus);
     printer.transport.respond("machine.update.refresh", kStatus);
     CHECK(printer.refreshed() == "AlabasterScreen");
-    CHECK(printer.session.updates().checked.count("AlabasterScreen") == 0);
+    CHECK_FALSE(printer.session.screen_check()->succeeded);
     CHECK(printer.session.notices().empty());
     printer.transport.respond("machine.update.refresh", R"({"version_info":{"AlabasterScreen":
         {"owner":"MountainVue","version":"v1","remote_version":"v2","is_valid":true}}})");
+    CHECK(printer.session.screen_check()->succeeded);
+    CHECK(printer.transport.last("server.database.post_item")["params"]["value"]["time"] == 1000);
     REQUIRE(printer.session.notices().size() == 1);
     CHECK(printer.session.notices()[0].kind == Notice::Kind::Update);
     CHECK_FALSE(printer.session.notices()[0].is_warning());

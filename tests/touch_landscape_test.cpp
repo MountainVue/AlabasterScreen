@@ -1115,11 +1115,11 @@ TEST_CASE("installing by itself can be chosen only when new versions are looked 
         }
         return std::count(hit.begin(), hit.end(), Action::ChooseUpdateInstallMinutes);
     };
-    screen.view.update_check_hours = 24;
+    screen.view.update_check_days = 1;
     CHECK(tap_last_row() > 0);
     screen.view.page = Page::Home;
     screen.show();
     screen.view.page = Page::Settings;
-    screen.view.update_check_hours = 0;
+    screen.view.update_check_days = 0;
     CHECK(tap_last_row() == 0);
 }

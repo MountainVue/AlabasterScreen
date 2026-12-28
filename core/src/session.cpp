@@ -17,6 +17,7 @@ constexpr std::size_t kRecentFiles = 3;
 /** Where Moonraker's database keeps what must outlive this app. */
 constexpr const char* kDatabase = "alabaster_screen";
 constexpr const char* kClosedResult = "closed_result";
+constexpr const char* kScreenCheck = "update_check";
 
 /** Without trailing zeros, and never in the exponent form Klipper cannot read. */
 std::string number(double value) {
@@ -72,7 +73,8 @@ void Session::on_open() {
                   fetch_announcements();
                   if (following_history_) fetch_history();
                   if (following_console_) fetch_console();
-                  if (updates_.loaded) fetch_updates(false);
+                  fetch_updates(false);
+                  if (!screen_check_) fetch_screen_check();
               });
 }
 
@@ -221,6 +223,32 @@ void Session::fetch_closed_result() {
                   if (!closed_result_) closed_result_ = "";
                   changed();
               });
+}
+
+void Session::fetch_screen_check() {
+    JsonDocument params;
+    params["namespace"] = kDatabase;
+    params["key"] = kScreenCheck;
+    rpc_.call("server.database.get_item", params.as<JsonVariantConst>(),
+              [this](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr && (error->code == RpcClient::kConnectionLostCode || error->code == RpcClient::kNotSentCode)) {
+                      return;
+                  }
+                  // Moonraker answers with an error until something has been saved.
+                  screen_check_.emplace();
+                  if (error != nullptr) return;
+                  screen_check_->time = result["value"]["time"] | 0.0;
+                  screen_check_->succeeded = result["value"]["succeeded"] | false;
+              });
+}
+
+void Session::save_screen_check() {
+    JsonDocument params;
+    params["namespace"] = kDatabase;
+    params["key"] = kScreenCheck;
+    params["value"]["time"] = screen_check_->time;
+    params["value"]["succeeded"] = screen_check_->succeeded;
+    rpc_.call("server.database.post_item", params.as<JsonVariantConst>(), [](JsonVariantConst, const RpcError*) {});
 }
 
 bool Session::has_open_result() const {
@@ -832,8 +860,9 @@ void Session::fetch_updates(bool check_mountainvue) {
     });
 }
 
-void Session::check_screen_update() {
-    updates_.checked.erase(kScreenSource);
+void Session::check_screen_update(double now) {
+    screen_check_ = ScreenCheck{now, false};
+    save_screen_check();
     read_updates([this] {
         if (!can_check_updates(state_) || updates_.installing || updates_.checking == kScreenSource ||
             updates_.find(kScreenSource) == nullptr) {
@@ -887,6 +916,10 @@ void Session::check_next_source() {
                   constexpr int kBusy = 503;
                   updates_.checking.clear();
                   updates_.checked[id] = error == nullptr;
+                  if (id == kScreenSource && error == nullptr && screen_check_ && !screen_check_->succeeded) {
+                      screen_check_->succeeded = true;
+                      save_screen_check();
+                  }
                   if (error == nullptr) {
                       apply_updates(result);
                   } else if (error->code == kBusy || error->code == RpcClient::kConnectionLostCode ||

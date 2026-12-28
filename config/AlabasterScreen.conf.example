@@ -13,11 +13,10 @@ startup_animation: true
 # Minutes without a touch before the screen of an idle printer turns into a
 # clock. 0 turns the clock off.
 clock_after: 10
-# Hours between looking for a new version of AlabasterScreen, at most 24.
-# 0 turns it off.
-update_check_hours: 24
+# Days between looking for a new version of AlabasterScreen. 0 turns it off.
+update_check_days: 1
 # Minutes without a touch, a print or a heater on before a new version is
-# installed by itself. 0 never does. Needs update_check_hours.
+# installed by itself. 0 never does. Needs update_check_days.
 update_install_after: 0
 # true when the bed moves up and down instead of the nozzle: the up arrow on
 # Move then raises the bed, which is Z-.

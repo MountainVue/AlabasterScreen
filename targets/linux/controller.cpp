@@ -16,7 +16,9 @@ constexpr std::time_t kRefreshSeconds = 3;
 constexpr std::time_t kSettleSeconds = 3;
 /** GitHub limits how often it answers an address. */
 constexpr std::time_t kUpdateCheckSeconds = 300;
-constexpr int kCheckRetrySeconds = 600;
+constexpr int kDaySeconds = 24 * 60 * 60;
+/** Right after the computer has started there may be no network yet. */
+constexpr int kFirstCheckSeconds = 300;
 constexpr std::time_t kInstallPollSeconds = 30;
 constexpr std::time_t kHostPollSeconds = 2;
 constexpr std::time_t kNetworkPollSeconds = 5;
@@ -247,13 +249,13 @@ bool Controller::change_setting(ui::Action action, int argument) {
         if (saved) settings_.clock_minutes = minutes;
         break;
     }
-    case ui::Action::ChooseUpdateCheckHours: {
-        if (place >= ui::kUpdateCheckHours.size()) return true;
-        const int hours = ui::kUpdateCheckHours[place];
+    case ui::Action::ChooseUpdateCheckDays: {
+        if (place >= ui::kUpdateCheckDays.size()) return true;
+        const int hours = ui::kUpdateCheckDays[place];
         saved = settings_.save([&](const std::string& text) {
-            return with_main_option(text, "update_check_hours", std::to_string(hours));
+            return with_main_option(text, "update_check_days", std::to_string(hours));
         });
-        if (saved) settings_.update_check_hours = hours;
+        if (saved) settings_.update_check_days = hours;
         break;
     }
     case ui::Action::ChooseUpdateInstallMinutes: {
@@ -400,29 +402,38 @@ bool Controller::may_show_clock() const {
 void Controller::keep_up_to_date() {
     const PrinterState& state = session_.state();
     unused_seconds_ = may_show_clock() && can_install_unattended(state) ? unused_seconds_ + 1 : 0;
+    ++seconds_running_;
     if (seconds_since_check_) ++*seconds_since_check_;
+    if (seconds_since_install_) ++*seconds_since_install_;
 
     const Availability availability = session_.availability();
     const bool reached =
         availability != Availability::MoonrakerConnecting && availability != Availability::MoonrakerReconnecting;
-    const Updates& updates = session_.updates();
-    if (settings_.update_check_hours == 0 || !reached || updates.installing) return;
+    if (settings_.update_check_days == 0 || !reached || session_.updates().installing) return;
 
-    const auto checked = updates.checked.find(kScreenSource);
-    const bool answered = checked != updates.checked.end() && checked->second;
-    const bool failed = !updates.loaded || (updates.find(kScreenSource) != nullptr && !answered);
-    const int wait = failed ? kCheckRetrySeconds : settings_.update_check_hours * 3600;
-    if (can_check_updates(state) && seconds_since_check_.value_or(wait) >= wait) {
+    if (can_check_updates(state) && update_check_is_due()) {
         seconds_since_check_ = 0;
-        install_tried_ = false;
-        session_.check_screen_update();
+        session_.check_screen_update(static_cast<double>(now_));
         return;
     }
 
     const int unused = settings_.update_install_minutes * 60;
-    if (unused == 0 || unused_seconds_ < unused || !answered || install_tried_ || screen_update(updates) == nullptr) return;
-    install_tried_ = true;
+    if (unused == 0 || unused_seconds_ < unused || seconds_since_install_.value_or(kDaySeconds) < kDaySeconds ||
+        screen_update(session_.updates()) == nullptr) {
+        return;
+    }
+    seconds_since_install_ = 0;
     session_.install_update(kScreenSource, track(ui::Action::ConfirmUpdate));
+}
+
+/** Never twice in a day, whatever fails or restarts. */
+bool Controller::update_check_is_due() const {
+    const std::optional<ScreenCheck>& last = session_.screen_check();
+    if (!last || seconds_running_ < kFirstCheckSeconds) return false;
+    const int wait = last->succeeded ? settings_.update_check_days * kDaySeconds : kDaySeconds;
+    // The wall clock may be wrong until the computer gets the time, so it only counts across a restart.
+    if (seconds_since_check_) return *seconds_since_check_ >= wait;
+    return static_cast<double>(now_) - last->time >= wait || seconds_running_ >= wait;
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -1163,7 +1174,7 @@ void Controller::show(std::time_t now) {
     view.invert_z = settings_.invert_z;
     view.startup_animation = settings_.startup_animation;
     view.clock_minutes = settings_.clock_minutes;
-    view.update_check_hours = settings_.update_check_hours;
+    view.update_check_days = settings_.update_check_days;
     view.update_install_minutes = settings_.update_install_minutes;
     view.graph = settings_.graph;
     view.mesh_3d = settings_.mesh_3d;

@@ -66,10 +66,10 @@ versions of what comes from MountainVue. The rest is checked when you press
 Check, which can take minutes. Installing asks first, and waits until no print
 is active or paused.
 
-Once a day the screen looks for a new version of itself. When there is one, an
-icon beside the time and a line in More > Notices lead to Updates. **More >
-Settings > AlabasterScreen updates** has the hours between checks, at most 24,
-or turns them off. It can also install a new version by itself, after the
+The screen looks for a new version of itself, at most once a day. When there is
+one, an icon beside the time and a line in More > Notices lead to Updates.
+**More > Settings > AlabasterScreen updates** has the days between checks, or
+turns them off. It can also install a new version by itself, after the
 printer has been idle for the minutes you choose: no touch, no print and no
 heater on. That is off until you turn it on. The screen then restarts and
 compiles, which takes a few minutes.

@@ -38,6 +38,7 @@ ANSWERS = {
     "server.temperature_store": {},
     "server.history.list": {"jobs": []},
     "server.database.get_item": {"value": "000001"},
+    "machine.update.status": {"busy": False, "version_info": {}},
     "server.announcements.list": {"entries": []},
     "server.webcams.list": {"webcams": []},
     "server.spoolman.status": {"spoolman_connected": True, "spool_id": 4},

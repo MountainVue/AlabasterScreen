@@ -65,6 +65,8 @@ public:
     const std::optional<Webcam>& camera() const { return camera_; }
     /** What Moonraker can update, once `fetch_updates` has been answered. */
     const Updates& updates() const { return updates_; }
+    /** Kept in Moonraker's database, so it survives a restart; none until Moonraker has answered. */
+    const std::optional<ScreenCheck>& screen_check() const { return screen_check_; }
     /** The computer that runs Klipper, once `fetch_host` has been answered. */
     const Host& host() const { return host_; }
     /** What Moonraker can switch. Known without Klipper, which may have no power itself. */
@@ -180,9 +182,9 @@ public:
     void check_updates(bool mountainvue);
     /**
      * Looks for a new version of this screen alone, ahead of the checks that
-     * wait. `updates().checked` has no entry for it until it is answered.
+     * wait, and remembers `now` as `screen_check`.
      */
-    void check_screen_update();
+    void check_screen_update(double now);
     /** Answered when it is installed. Drops the checks that wait. */
     void install_update(const std::string& id, CommandResult done);
 
@@ -221,6 +223,8 @@ private:
     void fetch_temperature_store();
     void fetch_last_job();
     void fetch_closed_result();
+    void fetch_screen_check();
+    void save_screen_check();
     void fetch_announcements();
     void fetch_history();
     void collect_notices();
@@ -255,6 +259,7 @@ private:
     std::vector<Spool> spools_;
     std::optional<Webcam> camera_;
     Updates updates_;
+    std::optional<ScreenCheck> screen_check_;
     Host host_;
     bool host_asked_ = false;
     std::vector<PowerDevice> power_devices_;
