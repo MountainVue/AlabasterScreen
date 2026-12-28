@@ -9,7 +9,6 @@
 
 #include <array>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -179,8 +178,6 @@ struct PrinterState {
     MotionLimits limits;
     /** What Klipper says about its configuration. */
     std::vector<Notice> warnings;
-    /** Klipper's own commands that a macro has replaced, with the name each still answers to. */
-    std::map<std::string, std::string> renamed_commands;
     /** Klipper has results that only `SAVE_CONFIG` writes to its configuration. */
     bool config_pending = false;
     /** `min_extrude_temp`. Zero turns Klipper's own protection off. */
@@ -213,9 +210,6 @@ void apply_status(PrinterState& state, JsonObjectConst status);
 
 /** Reads limits, pin types and macro descriptions from a `configfile.settings` object. */
 void apply_settings(PrinterState& state, JsonObjectConst settings);
-
-/** `script` with every command that a macro has replaced called by the name Klipper's own still has. */
-std::string with_builtin_commands(const PrinterState& state, const std::string& script);
 
 FileMetadata parse_metadata(JsonObjectConst metadata);
 

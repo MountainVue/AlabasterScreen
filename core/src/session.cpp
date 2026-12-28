@@ -356,24 +356,18 @@ void Session::command(const char* method, const JsonDocument& params, CommandRes
 
 void Session::gcode(const std::string& script, CommandResult done) {
     JsonDocument params;
-    params["script"] = with_builtin_commands(state_, script);
+    params["script"] = script;
     command("printer.gcode.script", params, std::move(done));
 }
 
-// Moonraker's own methods for these three run the macros that replaced them.
-void Session::pause(CommandResult done) { gcode("PAUSE", std::move(done)); }
-void Session::resume(CommandResult done) { gcode("RESUME", std::move(done)); }
-// Klipper's own CANCEL_PRINT leaves the heaters on.
-void Session::cancel(CommandResult done) { gcode("CANCEL_PRINT\nTURN_OFF_HEATERS", std::move(done)); }
+void Session::pause(CommandResult done) { command("printer.print.pause", std::move(done)); }
+void Session::resume(CommandResult done) { command("printer.print.resume", std::move(done)); }
+void Session::cancel(CommandResult done) { command("printer.print.cancel", std::move(done)); }
 void Session::firmware_restart(CommandResult done) { command("printer.firmware_restart", std::move(done)); }
 void Session::restart_klipper(CommandResult done) { command("printer.restart", std::move(done)); }
 void Session::emergency_stop(CommandResult done) { command("printer.emergency_stop", std::move(done)); }
 
 void Session::start(const std::string& filename, CommandResult done) {
-    if (state_.renamed_commands.count("SDCARD_PRINT_FILE") > 0) {
-        gcode("SDCARD_PRINT_FILE FILENAME=\"" + filename + "\"", std::move(done));
-        return;
-    }
     JsonDocument params;
     params["filename"] = filename;
     command("printer.print.start", params, std::move(done));
@@ -485,11 +479,7 @@ void Session::set_output(const Output& output, double value, CommandResult done)
     }
 }
 
-void Session::run_macro(const std::string& name, CommandResult done) {
-    JsonDocument params;
-    params["script"] = name;
-    command("printer.gcode.script", params, std::move(done));
-}
+void Session::run_macro(const std::string& name, CommandResult done) { gcode(name, std::move(done)); }
 
 void Session::calibrate_mesh(CommandResult done) {
     gcode("BED_MESH_CALIBRATE", std::move(done));

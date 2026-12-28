@@ -128,33 +128,29 @@ TEST_CASE("cancelling asks first, and only the answer reaches the printer") {
     app.controller.on_action(Action::Cancel, 0);
     app.controller.tick(app.now);
     CHECK(app.profile.view.overlay == ui::Overlay::ConfirmCancel);
-    CHECK(app.script().empty());
+    CHECK_FALSE(app.sent("printer.print.cancel"));
     app.controller.on_action(Action::ConfirmCancel, 0);
     app.controller.tick(app.now);
-    CHECK(app.script() == "CANCEL_PRINT\nTURN_OFF_HEATERS");
+    CHECK(app.sent("printer.print.cancel"));
     CHECK(app.profile.view.is_pending(Action::ConfirmCancel));
-    app.transport.respond("printer.gcode.script", "\"ok\"");
+    app.transport.respond("printer.print.cancel", "\"ok\"");
     app.controller.tick(app.now);
     CHECK(app.profile.view.pending.empty());
 }
 
-TEST_CASE("starting, pausing, resuming and cancelling pass over the macros that replaced them") {
+TEST_CASE("a command goes out under its usual name, so a macro that replaced it runs") {
     App app;
     app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_ready"})");
-    app.transport.respond("printer.objects.list", R"({"objects":["gcode_macro PAUSE"]})");
+    app.transport.respond("printer.objects.list", R"({"objects":["gcode_macro G28","gcode_macro PAUSE"]})");
     app.transport.respond("printer.objects.query", R"({"status":{"configfile":{"settings":{
-        "gcode_macro pause":{"rename_existing":"PAUSE_BASE"},"gcode_macro resume":{"rename_existing":"RESUME_BASE"},
-        "gcode_macro cancel_print":{"rename_existing":"CANCEL_PRINT_BASE"},
-        "gcode_macro sdcard_print_file":{"rename_existing":"SDCARD_PRINT_FILE_BASE"}}}}})");
-    app.subscribed(kPrinting);
+        "gcode_macro g28":{"rename_existing":"G28.1"},"gcode_macro pause":{"rename_existing":"PAUSE_BASE"}}}}})");
+    app.subscribed(kStandby);
+    app.controller.on_action(Action::HomeAxes, static_cast<int>(ui::HomeAxes::All));
+    CHECK(app.script() == "G28\nM400");
     app.controller.on_action(Action::Pause, 0);
-    CHECK(app.script() == "PAUSE_BASE");
+    CHECK(app.sent("printer.print.pause"));
     app.controller.on_action(Action::Resume, 0);
-    CHECK(app.script() == "RESUME_BASE");
-    app.controller.on_action(Action::ConfirmCancel, 0);
-    CHECK(app.script() == "CANCEL_PRINT_BASE\nTURN_OFF_HEATERS");
-    app.session.start("dir/a part.gcode", nullptr);
-    CHECK(app.script() == "SDCARD_PRINT_FILE_BASE FILENAME=\"dir/a part.gcode\"");
+    CHECK(app.sent("printer.print.resume"));
 }
 
 TEST_CASE("an unanswered question does not come back for another print") {

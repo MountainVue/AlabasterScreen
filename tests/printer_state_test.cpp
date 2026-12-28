@@ -189,12 +189,3 @@ TEST_CASE("a paper test step is cut short above the bed, but never upwards") {
     CHECK(paper_distance(state, 0.01, true) == doctest::Approx(-0.01));
     CHECK(paper_distance(state, 5, false) == doctest::Approx(5));
 }
-
-TEST_CASE("a macro that replaced a command is passed over for Klipper's own") {
-    PrinterState state;
-    JsonDocument doc;
-    deserializeJson(doc, R"({"gcode_macro probe_calibrate":{"rename_existing":"Probe_Calibrate_Base"},
-                             "gcode_macro m84":{"rename_existing":"M84.1"},"gcode_macro park":{}})");
-    apply_settings(state, doc.as<JsonObjectConst>());
-    CHECK(with_builtin_commands(state, "G28 X\nPROBE_CALIBRATE\nM84 X") == "G28 X\nPROBE_CALIBRATE_BASE\nM84.1 X");
-}

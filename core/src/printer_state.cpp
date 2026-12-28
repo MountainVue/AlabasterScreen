@@ -64,12 +64,6 @@ std::string lower(std::string_view text) {
     return result;
 }
 
-std::string upper(std::string_view text) {
-    std::string result(text);
-    for (char& c : result) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return result;
-}
-
 void apply_sensor(std::vector<Sensor>& sensors, std::string_view object, JsonVariantConst values) {
     auto sensor = std::find_if(sensors.begin(), sensors.end(), [&](const Sensor& s) { return s.object == object; });
     if (sensor == sensors.end()) {
@@ -286,20 +280,6 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
     }
 }
 
-std::string with_builtin_commands(const PrinterState& state, const std::string& script) {
-    std::string result;
-    for (std::size_t start = 0; start <= script.size();) {
-        const std::size_t end = std::min(script.find('\n', start), script.size());
-        const std::string line = script.substr(start, end - start);
-        const std::string command = line.substr(0, line.find(' '));
-        const auto renamed = state.renamed_commands.find(command);
-        if (start > 0) result += '\n';
-        result += (renamed == state.renamed_commands.end() ? command : renamed->second) + line.substr(command.size());
-        start = end + 1;
-    }
-    return result;
-}
-
 FileMetadata parse_metadata(JsonObjectConst metadata) {
     FileMetadata result;
     if (metadata["estimated_time"].is<double>()) result.estimated_time = metadata["estimated_time"];
@@ -373,16 +353,6 @@ void apply_settings(PrinterState& state, JsonObjectConst settings) {
     }
     apply_shaper_settings(state.shaper, settings);
     apply_limits(state.limits.configured, settings["printer"]);
-
-    state.renamed_commands.clear();
-    for (JsonPairConst section : settings) {
-        constexpr std::string_view kMacro = "gcode_macro ";
-        const std::string_view name = section.key().c_str();
-        const std::string renamed = section.value()["rename_existing"] | "";
-        if (starts_with(name, kMacro) && !renamed.empty()) {
-            state.renamed_commands[upper(name.substr(kMacro.size()))] = upper(renamed);
-        }
-    }
 
     // Klipper lists the settings under lower-case names.
     for (Output& output : state.outputs) {

@@ -116,17 +116,13 @@ and when its command is sent:
   whichever client started it, or while this screen measures the bed at the
   screws or vibrations. A paused print cannot resume meanwhile.
 
-G-code from the screen uses Klipper's built-in commands. Where a macro has
-replaced one with `rename_existing`, `Session` calls the renamed original. The
-exceptions are the macros the user runs from Macros, and Load and Unload on
-Filament. Load runs `LOAD_FILAMENT` or `FILAMENT_LOAD`, Unload `UNLOAD_FILAMENT`
-or `FILAMENT_UNLOAD`, and a button without a macro is hidden. Klipper cannot say
-whether a macro needs homing, so none of these wait for it.
-
-Pause, resume and cancel are Klipper's `PAUSE`, `RESUME` and `CANCEL_PRINT`, sent
-as G-code because Moonraker's methods for them run the macros. Klipper's own
-neither park the toolhead nor turn anything off, so cancelling also sends
-`TURN_OFF_HEATERS`.
+G-code from the screen uses the names of Klipper's own commands. Where a macro
+has replaced one with `rename_existing`, the macro runs, as it does from any other
+client. That includes pause, resume and cancel, which go through Moonraker. The
+only macros the screen names itself are the ones the user runs from Macros, and
+Load and Unload on Filament. Load runs `LOAD_FILAMENT` or `FILAMENT_LOAD`, Unload
+`UNLOAD_FILAMENT` or `FILAMENT_UNLOAD`, and a button without a macro is hidden.
+Klipper cannot say whether a macro needs homing, so none of these wait for it.
 
 Home and Heat have room for three presets. With more, the third button opens a
 list of the rest.

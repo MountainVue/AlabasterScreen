@@ -92,7 +92,6 @@ public:
 
     void pause(CommandResult done);
     void resume(CommandResult done);
-    /** Turns the heaters off as well. */
     void cancel(CommandResult done);
     void start(const std::string& filename, CommandResult done);
     void firmware_restart(CommandResult done);
@@ -118,7 +117,6 @@ public:
     void keep_z_offset(CommandResult done);
     /** `value` is 0-1; lights and switches are on above 0. */
     void set_output(const Output& output, double value, CommandResult done);
-    /** The only way to a macro: the user picked it. */
     void run_macro(const std::string& name, CommandResult done);
     /** This and every other calibration need `can_calibrate`. */
     void calibrate_mesh(CommandResult done);
@@ -229,7 +227,6 @@ private:
     void check_next_source();
     void set_availability(Availability availability);
     void klippy_state_changed();
-    /** Runs Klipper's own commands, never a macro that has replaced one. */
     void gcode(const std::string& script, CommandResult done);
     /** Reads one of Klipper's objects again, ahead of its next report. */
     void reread(const char* object, CommandResult done);
