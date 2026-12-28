@@ -12,7 +12,7 @@ void Screen::settings() {
     constexpr int kSwitchRow = 60;
     constexpr int kHeadingRow = 40;
     constexpr int kControlHeight = 52;
-    constexpr int kLanguageWidth = 240;
+    constexpr int kDropdownWidth = 240;
     constexpr int kPresetWidth = 170;
     constexpr int kTrashWidth = 56;
 
@@ -53,12 +53,16 @@ void Screen::settings() {
     };
 
     group(t_(Text::General), 3 * kControlRow + kSwitchRow);
-    const Rect language = control(row(kControlRow), t_(Text::Language), kLanguageWidth);
-    button(language, {"", {Action::OpenLanguages}});
-    p_.text(language.x + kInset, language.y + language.h / 2, t_(Text::LanguageName), kControl);
-    p_.icon(language.right() - kInset - kIcon, language.y + (language.h - kIcon) / 2, icon_down_24, kWhite);
+    const auto dropdown = [&](Text label, const std::string& chosen, Action open) {
+        const Rect r = control(row(kControlRow), t_(label), kDropdownWidth);
+        button(r, {"", {open}});
+        p_.text(r.x + kInset, r.y + r.h / 2, chosen, kControl, at_most(r.w - 2 * kInset - kIcon - kGap));
+        p_.icon(r.right() - kInset - kIcon, r.y + (r.h - kIcon) / 2, icon_down_24, kWhite);
+        return r;
+    };
+    const Rect language = dropdown(Text::Language, t_(Text::LanguageName), Action::OpenLanguages);
     divider();
-    const Rect picture = control(row(kControlRow), t_(Text::Picture), kLanguageWidth);
+    const Rect picture = control(row(kControlRow), t_(Text::Picture), kDropdownWidth);
     button(picture, {t_(Text::FlipScreen), {Action::FlipScreen}});
     divider();
     const Rect startup = row(kSwitchRow, Command{Action::ToggleStartupAnimation});
@@ -66,6 +70,32 @@ void Screen::settings() {
     toggle(startup.right() - 71, startup.y + startup.h / 2, view_.startup_animation);
     divider();
     wait_choice(Text::ClockAfter, kClockMinutes, view_.clock_minutes, Action::ChooseClockMinutes);
+
+    const std::vector<std::string> views{t_(Text::ReadyCheck), t_(Text::QuickControls), t_(Text::RecentFiles)};
+    const auto view = static_cast<std::size_t>(view_.home_view);
+    group(t_(Text::Home), kControlRow);
+    const Rect home_view = dropdown(Text::BetweenPrints, views[view], Action::OpenHomeViews);
+
+    if (view_.home_view == HomeView::QuickControls) {
+        const std::vector<QuickControl> all = all_quick_controls();
+        const std::vector<QuickControl> shown = shown_quick_controls(all, view_.quick_controls);
+        group(format(t_(Text::QuickControlsChosen), {{"count", std::to_string(shown.size())},
+                                                     {"most", std::to_string(kMaxQuickControls)}}),
+              static_cast<int>(all.size()) * kSwitchRow);
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            if (i > 0) divider();
+            const bool on = std::any_of(shown.begin(), shown.end(), [&](const QuickControl& c) { return c.id == all[i].id; });
+            const bool usable = on || shown.size() < kMaxQuickControls;
+            p_.set_dimmed(!usable);
+            const Rect r = row(kSwitchRow, usable ? std::optional(Command{Action::ToggleQuickControl, static_cast<int>(i)})
+                                                  : std::nullopt);
+            const int middle = r.y + r.h / 2;
+            p_.icon(r.x + kInset, middle - kIcon / 2, *icon(all[i]), kWhite);
+            p_.text(r.x + 51, middle, label(all[i]), kTitle, at_most(r.w - 51 - 71 - kGap));
+            toggle(r.right() - 71, middle, on);
+            p_.set_dimmed(false);
+        }
+    }
 
     group(t_(Text::ScreenUpdates), 2 * kControlRow);
     wait_choice(Text::UpdateCheckDays, kUpdateCheckDays, view_.update_check_days, Action::ChooseUpdateCheckDays);
@@ -131,20 +161,27 @@ void Screen::settings() {
     group(t_(Text::BedMesh), kControlRow);
     mesh_views(control(row(kControlRow), t_(Text::MeshView), 2 * 84));
 
-    if (view_.overlay == Overlay::Languages) {
-        // Part of the page, so it stays under its button and a long list scrolls with it.
+    // Part of the page, so it stays under its button and a long list scrolls with it.
+    const auto list = [&](const Rect& opener, const std::vector<std::string>& names, std::size_t chosen, Action choose) {
         p_.box({area.x, area.y, area.w, top - area.y}, {}, Command{Action::Back});
-        const std::vector<Strings> all = languages();
-        const Rect list{language.x, language.bottom() + 4, language.w, static_cast<int>(all.size()) * kControlHeight + 2};
-        p_.box(list, {kSurfaceSoft, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 4});
-        for (std::size_t i = 0; i < all.size(); ++i) {
-            const Rect r{list.x + 1, list.y + 1 + static_cast<int>(i) * kControlHeight, list.w - 2, kControlHeight};
-            p_.box(r, {kSurfaceSoft, LV_OPA_COVER, std::nullopt, 0, 0, 3}, Command{Action::ChooseLanguage, static_cast<int>(i)});
-            p_.text(r.x + kInset, r.y + r.h / 2, all[i](Text::LanguageName), kControl, at_most(r.w - 2 * kInset - kIcon));
-            if (std::string(all[i].code()) == t_.code()) {
-                p_.icon(r.right() - kInset - kIcon, r.y + (r.h - kIcon) / 2, icon_check_24, kGreen);
-            }
+        const Rect box{opener.x, opener.bottom() + 4, opener.w, static_cast<int>(names.size()) * kControlHeight + 2};
+        p_.box(box, {kSurfaceSoft, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 4});
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const Rect r{box.x + 1, box.y + 1 + static_cast<int>(i) * kControlHeight, box.w - 2, kControlHeight};
+            p_.box(r, {kSurfaceSoft, LV_OPA_COVER, std::nullopt, 0, 0, 3}, Command{choose, static_cast<int>(i)});
+            p_.text(r.x + kInset, r.y + r.h / 2, names[i], kControl, at_most(r.w - 2 * kInset - kIcon));
+            if (i == chosen) p_.icon(r.right() - kInset - kIcon, r.y + (r.h - kIcon) / 2, icon_check_24, kGreen);
         }
+    };
+    if (view_.overlay == Overlay::HomeViews) list(home_view, views, view, Action::ChooseHomeView);
+    if (view_.overlay == Overlay::Languages) {
+        std::vector<std::string> names;
+        std::size_t chosen = 0;
+        for (const Strings& strings : languages()) {
+            if (std::string(strings.code()) == t_.code()) chosen = names.size();
+            names.push_back(strings(Text::LanguageName));
+        }
+        list(language, names, chosen, Action::ChooseLanguage);
     }
     p_.end_scroll();
 }

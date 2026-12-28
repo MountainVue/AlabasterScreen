@@ -149,6 +149,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         navigation.keypad = Keypad{static_cast<HeaterId>(argument), {}, {}};
         return true;
     case Action::OpenLanguages: navigation.overlay = Overlay::Languages; return true;
+    case Action::OpenHomeViews: navigation.overlay = Overlay::HomeViews; return true;
     case Action::EditPreset:
         navigation.keypad = Keypad{static_cast<HeaterId>(argument % 2), {}, static_cast<std::size_t>(argument / 2)};
         return true;

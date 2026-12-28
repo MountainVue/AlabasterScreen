@@ -35,6 +35,12 @@ struct GraphOptions {
 inline constexpr std::array<int, 4> kGraphMinutes{1, 5, 10, 20};
 inline constexpr std::array<int, 5> kGraphMaximums{0, 100, 200, 300, 400};
 
+/** What Home shows when there is no print and no result of one. */
+enum class HomeView { ReadyCheck, QuickControls, RecentFiles };
+
+/** How the file spells it. */
+const char* home_view_name(HomeView view);
+
 struct Config {
     /** Empty means: follow the system, then English. */
     std::string language;
@@ -44,6 +50,9 @@ struct Config {
     /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
     bool invert_z = false;
     bool startup_animation = true;
+    HomeView home_view = HomeView::ReadyCheck;
+    /** The ids of the `QuickControl`s on Home. None: the first ones the printer has. */
+    std::optional<std::vector<std::string>> quick_controls;
     /** Ask before a change of temperature that `should_confirm_targets`. */
     bool confirm_temperature = true;
     /** Minutes without a touch before an idle printer's screen turns into a clock. 0: never. */

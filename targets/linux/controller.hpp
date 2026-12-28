@@ -27,6 +27,9 @@ struct Settings {
     int rotation = 0;
     bool invert_z = false;
     bool startup_animation = true;
+    HomeView home_view = HomeView::ReadyCheck;
+    /** See `Config::quick_controls`. */
+    std::optional<std::vector<std::string>> quick_controls;
     /** See `Config::confirm_temperature`. */
     bool confirm_temperature = true;
     /** See `Config::clock_minutes`. */

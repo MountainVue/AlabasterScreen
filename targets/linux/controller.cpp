@@ -1,5 +1,6 @@
 #include "controller.hpp"
 
+#include "alabaster_screen/quick_controls.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -238,6 +239,41 @@ bool Controller::change_setting(ui::Action action, int argument) {
             return with_main_option(text, "startup_animation", enabled ? "true" : "false");
         });
         if (saved) settings_.startup_animation = enabled;
+        break;
+    }
+    case ui::Action::ChooseHomeView: {
+        navigation_.overlay = ui::Overlay::None;
+        if (place > static_cast<std::size_t>(HomeView::RecentFiles)) return true;
+        const auto view = static_cast<HomeView>(argument);
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "home_view", home_view_name(view));
+        });
+        if (saved) settings_.home_view = view;
+        break;
+    }
+    case ui::Action::ToggleQuickControl: {
+        const std::vector<QuickControl> all =
+            quick_controls(session_.state(), session_.power_devices(), session_.camera().has_value());
+        const std::vector<QuickControl> shown = shown_quick_controls(all, settings_.quick_controls);
+        if (place >= all.size()) return true;
+        std::vector<std::string> ids;
+        if (settings_.quick_controls) {
+            ids = *settings_.quick_controls;
+        } else {
+            for (const QuickControl& control : shown) ids.push_back(control.id);
+        }
+        const auto chosen = std::find(ids.begin(), ids.end(), all[place].id);
+        if (chosen != ids.end()) {
+            ids.erase(chosen);
+        } else if (shown.size() < kMaxQuickControls) {
+            ids.push_back(all[place].id);
+        } else {
+            return true;
+        }
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "quick_controls", join_names(ids));
+        });
+        if (saved) settings_.quick_controls = ids;
         break;
     }
     case ui::Action::ToggleConfirmTemperature: {
@@ -924,7 +960,7 @@ void Controller::update_file_pictures() {
         for_card_ = card;
         file_picture_download_ = fetch_(beside(file.path, thumbnail));
     };
-    if (navigation_.page == ui::Page::Home && session_.recent_files() && !has_active_job(session_.state())) {
+    if (navigation_.page == ui::Page::Home && settings_.home_view == HomeView::RecentFiles && session_.recent_files() && !has_active_job(session_.state())) {
         const std::vector<GcodeFile>& files = *session_.recent_files();
         for (auto it = card_pictures_.begin(); it != card_pictures_.end();) {
             const bool shown = std::any_of(files.begin(), files.end(), [&](const GcodeFile& file) {
@@ -1200,6 +1236,8 @@ void Controller::show(std::time_t now) {
     view.invert_z = settings_.invert_z;
     view.startup_animation = settings_.startup_animation;
     view.confirm_temperature = settings_.confirm_temperature;
+    view.home_view = settings_.home_view;
+    view.quick_controls = settings_.quick_controls;
     view.clock_minutes = settings_.clock_minutes;
     view.update_check_days = settings_.update_check_days;
     view.update_install_minutes = settings_.update_install_minutes;

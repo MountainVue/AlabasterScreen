@@ -1,3 +1,4 @@
+#include "alabaster_screen/quick_controls.hpp"
 #include "controller.hpp"
 #include "http.hpp"
 
@@ -972,6 +973,7 @@ TEST_CASE("a protected network asks for its password, again when it was wrong") 
 TEST_CASE("Home offers the newest files of every folder, and Back from one leads Home") {
     App app;
     app.equipped("standby");
+    app.controller.on_action(Action::ChooseHomeView, static_cast<int>(HomeView::RecentFiles));
     app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_filelist_changed","params":[{}]})");
     app.controller.tick(app.now);
     CHECK(app.profile.view.recent_files == nullptr);
@@ -1600,4 +1602,52 @@ TEST_CASE("the notice of a new version leads to Updates, and Back returns") {
     app.controller.on_action(Action::Back, 0);
     app.controller.tick(app.now);
     CHECK(app.profile.view.page == ui::Page::Notices);
+}
+
+TEST_CASE("what Home shows between prints is saved before it changes") {
+    App app;
+    app.equipped("standby");
+    CHECK(parse_config("").home_view == HomeView::ReadyCheck);
+    app.controller.on_action(Action::OpenHomeViews, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::HomeViews);
+    CHECK(app.profile.view.home_view == HomeView::ReadyCheck);
+    for (HomeView view : {HomeView::QuickControls, HomeView::RecentFiles, HomeView::ReadyCheck}) {
+        app.controller.on_action(Action::ChooseHomeView, static_cast<int>(view));
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.overlay == ui::Overlay::None);
+        CHECK(app.profile.view.home_view == view);
+        CHECK(parse_config(app.file).home_view == view);
+    }
+    app.writable = false;
+    app.controller.on_action(Action::ChooseHomeView, static_cast<int>(HomeView::RecentFiles));
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.home_view == HomeView::ReadyCheck);
+    CHECK_FALSE(app.profile.view.notice.empty());
+    CHECK(parse_config("[main]\nhome_view: camera\n").warnings.size() == 1);
+}
+
+TEST_CASE("quick controls start with the first eight, and there is never a ninth") {
+    App app;
+    app.equipped("standby");
+    const auto all = quick_controls(app.session.state(), app.session.power_devices(), false);
+    REQUIRE(all.size() == 9);
+    const auto shown = [&] { return shown_quick_controls(all, app.profile.view.quick_controls); };
+    app.controller.tick(app.now);
+    CHECK_FALSE(app.profile.view.quick_controls);
+    CHECK(shown().size() == kMaxQuickControls);
+
+    app.controller.on_action(Action::ToggleQuickControl, 8);
+    app.controller.tick(app.now);
+    CHECK_FALSE(app.profile.view.quick_controls);
+
+    app.controller.on_action(Action::ToggleQuickControl, 0);
+    app.controller.tick(app.now);
+    CHECK(shown().size() == 7);
+    CHECK(shown().front().id == "home");
+    app.controller.on_action(Action::ToggleQuickControl, 8);
+    app.controller.tick(app.now);
+    CHECK(shown().size() == 8);
+    CHECK(shown().back().id == all[8].id);
+    CHECK(parse_config(app.file).quick_controls == app.profile.view.quick_controls);
 }

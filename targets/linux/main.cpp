@@ -281,6 +281,8 @@ int main(int argc, char** argv) {
     settings.invert_z = config.invert_z;
     settings.startup_animation = config.startup_animation;
     settings.confirm_temperature = config.confirm_temperature;
+    settings.home_view = config.home_view;
+    settings.quick_controls = config.quick_controls;
     settings.clock_minutes = config.clock_minutes;
     settings.update_check_days = config.update_check_days;
     settings.update_install_minutes = config.update_install_minutes;

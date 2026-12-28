@@ -93,5 +93,6 @@
         "first_layer_bed_temp": 100
       }
     ]
-  }
+  },
+  "home_view": "recent_files"
 }

@@ -56,6 +56,14 @@ std::vector<Preset> default_presets() {
     return {{"PLA", 210, 60}, {"PETG", 240, 80}, {"ABS", 250, 100}};
 }
 
+const char* home_view_name(HomeView view) {
+    switch (view) {
+    case HomeView::QuickControls: return "quick_controls";
+    case HomeView::RecentFiles: return "recent_files";
+    default: return "ready_check";
+    }
+}
+
 Config parse_config(std::string_view text) {
     Config config;
     Section section = Section::None;
@@ -147,6 +155,16 @@ Config parse_config(std::string_view text) {
                 config.screen = value.empty() ? "auto" : lower(value);
             } else if (key == "startup_animation") {
                 boolean([&](bool v) { config.startup_animation = v; });
+            } else if (key == "home_view") {
+                bool known = false;
+                for (HomeView view : {HomeView::ReadyCheck, HomeView::QuickControls, HomeView::RecentFiles}) {
+                    if (lower(value) != home_view_name(view)) continue;
+                    config.home_view = view;
+                    known = true;
+                }
+                if (!known) warn("home_view must be ready_check, quick_controls or recent_files");
+            } else if (key == "quick_controls") {
+                config.quick_controls = value.empty() ? std::nullopt : std::optional(split_names(value));
             } else if (key == "confirm_temperature") {
                 boolean([&](bool v) { config.confirm_temperature = v; });
             } else if (key == "clock_after") {

@@ -13,16 +13,17 @@ const PowerDevice* Screen::power_device(const std::string& id) const {
 
 bool Screen::can_toggle(const PowerDevice& device) const { return reached() && can_switch(s_, live_, device); }
 
+bool Screen::is_switching(std::size_t place) const {
+    return view_.is_pending({Action::TogglePower, static_cast<int>(place)}) ||
+           view_.is_pending({Action::ConfirmPowerOff, static_cast<int>(place)});
+}
+
 void Screen::power() {
     constexpr int kRow = 76;
     const Rect area = subpage(t_(Text::Power));
     if (view_.power_devices == nullptr || view_.power_devices->empty()) return;
     const auto& devices = *view_.power_devices;
     const int height = std::min(area.h, static_cast<int>(devices.size()) * kRow + 2);
-    const auto is_switching = [&](std::size_t i) {
-        return view_.is_pending({Action::TogglePower, static_cast<int>(i)}) ||
-               view_.is_pending({Action::ConfirmPowerOff, static_cast<int>(i)});
-    };
     rows({area.x, area.y, area.w, height}, "power", devices.size(), kRow,
          [&](std::size_t i) {
              return can_toggle(devices[i]) && !is_switching(i)

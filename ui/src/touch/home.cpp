@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace alabaster_screen::ui {
 
@@ -156,7 +157,12 @@ void Screen::idle() {
     const Rect main{body_.x, body_.y + 92 + kGap, body_.w, presets_y - kGap - (body_.y + 92 + kGap)};
     if (const std::optional<LastJob> last = finished_job(s_); view_.open_result && last) {
         result(main, *last);
-    } else if (view_.recent_files && !view_.recent_files->empty()) {
+    } else if (const auto rows = checks(); view_.home_view == HomeView::ReadyCheck && !rows.empty()) {
+        ready_check(main, rows);
+    } else if (const auto shown = shown_quick_controls(all_quick_controls(), view_.quick_controls);
+               view_.home_view == HomeView::QuickControls && !shown.empty()) {
+        quick_controls(main, shown);
+    } else if (view_.home_view == HomeView::RecentFiles && view_.recent_files && !view_.recent_files->empty()) {
         recent_files(main, *view_.recent_files);
     } else {
         card(main);
@@ -221,6 +227,170 @@ void Screen::recent_files(const Rect& area, const std::vector<GcodeFile>& files)
     }
     stacked_button({area.right() - kAllFiles, area.y, kAllFiles, area.h},
                    {t_(Text::AllFiles), {Action::ShowPage, static_cast<int>(Page::Files)}, &icon_folder_24});
+}
+
+std::vector<Screen::Check> Screen::checks() const {
+    constexpr double kLowSpoolGrams = 50;
+    std::vector<Check> result;
+    if (s_.spoolman) {
+        std::string value = t_(Text::NoSpoolSelected);
+        bool ok = false;
+        if (s_.spool) {
+            const auto& grams = s_.spool->remaining_grams;
+            value = s_.spool->name;
+            if (grams) value = format(t_(Text::GramsLeft), {{"grams", std::to_string(std::lround(*grams))}}) + ", " + value;
+            ok = !grams || *grams >= kLowSpoolGrams;
+        }
+        result.push_back({t_(Text::Filament), value, ok, Page::Spools});
+    }
+    if (s_.mesh) {
+        const bool loaded = mesh_loaded();
+        result.push_back({t_(Text::BedMesh), loaded ? s_.mesh->profile : t_(Text::NotLoaded), loaded, Page::BedMesh});
+    }
+    if (!s_.z_calibration.command.empty()) {
+        char offset[24];
+        std::snprintf(offset, sizeof offset, "%.3f mm", s_.z_offset);
+        // Klipper does not say which calibration the unsaved results are from.
+        result.push_back({t_(Text::ZOffset), s_.config_pending ? t_(Text::ResultsNotSaved) : offset, !s_.config_pending,
+                          Page::ZOffset});
+    }
+    return result;
+}
+
+void Screen::ready_check(const Rect& area, const std::vector<Check>& checks) {
+    const std::vector<Rect> parts = cells(area.x, area.y, area.w, area.h, {1, 1, 1});
+    const Rect list{area.x, area.y, parts[1].right() - area.x, area.h};
+    card(list);
+    int label_width = 0;
+    for (const Check& check : checks) label_width = std::max(label_width, kBody.width(check.label));
+    const auto edge = [&](std::size_t i) {
+        return list.y + 1 + (list.h - 2) * static_cast<int>(i) / static_cast<int>(checks.size());
+    };
+    for (std::size_t i = 0; i < checks.size(); ++i) {
+        const Check& check = checks[i];
+        const Rect r{list.x + 1, edge(i), list.w - 2, edge(i + 1) - edge(i)};
+        const int middle = r.y + r.h / 2;
+        p_.box(r, {kSurfaceRaised, LV_OPA_COVER, std::nullopt, 0, 0, 7},
+               Command{Action::ShowPage, static_cast<int>(check.page)});
+        if (i > 0) p_.box({r.x, r.y, r.w, 1}, {kWhite, kSubtleBorder});
+        p_.icon(r.x + kInset, middle - kIcon / 2, check.ok ? icon_check_24 : icon_warning_24,
+                check.ok ? kGreen : kCautionText);
+        const int label_x = r.x + kInset + kIcon + 12;
+        p_.text(label_x, middle, check.label, kBody, muted());
+        const int value_x = label_x + label_width + 18;
+        const int arrow_x = r.right() - kInset - kIcon;
+        p_.text(value_x, middle, check.value, kTitle, colored(check.ok ? kWhite : kCautionText, arrow_x - kGap - value_x));
+        p_.icon(arrow_x, middle - kIcon / 2, icon_forward_24, kWhite, kMutedText);
+    }
+    stacked_button(parts[2], {t_(Text::ChooseFile), {Action::ShowPage, static_cast<int>(Page::Files)}, &icon_folder_24,
+                              ButtonKind::Primary, true, &kTitle});
+}
+
+std::vector<QuickControl> Screen::all_quick_controls() const {
+    static const std::vector<PowerDevice> none;
+    return alabaster_screen::quick_controls(s_, view_.power_devices ? *view_.power_devices : none, view_.camera.has_value());
+}
+
+std::string Screen::label(const QuickControl& control) const {
+    switch (control.kind) {
+    case QuickControl::Kind::Files: return t_(Text::Files);
+    case QuickControl::Kind::HomeAll: return t_(Text::HomeAll);
+    case QuickControl::Kind::Filament: return t_(Text::Filament);
+    case QuickControl::Kind::BedMesh: return t_(Text::BedMesh);
+    case QuickControl::Kind::Macros: return t_(Text::Macros);
+    case QuickControl::Kind::Output: return s_.outputs[control.place].name;
+    case QuickControl::Kind::Power: return (*view_.power_devices)[control.place].name;
+    case QuickControl::Kind::MotorsOff: return t_(Text::MotorsOff);
+    case QuickControl::Kind::Outputs: return t_(Text::Outputs);
+    case QuickControl::Kind::Camera: return t_(Text::Camera);
+    }
+    return {};
+}
+
+const lv_image_dsc_t* Screen::icon(const QuickControl& control) const {
+    switch (control.kind) {
+    case QuickControl::Kind::Files: return &icon_folder_24;
+    case QuickControl::Kind::HomeAll: return &icon_home_24;
+    case QuickControl::Kind::Filament: return &icon_spool_24;
+    case QuickControl::Kind::BedMesh: return &icon_mesh_24;
+    case QuickControl::Kind::Macros: return &icon_function_24;
+    case QuickControl::Kind::Output: {
+        const Output& output = s_.outputs[control.place];
+        return output_icon(output, output_value(output) > 0);
+    }
+    case QuickControl::Kind::Power: return &icon_power_24;
+    case QuickControl::Kind::MotorsOff: return &icon_lock_24;
+    case QuickControl::Kind::Outputs: return &icon_adjust_24;
+    case QuickControl::Kind::Camera: return &icon_camera_24;
+    }
+    return nullptr;
+}
+
+void Screen::quick_controls(const Rect& area, const std::vector<QuickControl>& controls) {
+    const std::size_t rows = controls.size() > 4 ? 2 : 1;
+    const std::size_t columns = (controls.size() + rows - 1) / rows;
+    const int height = (area.h - static_cast<int>(rows - 1) * kGap) / static_cast<int>(rows);
+    for (std::size_t i = 0; i < controls.size(); ++i) {
+        const int y = area.y + static_cast<int>(i / columns) * (height + kGap);
+        quick_control(cells(area.x, y, area.w, height, std::vector<double>(columns, 1.0))[i % columns], controls[i]);
+    }
+}
+
+void Screen::quick_control(const Rect& r, const QuickControl& control) {
+    constexpr int kPadding = 13;
+    constexpr int kLine = 22;
+    const auto show = [](Page page) { return Command{Action::ShowPage, static_cast<int>(page)}; };
+    Command command = show(Page::Files);
+    bool usable = true;
+    std::optional<bool> on;
+    std::string value;
+    switch (control.kind) {
+    case QuickControl::Kind::Files: break;
+    case QuickControl::Kind::HomeAll:
+        command = home_all().command;
+        usable = home_all().enabled;
+        break;
+    case QuickControl::Kind::Filament: command = show(Page::Filament); break;
+    case QuickControl::Kind::BedMesh: command = show(Page::BedMesh); break;
+    case QuickControl::Kind::Macros: command = show(Page::Macros); break;
+    case QuickControl::Kind::Outputs: command = show(Page::Outputs); break;
+    case QuickControl::Kind::Camera: command = show(Page::Camera); break;
+    case QuickControl::Kind::MotorsOff:
+        command = {Action::MotorsOff};
+        usable = is_idle();
+        break;
+    case QuickControl::Kind::Output: {
+        const Output& output = s_.outputs[control.place];
+        command = {Action::ToggleOutput, static_cast<int>(control.place)};
+        usable = live_ && output.known;
+        on = output_value(output) > 0;
+        break;
+    }
+    case QuickControl::Kind::Power: {
+        const PowerDevice& device = (*view_.power_devices)[control.place];
+        const bool switching = is_switching(control.place);
+        command = {Action::TogglePower, static_cast<int>(control.place)};
+        usable = can_toggle(device) && !switching;
+        on = device.status == PowerStatus::On;
+        if (switching || device.status == PowerStatus::Starting) value = "...";
+        if (device.status == PowerStatus::Failed) value = "?";
+        break;
+    }
+    }
+    if (on && value.empty()) value = t_(*on ? Text::On : Text::Off);
+
+    p_.set_dimmed(!usable);
+    card(r, usable ? std::optional(command) : std::nullopt);
+    p_.icon(r.x + kPadding, r.y + kPadding, *icon(control), on.value_or(false) ? kActionPrimary : kWhite,
+            on.value_or(true) ? std::uint8_t{LV_OPA_COVER} : kMutedText);
+    if (!value.empty()) {
+        p_.text(r.right() - kPadding, r.y + kPadding + kIcon / 2, value, kHeading, {kWhite, LV_OPA_COVER, Align::Right});
+    }
+    const int room = r.w - 2 * kPadding;
+    const std::string name = label(control);
+    const int lines = std::min(2, Painter::count_lines(name, kTitle, room));
+    p_.paragraph(r.x + kPadding, r.bottom() - 24 - (lines - 1) * kLine, room, kLine, lines, name, kTitle, {});
+    p_.set_dimmed(false);
 }
 
 } // namespace alabaster_screen::ui

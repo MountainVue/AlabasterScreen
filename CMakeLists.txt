@@ -36,6 +36,7 @@ add_library(alabaster_screen_core
   core/src/power.cpp
   core/src/printer_state.cpp
   core/src/rpc_client.cpp
+  core/src/quick_controls.cpp
   core/src/session.cpp
   core/src/subscription.cpp
   core/src/temperature_history.cpp

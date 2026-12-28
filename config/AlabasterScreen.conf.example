@@ -10,6 +10,11 @@ screen: auto
 rotation: 0
 # Show the logo on launch.
 startup_animation: true
+# What Home shows between prints: ready_check, quick_controls or recent_files.
+home_view: ready_check
+# The buttons under quick_controls, at most eight. Easiest to choose on the
+# screen. Without it, Home shows the first ones the printer has.
+# quick_controls: files, home, filament, bed_mesh, macros, output_pin light
 # Minutes without a touch before the screen of an idle printer turns into a
 # clock. 0 turns the clock off.
 clock_after: 10

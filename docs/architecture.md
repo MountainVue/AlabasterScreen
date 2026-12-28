@@ -142,9 +142,18 @@ interpolates. `draw_mesh` renders it on the CPU with a depth buffer, once per
 mesh, so it needs no GPU. The emergency stop stays in its corner, and without a
 connection the page falls back to the ordinary one, whose header says so.
 
-Home without a print offers the three newest files, from `server.files.list`,
-which covers every folder and is read again when Moonraker says the files have
-changed.
+Home without a print shows one of three views, chosen in Settings:
+
+- Ready check, the default, says whether the filament, the bed mesh and the Z
+  offset are ready. A line turns orange without a spool or with less than 50 g
+  on it, without a loaded mesh, or while Klipper has results that are not saved.
+  It has only the lines the printer has: filament needs Spoolman.
+- Quick controls has up to eight buttons. `quick_controls()` in `core/` lists
+  what this printer can have, and Settings chooses among them. They send the
+  same commands as the other pages, under the same rules.
+- Recent files offers the three newest files, from `server.files.list`, which
+  covers every folder and is read again when Moonraker says the files have
+  changed.
 
 Back leads to the page the user came from, wherever that was, and a page of the
 side bar starts over. The keypad for a temperature opens over the page it was

@@ -373,6 +373,10 @@ int main(int argc, char** argv) {
             view.choices.heating = {ui::Action::SetExtruderTarget, fixture["hotend_target"].as<int>()};
         }
         view.clock_minutes = fixture["clock_minutes"] | 10;
+        const std::string home_view = fixture["home_view"] | "ready_check";
+        for (HomeView choice : {HomeView::QuickControls, HomeView::RecentFiles}) {
+            if (home_view == home_view_name(choice)) view.home_view = choice;
+        }
         view.update_check_days = fixture["update_check_days"] | 1;
         view.update_install_minutes = fixture["update_install_minutes"] | 0;
         view.choices.file_from_home = fixture["file_from_home"] | false;
@@ -437,6 +441,7 @@ int main(int argc, char** argv) {
                        : overlay == "delete_preset"  ? ui::Overlay::ConfirmDeletePreset
                        : overlay == "presets"        ? ui::Overlay::Presets
                        : overlay == "languages"      ? ui::Overlay::Languages
+                       : overlay == "home_views"     ? ui::Overlay::HomeViews
                        : overlay == "confirm_update" ? ui::Overlay::ConfirmUpdate
                        : overlay == "confirm_restart" ? ui::Overlay::ConfirmRestart
                        : overlay == "confirm_power_off" ? ui::Overlay::ConfirmPowerOff

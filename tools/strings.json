@@ -916,6 +916,34 @@
       "en": "Close",
       "nb": "Lukk"
     },
+    "readyCheck": {
+      "en": "Ready check",
+      "nb": "Klarsjekk"
+    },
+    "quickControls": {
+      "en": "Quick controls",
+      "nb": "Hurtigknapper"
+    },
+    "quickControlsChosen": {
+      "en": "Quick controls, {count} of {most}",
+      "nb": "Hurtigknapper, {count} av {most}"
+    },
+    "recentFiles": {
+      "en": "Recent files",
+      "nb": "Nyeste filer"
+    },
+    "betweenPrints": {
+      "en": "Between prints",
+      "nb": "Mellom utskrifter"
+    },
+    "notLoaded": {
+      "en": "Not loaded",
+      "nb": "Ikke lastet"
+    },
+    "resultsNotSaved": {
+      "en": "Results not saved",
+      "nb": "Ikke lagret"
+    },
     "allFiles": {
       "en": "All files",
       "nb": "Alle filer"

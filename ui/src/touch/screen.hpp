@@ -4,6 +4,7 @@
 #include "touch/mesh.hpp"
 #include "touch/painter.hpp"
 
+#include "alabaster_screen/quick_controls.hpp"
 #include "alabaster_screen/ui/profile.hpp"
 
 #include <cmath>
@@ -224,6 +225,20 @@ private:
     void result(const Rect& area, const LastJob& last);
     void idle();
     void recent_files(const Rect& area, const std::vector<GcodeFile>& files);
+    /** What decides whether the next print goes well. */
+    struct Check {
+        std::string label;
+        std::string value;
+        bool ok;
+        Page page;
+    };
+    std::vector<Check> checks() const;
+    void ready_check(const Rect& area, const std::vector<Check>& checks);
+    std::vector<QuickControl> all_quick_controls() const;
+    std::string label(const QuickControl& control) const;
+    const lv_image_dsc_t* icon(const QuickControl& control) const;
+    void quick_controls(const Rect& area, const std::vector<QuickControl>& controls);
+    void quick_control(const Rect& r, const QuickControl& control);
 
     // ---- the clock of an idle printer: clock.cpp ----
     void clock();
@@ -246,6 +261,10 @@ private:
     void tune();
     void outputs();
     int output_height(const Output& output) const;
+    /** What the user asked for, until the printer reports it. */
+    double output_value(const Output& output) const;
+    static const lv_image_dsc_t* output_icon(const Output& output, bool on);
+    static bool lights_up(const Output& output);
     void output(const Rect& row, std::size_t place);
     void macros();
     /** Says that the page's controls wait for a pause. */
@@ -381,6 +400,7 @@ private:
     void power();
     void power_row(const Rect& r, const PowerDevice& device, bool switching);
     bool can_toggle(const PowerDevice& device) const;
+    bool is_switching(std::size_t place) const;
     const PowerDevice* power_device(const std::string& id) const;
 
     // ---- Console: console.cpp ----

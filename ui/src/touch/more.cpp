@@ -37,12 +37,15 @@ std::pair<double, double> extremes(const std::vector<std::vector<double>>& point
 } // namespace
 
 void Screen::stacked_button(const Rect& r, const ButtonSpec& spec, bool tile) {
+    const bool primary = spec.kind == ButtonKind::Primary;
+    const Color ink = primary ? kBlack : kWhite;
     Painter::BoxStyle style{tile ? kSurfaceRaised : kSurfaceSoft, LV_OPA_COVER, kWhite, kSubtleBorder, 1, tile ? 8 : 4};
+    if (primary) style = {kActionPrimary, LV_OPA_COVER, std::nullopt, 0, 0, 4};
     const int middle = r.y + r.h / 2;
     p_.set_dimmed(!spec.enabled);
     p_.box(r, style, spec.command);
-    p_.icon(r.x + (r.w - kIcon) / 2, middle - (tile ? 26 : 24), *spec.icon, tile ? kActionPrimary : kWhite);
-    p_.text(r.x + r.w / 2, middle + (tile ? 15 : 13), spec.label, *spec.face, {kWhite, LV_OPA_COVER, Align::Center, r.w - 12});
+    p_.icon(r.x + (r.w - kIcon) / 2, middle - (tile ? 26 : 24), *spec.icon, tile ? kActionPrimary : ink);
+    p_.text(r.x + r.w / 2, middle + (tile ? 15 : 13), spec.label, *spec.face, {ink, LV_OPA_COVER, Align::Center, r.w - 12});
     p_.set_dimmed(false);
 }
 

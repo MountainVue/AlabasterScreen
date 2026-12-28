@@ -1020,6 +1020,7 @@ TEST_CASE("a recent file on Home opens, and dragging between two does nothing") 
     screen.state.job = JobState::Standby;
     const std::vector<GcodeFile> files{{"a.gcode", 3, {}}, {"b.gcode", 2, {}}, {"c.gcode", 1, {}}};
     screen.view.recent_files = &files;
+    screen.view.home_view = HomeView::RecentFiles;
     screen.show();
     screen.tap(390, 280);
     screen.tap(740, 280);
@@ -1159,4 +1160,61 @@ TEST_CASE("installing by itself can be chosen only when new versions are looked 
     screen.view.page = Page::Settings;
     screen.view.update_check_days = 0;
     CHECK(tap_last_row() == 0);
+}
+
+TEST_CASE("a line of the ready check opens its page") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.state.spoolman = true;
+    screen.state.mesh.emplace();
+    screen.state.z_calibration.command = "PROBE_CALIBRATE";
+    screen.show();
+    screen.tap(300, 200);
+    screen.tap(300, 284);
+    screen.tap(300, 370);
+    screen.tap(700, 284);
+    const auto show = [](Page page) { return std::pair{Action::ShowPage, static_cast<int>(page)}; };
+    CHECK(screen.taps == Taps{show(Page::Spools), show(Page::BedMesh), show(Page::ZOffset), show(Page::Files)});
+    screen.taps.clear();
+    screen.press(300, 200);
+    screen.drag(300, 284);
+    screen.release();
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("quick controls that move the printer wait for a calibration and a lost connection") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.view.home_view = HomeView::QuickControls;
+    screen.view.quick_controls = std::vector<std::string>{"home", "motors_off", "output_pin light", "power filter"};
+    screen.state.outputs = {{"output_pin light", "Light", OutputKind::Switch}};
+    const std::vector<PowerDevice> devices{{"filter", "Filter", PowerStatus::Off, false}};
+    screen.view.power_devices = &devices;
+    const auto tap_all = [&] {
+        screen.taps.clear();
+        screen.show();
+        for (int x : {180, 360, 540, 710}) screen.tap(x, 284);
+    };
+    tap_all();
+    CHECK(screen.taps == Taps{{Action::HomeAxes, 0}, {Action::ToggleOutput, 0}, {Action::TogglePower, 0}, {Action::MotorsOff, 0}});
+
+    screen.state.z_calibration.active = true;
+    tap_all();
+    CHECK(screen.taps == Taps{{Action::ToggleOutput, 0}, {Action::TogglePower, 0}});
+    screen.state.z_calibration.active = false;
+    screen.view.pending = {{Action::HomeAxes, 0}};
+    tap_all();
+    CHECK(screen.taps == Taps{{Action::ToggleOutput, 0}, {Action::TogglePower, 0}});
+    screen.view.pending.clear();
+    screen.view.availability = Availability::MoonrakerReconnecting;
+    tap_all();
+    CHECK(screen.taps.empty());
+
+    screen.view.availability = Availability::Ready;
+    screen.show();
+    screen.taps.clear();
+    screen.press(180, 284);
+    screen.drag(360, 284);
+    screen.release();
+    CHECK(screen.taps.empty());
 }

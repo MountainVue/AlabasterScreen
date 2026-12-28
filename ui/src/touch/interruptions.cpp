@@ -16,6 +16,7 @@ void Screen::dialog() {
     switch (view_.overlay) {
     case Overlay::None:
     case Overlay::Languages:
+    case Overlay::HomeViews:
     case Overlay::Presets: return; // drawn by their pages
     case Overlay::ConfirmCancel:
         if (!has_active_job(s_)) return;

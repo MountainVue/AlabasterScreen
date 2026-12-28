@@ -21,14 +21,6 @@ std::string percentage(double value) { return std::to_string(std::lround(value *
 /** "0.1", "10": a number of millimetres as a person writes it. */
 std::string millimetres(double value) { return decimals(value, value < 1 ? 1 : 0); }
 
-bool lights_up(const Output& output) {
-    if (output.kind == OutputKind::Light) return true;
-    for (const char* word : {"light", "led", "lamp", "lys"}) {
-        if (output.object.find(word) != std::string::npos) return true;
-    }
-    return false;
-}
-
 } // namespace
 
 void Screen::locked(Text title, Text detail) {
@@ -329,17 +321,33 @@ void Screen::outputs() {
     p_.end_scroll();
 }
 
+bool Screen::lights_up(const Output& output) {
+    if (output.kind == OutputKind::Light) return true;
+    for (const char* word : {"light", "led", "lamp", "lys"}) {
+        if (output.object.find(word) != std::string::npos) return true;
+    }
+    return false;
+}
+
+const lv_image_dsc_t* Screen::output_icon(const Output& output, bool on) {
+    if (lights_up(output)) return on ? &icon_bulb_on_24 : &icon_bulb_24;
+    const bool pin = output.kind == OutputKind::Switch || output.kind == OutputKind::Dimmer;
+    return pin ? &icon_bolt_24 : &icon_fan_24;
+}
+
+double Screen::output_value(const Output& output) const {
+    const auto wanted = view_.wanted_values.find(output.object);
+    return wanted != view_.wanted_values.end() ? wanted->second : output.value;
+}
+
 void Screen::output(const Rect& r, std::size_t place) {
     const Output& output = s_.outputs[place];
-    const auto wanted = view_.wanted_values.find(output.object);
-    const double value = wanted != view_.wanted_values.end() ? wanted->second : output.value;
+    const double value = output_value(output);
     const bool usable = live_ && output.known;
     const int middle = r.y + r.h / 2;
     const bool on = value > 0;
     const bool toggles = output.kind == OutputKind::Switch || output.kind == OutputKind::Light;
-    const lv_image_dsc_t& icon = lights_up(output) ? (on ? icon_bulb_on_24 : icon_bulb_24)
-                                 : toggles || output.kind == OutputKind::Dimmer ? icon_bolt_24
-                                                                                : icon_fan_24;
+    const lv_image_dsc_t& icon = *output_icon(output, on);
     const std::string name = output.kind == OutputKind::PartFan ? t_(Text::PartFan) : output.name;
 
     if (toggles) {

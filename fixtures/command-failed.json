@@ -118,5 +118,6 @@
         ]
       }
     ]
-  }
+  },
+  "home_view": "recent_files"
 }

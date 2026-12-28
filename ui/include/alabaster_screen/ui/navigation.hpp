@@ -140,6 +140,12 @@ enum class Action {
     ChooseLanguage,
     FlipScreen,
     ToggleStartupAnimation,
+    /** Opens the list of what Home can show between prints. */
+    OpenHomeViews,
+    /** Argument: a `HomeView`. */
+    ChooseHomeView,
+    /** Argument: a place in `quick_controls`. */
+    ToggleQuickControl,
     /** Argument: a place in `kClockMinutes`. */
     ChooseClockMinutes,
     /** Argument: a place in `kUpdateCheckDays`. */
@@ -218,7 +224,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmRepeatPastPrint, ConfirmRemovePastPrint, ConfirmMeasureShaper, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmTargets, ConfirmJoin, SavedNetwork, Languages, Presets };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmRepeatPastPrint, ConfirmRemovePastPrint, ConfirmMeasureShaper, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmTargets, ConfirmJoin, SavedNetwork, Languages, HomeViews, Presets };
 
 enum class Page {
     Home,
