@@ -95,6 +95,14 @@ Config read_config(const std::string& path) {
     return config;
 }
 
+/** Without this a power cut can undo a rename that has already succeeded. */
+void sync_folder_of(const std::string& path) {
+    const std::string folder = path.substr(0, path.rfind('/') + 1);
+    const int descriptor = open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (descriptor < 0 || fsync(descriptor) != 0) std::cerr << folder << ": " << std::strerror(errno) << "\n";
+    if (descriptor >= 0) close(descriptor);
+}
+
 /** Replaces the file in one step, so a power cut leaves the old one or the new one. */
 bool save_config(const std::string& path, const app::Settings::Edit& edit) {
     char* resolved = path.empty() ? nullptr : realpath(path.c_str(), nullptr);
@@ -116,7 +124,10 @@ bool save_config(const std::string& path, const app::Settings::Edit& edit) {
     const bool written = write(output, text->data(), text->size()) == static_cast<ssize_t>(text->size()) &&
                          fsync(output) == 0;
     close(output);
-    if (written && rename(next.c_str(), target.c_str()) == 0) return true;
+    if (written && rename(next.c_str(), target.c_str()) == 0) {
+        sync_folder_of(target);
+        return true;
+    }
     unlink(next.c_str());
     return false;
 }

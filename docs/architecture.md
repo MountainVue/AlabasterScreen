@@ -174,12 +174,15 @@ with no presets gets Alabaster's own (PLA, PETG, ABS).
 The Settings page changes single lines of this file, or adds or removes a
 preset's section, and leaves the rest, comments included, as it was. The last
 preset cannot be deleted, because a file without any gets the default ones. It saves first and applies the change after, and
-replaces the file in one step, so a power cut cannot leave half of one. Turning
+replaces the file in one step, so a power cut cannot leave half of one. It waits
+until the file and its folder are on disk, so what the screen shows as saved
+survives a power cut too. Turning
 the picture is limited to 180°, because a quarter turn may leave no layout that
 fits, and so no way back.
 
 The file lives in `printer_data/config`, where KlipperScreen's does, so it can
-be edited from Alabaster's Configuration page.
+be edited from Alabaster's Configuration page, and an update, which only
+replaces the checkout, leaves it alone.
 
 ## Installation and updates
 
