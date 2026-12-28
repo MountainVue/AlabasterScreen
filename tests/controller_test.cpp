@@ -636,3 +636,64 @@ TEST_CASE("an update never meets a print, a paper test or a move") {
     }
     CHECK(app.transport.sent.empty());
 }
+
+TEST_CASE("System reads the computer only while it is open") {
+    App app;
+    app.equipped("standby");
+    app.controller.tick(app.now += 2);
+    CHECK_FALSE(app.sent("machine.proc_stats"));
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::System));
+    CHECK(app.sent("machine.system_info"));
+    app.transport.respond("machine.proc_stats", R"({"system_cpu_usage":{"cpu":12}})");
+    app.transport.sent.clear();
+    app.controller.tick(app.now += 2);
+    app.controller.tick(app.now += 1);
+    CHECK(app.sent("machine.proc_stats"));
+    CHECK(app.profile.view.host->cpu == 12);
+    app.transport.respond("machine.proc_stats", "{}");
+    app.controller.on_action(Action::Back, 0);
+    app.transport.sent.clear();
+    app.controller.tick(app.now += 2);
+    app.controller.tick(app.now += 1);
+    CHECK_FALSE(app.sent("machine.proc_stats"));
+}
+
+TEST_CASE("a shutdown asks first, and never meets a print, a paper test or a move") {
+    const auto shut_down = [](App& app) {
+        app.controller.on_action(Action::AskRestart, static_cast<int>(Restart::ShutDown));
+        CHECK_FALSE(app.sent("machine.shutdown"));
+        app.controller.on_action(Action::ConfirmRestart, 0);
+        return app.sent("machine.shutdown");
+    };
+    App app;
+    app.equipped("standby");
+    CHECK(shut_down(app));
+    app.transport.close();
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.notice.empty());
+
+    for (const char* job : {"printing", "paused"}) {
+        App busy;
+        busy.equipped(job);
+        CHECK_FALSE(shut_down(busy));
+    }
+    App testing;
+    testing.equipped("standby");
+    status(testing, R"({"manual_probe":{"is_active":true,"z_position":0.2}})");
+    CHECK_FALSE(shut_down(testing));
+    App homing;
+    homing.equipped("standby");
+    homing.controller.on_action(Action::HomeAxes, 0);
+    CHECK_FALSE(shut_down(homing));
+}
+
+TEST_CASE("a restart nobody confirmed is not asked about once a print has started") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::AskRestart, static_cast<int>(Restart::Klipper));
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmRestart);
+    status(app, R"({"print_stats":{"state":"printing"}})");
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::None);
+}

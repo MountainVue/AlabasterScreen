@@ -64,7 +64,20 @@
     "system": "theme.mode.system",
     "update": "machine.updates.update",
     "updating": "machine.updates.updating",
-    "checking": "machine.updates.checking"
+    "checking": "machine.updates.checking",
+    "cpu": "machine.system.cpu",
+    "memory": "machine.system.memory",
+    "temperature": "machine.system.temperature",
+    "uptime": "machine.system.uptime",
+    "powerOk": "machine.system.powerOk",
+    "powerOkDetail": "machine.system.powerOkDetail",
+    "powerLow": "machine.system.powerLow",
+    "powerLowDetail": "machine.system.powerLowDetail",
+    "powerThrottled": "machine.system.powerThrottled",
+    "restart": "machine.services.restartShort",
+    "restartMoonraker": "header.power.restartMoonraker",
+    "rebootHost": "header.power.rebootHost",
+    "shutdownHost": "header.power.shutdownHost"
   },
   "local": {
     "deviceAddress": {
@@ -634,6 +647,66 @@
     "waitForUpdate": {
       "en": "Wait until the update is done",
       "nb": "Vent til oppdateringen er ferdig"
+    },
+    "cpuCores": {
+      "en": "Cores: {count}",
+      "nb": "Kjerner: {count}"
+    },
+    "ofGigabytes": {
+      "en": "of {total} GB",
+      "nb": "av {total} GB"
+    },
+    "daysHours": {
+      "en": "{days}d {hours}h",
+      "nb": "{days} d {hours} t"
+    },
+    "freeSpace": {
+      "en": "Free space",
+      "nb": "Ledig plass"
+    },
+    "powerWasLow": {
+      "en": "Was low earlier",
+      "nb": "Har vært lav"
+    },
+    "cpuSlowed": {
+      "en": "CPU slowed down",
+      "nb": "CPU-en er bremset"
+    },
+    "loadingHost": {
+      "en": "Getting the readings from Moonraker",
+      "nb": "Henter målingene fra Moonraker"
+    },
+    "restartScreen": {
+      "en": "Restart screen",
+      "nb": "Start skjermen på nytt"
+    },
+    "shutDown": {
+      "en": "Shut down",
+      "nb": "Slå av"
+    },
+    "restartKlipperDetail": {
+      "en": "Klipper reads its configuration again. The heaters turn off, and the axes must be homed again.",
+      "nb": "Klipper leser konfigurasjonen på nytt. Varmen slås av, og aksene må hjemkjøres igjen."
+    },
+    "firmwareRestartDetail": {
+      "en": "Klipper and the printer's control boards restart. The heaters turn off, and the axes must be homed again.",
+      "nb": "Klipper og styrekortene i skriveren starter på nytt. Varmen slås av, og aksene må hjemkjøres igjen."
+    },
+    "restartMoonrakerDetail": {
+      "en": "This screen and the web interface lose contact with the printer for a few seconds.",
+      "nb": "Skjermen og nettgrensesnittet mister kontakten med skriveren i noen sekunder."
+    },
+    "restartScreenDetail": {
+      "en": "The screen goes dark for a few seconds and reads AlabasterScreen.conf again.",
+      "nb": "Skjermen blir mørk i noen sekunder og leser AlabasterScreen.conf på nytt."
+    },
+    "rebootHostDetail": {
+      "en": "The computer that runs Klipper restarts, which takes a minute or two. The heaters turn off.",
+      "nb": "Maskinen som kjører Klipper, starter på nytt. Det tar et minutt eller to. Varmen slås av."
+    },
+    "shutdownHostDetail": {
+      "en": "The heaters turn off and the screen goes dark. To start again, turn the power off and on.",
+      "nb": "Varmen slås av, og skjermen blir mørk. Slå strømmen av og på for å starte igjen."
     }
   }
 }

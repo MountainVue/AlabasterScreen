@@ -80,7 +80,7 @@ ui::Page parse_page(const std::string& value) {
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
         {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"z_offset", ui::Page::ZOffset},
-        {"updates", ui::Page::Updates},
+        {"updates", ui::Page::Updates},   {"system", ui::Page::System},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -241,6 +241,14 @@ int main(int argc, char** argv) {
             updates.output = entry["output"] | "";
         }
 
+        Host host;
+        if (const auto entry = fixture["host"].as<JsonObjectConst>()) {
+            apply_host_stats(host, entry["proc_stats"]);
+            apply_system_info(host, entry["system_info"]);
+            host.disk_free = entry["disk_usage"]["free"] | 0.0;
+            host.disk_total = entry["disk_usage"]["total"] | 0.0;
+        }
+
         ui::ScreenView view;
         view.temperatures = &history;
         view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
@@ -259,6 +267,8 @@ int main(int argc, char** argv) {
         view.folder = &folder;
         view.spools = &spools;
         view.updates = &updates;
+        view.host = &host;
+        view.choices.restart = static_cast<Restart>(fixture["restart"] | 0);
         view.choices.update = fixture["update"] | "";
         view.graph.minutes = fixture["graph"]["minutes"] | view.graph.minutes;
         view.graph.maximum = fixture["graph"]["maximum"] | 0;
@@ -317,6 +327,7 @@ int main(int argc, char** argv) {
                        : overlay == "presets"        ? ui::Overlay::Presets
                        : overlay == "languages"      ? ui::Overlay::Languages
                        : overlay == "confirm_update" ? ui::Overlay::ConfirmUpdate
+                       : overlay == "confirm_restart" ? ui::Overlay::ConfirmRestart
                        : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro
                                                     : ui::Overlay::None;
         view.notice = fixture["notice"] | "";

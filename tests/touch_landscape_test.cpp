@@ -678,3 +678,20 @@ TEST_CASE("an update is offered by a tap, but not during a print") {
     screen.tap(kUpdateButton.x, kUpdateButton.y);
     CHECK(screen.taps == Taps{{Action::AskUpdate, 0}});
 }
+
+TEST_CASE("System offers a shutdown, but during a print only the screen restarts") {
+    Screen screen;
+    screen.view.page = Page::System;
+    constexpr lv_point_t kRestartScreen{210, 440};
+    constexpr lv_point_t kShutDown{675, 440};
+    screen.show();
+    screen.tap(kShutDown.x, kShutDown.y);
+    CHECK(screen.taps.empty());
+    screen.tap(kRestartScreen.x, kRestartScreen.y);
+    CHECK(screen.taps == Taps{{Action::AskRestart, static_cast<int>(Restart::Screen)}});
+    screen.taps.clear();
+    screen.state.job = JobState::Standby;
+    screen.show();
+    screen.tap(kShutDown.x, kShutDown.y);
+    CHECK(screen.taps == Taps{{Action::AskRestart, static_cast<int>(Restart::ShutDown)}});
+}

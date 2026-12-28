@@ -67,6 +67,17 @@ void Screen::dialog() {
         confirm = {t_(Text::Update), {Action::ConfirmUpdate}, &icon_system_update_24, ButtonKind::Primary};
         break;
     }
+    case Overlay::ConfirmRestart: {
+        const Restart restart = view_.choices.restart;
+        if (!may_restart(restart)) return;
+        const bool off = restart == Restart::ShutDown;
+        title = std::string(restart_label(restart)) + "?";
+        detail = restart_detail(restart);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(off ? Text::ShutDown : Text::Restart), {Action::ConfirmRestart},
+                   off ? &icon_power_24 : &icon_refresh_24, off ? ButtonKind::Critical : ButtonKind::Primary};
+        break;
+    }
     case Overlay::ConfirmEmergencyStop:
         title = t_(Text::EmergencyStopTitle);
         detail = t_(has_active_job(s_) ? Text::EmergencyStopPrinting : Text::EmergencyStopDetail);

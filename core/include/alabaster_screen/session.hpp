@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alabaster_screen/files.hpp"
+#include "alabaster_screen/host.hpp"
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/rpc_client.hpp"
 #include "alabaster_screen/temperature_history.hpp"
@@ -55,6 +56,8 @@ public:
     const std::optional<Webcam>& camera() const { return camera_; }
     /** What Moonraker can update, once `fetch_updates` has been answered. */
     const Updates& updates() const { return updates_; }
+    /** The computer that runs Klipper, once `fetch_host` has been answered. */
+    const Host& host() const { return host_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
@@ -135,6 +138,13 @@ public:
     /** Answered when it is installed. Drops the checks that wait. */
     void install_update(const std::string& id, CommandResult done);
 
+    /** Reads everything about the computer. */
+    void fetch_host();
+    /** Reads only what changes all the time. Does nothing while the last answer is still on its way. */
+    void fetch_host_stats();
+    /** Does nothing when `can_restart` forbids it or an update is being installed. */
+    void restart(Restart restart, CommandResult done);
+
 private:
     void on_open();
     void on_close();
@@ -175,6 +185,8 @@ private:
     std::vector<Spool> spools_;
     std::optional<Webcam> camera_;
     Updates updates_;
+    Host host_;
+    bool host_asked_ = false;
     /** Moonraker has not answered this screen's own update yet. */
     bool update_in_flight_ = false;
     bool reached_ = false;

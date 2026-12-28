@@ -25,6 +25,7 @@ add_library(alabaster_screen_core
   core/src/build_log.cpp
   core/src/config.cpp
   core/src/files.cpp
+  core/src/host.cpp
   core/src/printer_state.cpp
   core/src/rpc_client.cpp
   core/src/session.cpp
@@ -68,6 +69,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/mesh.cpp
   ui/src/touch/more.cpp
   ui/src/touch/settings.cpp
+  ui/src/touch/system.cpp
   ui/src/touch/updates.cpp
   ui/src/touch/z_offset.cpp
   ui/src/touch/interruptions.cpp
@@ -112,6 +114,7 @@ if(ALABASTER_SCREEN_TESTS)
     tests/main.cpp
     tests/build_log_test.cpp
     tests/config_test.cpp
+    tests/host_test.cpp
     tests/printer_state_test.cpp
     tests/rpc_client_test.cpp
     tests/session_test.cpp

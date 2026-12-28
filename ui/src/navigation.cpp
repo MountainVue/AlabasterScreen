@@ -34,6 +34,7 @@ Page parent(Page page) {
     case Page::Settings:
     case Page::ZOffset:
     case Page::Updates:
+    case Page::System:
     case Page::BedMesh: return Page::More;
     case Page::MeshProfiles:
     case Page::MeshFullscreen: return Page::BedMesh;
@@ -116,6 +117,11 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::ShowMoreFiles: navigation.choices.file_rows += kFileRows; return true;
     case Action::DeleteFile: navigation.overlay = Overlay::ConfirmDeleteFile; return true;
     case Action::ConfirmDeleteFile: go(navigation, Page::Files); return false;
+    case Action::AskRestart:
+        navigation.choices.restart = static_cast<Restart>(argument);
+        navigation.overlay = Overlay::ConfirmRestart;
+        return true;
+    case Action::ConfirmRestart:
     case Action::ConfirmUpdate:
     case Action::ConfirmRunMacro: navigation.overlay = Overlay::None; return false;
     case Action::ChooseSpool: go(navigation, Page::Filament); return false;

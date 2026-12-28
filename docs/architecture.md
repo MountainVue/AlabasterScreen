@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 9 tiles under More have no design yet |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 8 tiles under More have no design yet |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -150,6 +150,11 @@ the others that wait. The others are checked on request, the system packages
 last. A check already under way cannot be interrupted. An update may restart
 Klipper, so it is refused during a print, a pause or the paper test, and nothing
 that moves the printer starts until it is done, whichever client started it.
+
+System reads the computer's state with `machine.proc_stats` every two seconds,
+and only while it is open; `notify_proc_stat_update` stays discarded. Every
+restart asks first. All but restarting this screen wait for a print, a pause, the
+paper test or a move to end, and none starts while an update is being installed.
 
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
@@ -239,5 +244,5 @@ converted by `tools/gen_touch_icons.mjs`.
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
-   mesh, Z offset, Updates and Settings. **Done; to be validated on a real printer.**
+   mesh, Z offset, Updates, System and Settings. **Done; to be validated on a real printer.**
 4. The other tiles under More, which have no design yet.

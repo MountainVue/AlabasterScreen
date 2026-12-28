@@ -6,7 +6,7 @@ controls you reach for. The companion to
 language and its translations.
 
 > Early development. Home, Heat, Move, Filament, Camera and Tune work, and under
-> More: files, outputs, macros, bed mesh, Z offset, updates and settings. The other tiles under More are drawn but
+> More: files, outputs, macros, bed mesh, Z offset, updates, system and settings. The other tiles under More are drawn but
 > not built yet.
 
 ## What you need
@@ -63,6 +63,14 @@ More > Updates lists what Moonraker keeps up to date. Opening it looks for new
 versions of what comes from MountainVue. The rest is checked when you press
 Check, which can take minutes. Installing asks first, and waits until no print
 is active or paused.
+
+## System
+
+More > System shows how the printer's computer is doing: processor, memory,
+temperature, uptime, free space and, on a Raspberry Pi, whether it gets enough
+voltage. From there you can restart Klipper, the firmware, Moonraker, this screen
+or the computer, or shut the computer down. Each asks first, and only the screen
+can be restarted during a print.
 
 ## Settings
 

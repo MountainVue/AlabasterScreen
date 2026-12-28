@@ -55,6 +55,7 @@ void Screen::page() {
     case Page::Settings: return settings();
     case Page::ZOffset: return z_offset();
     case Page::Updates: return updates();
+    case Page::System: return system();
     }
 }
 

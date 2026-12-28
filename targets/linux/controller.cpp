@@ -17,6 +17,7 @@ constexpr std::time_t kSettleSeconds = 3;
 /** GitHub limits how often it answers an address. */
 constexpr std::time_t kUpdateCheckSeconds = 300;
 constexpr std::time_t kInstallPollSeconds = 30;
+constexpr std::time_t kHostPollSeconds = 2;
 
 std::string local_time(std::time_t time, const char* pattern) {
     std::tm parts{};
@@ -48,6 +49,7 @@ bool waits_for_update(ui::Action action) {
     case Action::CalibrateMesh:
     case Action::LoadMesh:
     case Action::StartZCalibration:
+    case Action::ConfirmRestart:
     case Action::SaveConfig: return true;
     default: return false;
     }
@@ -240,6 +242,7 @@ void Controller::entered(ui::Page from) {
         if (due) updates_checked_ = now_;
         session_.fetch_updates(due);
     }
+    if (page == ui::Page::System) session_.fetch_host();
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -255,7 +258,8 @@ void Controller::report(ui::Action action, const RpcError& error) {
     // A restart or an emergency stop takes the connection down with it.
     const bool lost = error.code == RpcClient::kConnectionLostCode || error.code == RpcClient::kNotSentCode;
     const bool expected = action == ui::Action::ConfirmEmergencyStop || action == ui::Action::FirmwareRestart ||
-                          action == ui::Action::RestartKlipper || action == ui::Action::SaveConfig;
+                          action == ui::Action::RestartKlipper || action == ui::Action::SaveConfig ||
+                          action == ui::Action::ConfirmRestart;
     std::cerr << "command failed: " << error.message << "\n";
     // Moonraker's answer to a script whose own last line restarted Klipper.
     constexpr int kKlippyDisconnected = 503;
@@ -335,6 +339,8 @@ void Controller::command(ui::Action action, int argument) {
                c.action == Action::LoadFilament || c.action == Action::UnloadFilament || c.action == Action::AcceptZ ||
                c.action == Action::AbortZ || c.action == Action::SaveConfig;
     });
+    const bool starting = is_pending(Action::ConfirmStart) || is_pending(Action::PrintFile) ||
+                          is_pending(Action::Extrude) || is_pending(Action::Retract);
     // The screen draws these rules too. They are checked again here because a tap must never outrun them.
     if (session_.updates().installing && waits_for_update(action)) {
         show_notice(strings_(Text::WaitForUpdate));
@@ -498,13 +504,18 @@ void Controller::command(ui::Action action, int argument) {
     case Action::CheckUpdates: session_.check_updates(argument == 1); break;
     case Action::ConfirmUpdate: {
         const UpdateSource* source = session_.updates().find(navigation_.choices.update);
-        const bool starting = is_pending(Action::ConfirmStart) || is_pending(Action::PrintFile) ||
-                              is_pending(Action::Extrude) || is_pending(Action::Retract);
         if (source == nullptr || source->state != UpdateState::Available || session_.updates().installing ||
             !can_install_updates(state) || calibrating || moving || starting) {
             break;
         }
         session_.install_update(source->id, track(action));
+        break;
+    }
+    case Action::ConfirmRestart: {
+        const Restart restart = navigation_.choices.restart;
+        const bool busy = calibrating || moving || starting;
+        if (is_pending(action) || !can_restart(state, restart) || (busy && restart != Restart::Screen)) break;
+        session_.restart(restart, track(action));
         break;
     }
     default: break;
@@ -518,6 +529,8 @@ void Controller::drop_stale_dialogs() {
         (navigation_.overlay == ui::Overlay::ConfirmCancel && !active) ||
         (navigation_.overlay == ui::Overlay::Presets && session_.state().job == JobState::Printing) ||
         (navigation_.overlay == ui::Overlay::ConfirmUpdate && !can_install_updates(session_.state())) ||
+        (navigation_.overlay == ui::Overlay::ConfirmRestart &&
+         !can_restart(session_.state(), navigation_.choices.restart)) ||
         (navigation_.overlay == ui::Overlay::ConfirmStart && active)) {
         navigation_.overlay = ui::Overlay::None;
     }
@@ -636,6 +649,7 @@ void Controller::tick(std::time_t now) {
         }
         // Moonraker's last word on another client's update can be missed.
         if (now % kInstallPollSeconds == 0 && session_.updates().installing) session_.fetch_updates(false);
+        if (now % kHostPollSeconds == 0 && navigation_.page == ui::Page::System) session_.fetch_host_stats();
         if (now >= notice_until_) notice_.clear();
         dirty_ = true;
     }
@@ -682,6 +696,7 @@ void Controller::show(std::time_t now) {
     view.folder = &session_.folder();
     view.spools = &session_.spools();
     view.updates = &session_.updates();
+    view.host = &session_.host();
     view.row_pictures = &row_pictures_;
     view.describe_time = [this](double time) { return describe_time(time); };
     for (ui::Dial dial : {ui::Dial::Speed, ui::Dial::Flow, ui::Dial::PartFan, ui::Dial::ZOffset}) {

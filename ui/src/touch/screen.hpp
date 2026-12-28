@@ -276,6 +276,21 @@ private:
     std::string update_versions(const UpdateSource& source) const;
     bool can_install() const;
 
+    // ---- System: system.cpp ----
+    struct HostReading {
+        const lv_image_dsc_t* icon;
+        std::string label;
+        std::string value;
+        std::string detail;
+        Color color = kWhite;
+    };
+    void system();
+    std::vector<HostReading> host_readings(const Host& host) const;
+    void host_tile(const Rect& r, const HostReading& reading);
+    const char* restart_label(Restart restart) const;
+    const char* restart_detail(Restart restart) const;
+    bool may_restart(Restart restart) const;
+
     // ---- interruptions: interruptions.cpp ----
     void dialog();
     void notice();

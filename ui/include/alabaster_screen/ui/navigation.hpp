@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alabaster_screen/files.hpp"
+#include "alabaster_screen/host.hpp"
 
 #include <array>
 #include <optional>
@@ -122,6 +123,10 @@ enum class Action {
     /** Argument: a place in `Updates::sources`. */
     AskUpdate,
     ConfirmUpdate,
+
+    /** Argument: a `Restart`. */
+    AskRestart,
+    ConfirmRestart,
 };
 
 /** Something a tap asks for. */
@@ -131,7 +136,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, Languages, Presets };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, Languages, Presets };
 
 enum class Page {
     Home,
@@ -158,6 +163,7 @@ enum class Page {
     ZOffset,
     Settings,
     Updates,
+    System,
 };
 
 /** Where Back leads. A page of the side bar is its own parent. */
@@ -206,6 +212,8 @@ struct Choices {
     std::size_t preset = 0;
     /** The update source a dialog asks about. */
     std::string update;
+    /** What a dialog asks to restart. */
+    Restart restart = Restart::Klipper;
 };
 
 /** What the user is looking at, as opposed to what the printer is doing. */

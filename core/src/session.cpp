@@ -648,4 +648,53 @@ void Session::install_update(const std::string& id, CommandResult done) {
     });
 }
 
+void Session::fetch_host() {
+    rpc_.call("machine.system_info", [this](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr) return;
+        apply_system_info(host_, result["system_info"]);
+        changed();
+    });
+    JsonDocument params;
+    params["path"] = "gcodes";
+    rpc_.call("server.files.get_directory", params.as<JsonVariantConst>(),
+              [this](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr) return;
+                  host_.disk_free = result["disk_usage"]["free"] | 0.0;
+                  host_.disk_total = result["disk_usage"]["total"] | 0.0;
+                  changed();
+              });
+    fetch_host_stats();
+}
+
+void Session::fetch_host_stats() {
+    if (host_asked_) return;
+    host_asked_ = true;
+    rpc_.call("machine.proc_stats", [this](JsonVariantConst result, const RpcError* error) {
+        host_asked_ = false;
+        if (error != nullptr) return;
+        apply_host_stats(host_, result);
+        changed();
+    });
+}
+
+void Session::restart(Restart restart, CommandResult done) {
+    if (!can_restart(state_, restart) || updates_.installing) {
+        if (done) done(nullptr);
+        return;
+    }
+    const auto service = [&](const std::string& name) {
+        JsonDocument params;
+        params["service"] = name;
+        command("machine.services.restart", params, std::move(done));
+    };
+    switch (restart) {
+    case Restart::Klipper: return restart_klipper(std::move(done));
+    case Restart::Firmware: return firmware_restart(std::move(done));
+    case Restart::Moonraker: return service("moonraker");
+    case Restart::Screen: return service(ClientIdentity{}.name);
+    case Restart::Host: return command("machine.reboot", std::move(done));
+    case Restart::ShutDown: return command("machine.shutdown", std::move(done));
+    }
+}
+
 } // namespace alabaster_screen
