@@ -4,6 +4,7 @@
 
 #include <ArduinoJson.h>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -30,7 +31,11 @@ Folder parse_folder(const std::string& path, JsonObjectConst listing);
 /** The files as the list shows them. A row's number is its place here. */
 std::vector<const GcodeFile*> sorted_files(const Folder& folder, FileOrder order);
 
-const GcodeFile* find_file(const Folder& folder, const std::string& path);
+/** The newest `count` of what `server.files.list` answers, without their metadata. */
+std::vector<GcodeFile> newest_files(JsonArrayConst listing, std::size_t count);
+
+const GcodeFile* find_file(const std::vector<GcodeFile>& files, const std::string& path);
+inline const GcodeFile* find_file(const Folder& folder, const std::string& path) { return find_file(folder.files, path); }
 
 /** "a/b" for "a/b/c.gcode"; empty at the top. */
 std::string parent_folder(const std::string& path);

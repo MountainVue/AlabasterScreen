@@ -158,7 +158,6 @@ TEST_CASE("printing again starts the job on screen") {
                               "metadata":{"thumbnails":[{"width":32,"relative_path":".thumbs/s.png"},
                                                         {"width":300,"relative_path":".thumbs/l.png"}]}}]})");
     app.subscribed(kStandby);
-    CHECK(app.fetched == std::vector<std::string>{"dir/.thumbs/l.png"});
     app.controller.on_action(Action::PrintAgain, 0);
     app.controller.on_action(Action::ConfirmStart, 0);
     CHECK(app.transport.last("printer.print.start")["params"]["filename"] == "dir/last.gcode");
@@ -843,4 +842,140 @@ TEST_CASE("a protected network asks for its password, again when it was wrong") 
     CHECK(app.profile.view.overlay == ui::Overlay::SavedNetwork);
     app.controller.on_action(Action::ForgetNetwork, 0);
     CHECK(app.forgotten == 1);
+}
+
+TEST_CASE("Home offers the newest files of every folder, and Back from one leads Home") {
+    App app;
+    app.equipped("standby");
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_filelist_changed","params":[{}]})");
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.recent_files == nullptr);
+    app.transport.respond("server.files.list", R"([{"path":"a.gcode","modified":1},{"path":"sub/b.gcode","modified":4},
+        {"path":"c.gcode","modified":3},{"path":".hidden/d.gcode","modified":9},{"path":"notes.txt","modified":8},
+        {"path":"e.gcode","modified":2}])");
+    // The last question was about the third newest.
+    app.transport.respond("server.files.metadata",
+                          R"({"estimated_time":60,"thumbnails":[{"width":300,"relative_path":".thumbs/e.png"}]})");
+    app.controller.tick(app.now);
+    REQUIRE(app.profile.view.recent_files != nullptr);
+    const auto& files = *app.profile.view.recent_files;
+    REQUIRE(files.size() == 3);
+    CHECK(files[0].path == "sub/b.gcode");
+    CHECK(files[1].path == "c.gcode");
+    CHECK(files[2].path == "e.gcode");
+    CHECK(files[2].metadata.estimated_time == 60);
+    CHECK(app.fetched == std::vector<std::string>{".thumbs/e.png"});
+
+    app.controller.on_action(Action::OpenRecentFile, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.page == ui::Page::FileDetails);
+    CHECK(app.profile.view.choices.file == "sub/b.gcode");
+    CHECK_FALSE(app.sent("printer.print.start"));
+    SUBCASE("Back") {
+        app.controller.on_action(Action::Back, 0);
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::Home);
+        app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Files));
+        CHECK(app.transport.last("server.files.get_directory")["params"]["path"] == "gcodes");
+    }
+    SUBCASE("Print, before its folder is known") {
+        app.controller.on_action(Action::PrintFile, 0);
+        CHECK(app.transport.last("printer.print.start")["params"]["filename"] == "sub/b.gcode");
+    }
+    SUBCASE("deleted by someone else") {
+        app.transport.respond("server.files.get_directory", R"({"files":[]})");
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::Home);
+    }
+}
+
+namespace {
+
+void wait(App& app, int seconds) {
+    for (int i = 0; i < seconds; ++i) app.controller.tick(++app.now);
+}
+
+void clock_after_a_minute(App& app, const char* job = "standby") {
+    app.equipped(job);
+    app.controller.on_action(Action::ChooseClockMinutes, 1);
+    app.controller.tick(app.now);
+}
+
+} // namespace
+
+TEST_CASE("the clock opens after the chosen time without a touch, from any page") {
+    App app;
+    clock_after_a_minute(app);
+    CHECK(app.profile.view.clock_minutes == 1);
+    CHECK(parse_config(app.file).clock_minutes == 1);
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Move));
+    wait(app, 59);
+    CHECK(app.profile.view.page == ui::Page::Move);
+    app.controller.touched();
+    wait(app, 59);
+    CHECK(app.profile.view.page == ui::Page::Move);
+    wait(app, 1);
+    CHECK(app.profile.view.page == ui::Page::Clock);
+    CHECK_FALSE(app.profile.view.date.empty());
+
+    SUBCASE("a touch leads Home and sends nothing") {
+        app.transport.sent.clear();
+        app.controller.on_action(Action::CloseClock, 0);
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::Home);
+        CHECK(app.transport.sent.empty());
+        wait(app, 60);
+        CHECK(app.profile.view.page == ui::Page::Clock);
+    }
+    SUBCASE("the emergency stop asks as always") {
+        app.controller.on_action(Action::EmergencyStop, 0);
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::Home);
+        CHECK(app.profile.view.overlay == ui::Overlay::ConfirmEmergencyStop);
+        CHECK_FALSE(app.sent("printer.emergency_stop"));
+    }
+    SUBCASE("a print started elsewhere leads Home at once") {
+        app.transport.receive(
+            R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":"printing"}},1]})");
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::Home);
+        wait(app, 200);
+        CHECK(app.profile.view.page == ui::Page::Home);
+        app.transport.receive(
+            R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":"complete"}},2]})");
+        wait(app, 59);
+        CHECK(app.profile.view.page == ui::Page::Home);
+        wait(app, 1);
+        CHECK(app.profile.view.page == ui::Page::Clock);
+    }
+    SUBCASE("a shutdown is not hidden") {
+        app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_shutdown"})");
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::Home);
+    }
+}
+
+TEST_CASE("the clock stays away while printing or paused, and when it is off") {
+    App app;
+    SUBCASE("printing") { clock_after_a_minute(app, "printing"); }
+    SUBCASE("paused") { clock_after_a_minute(app, "paused"); }
+    SUBCASE("off") {
+        app.equipped("standby");
+        app.controller.on_action(Action::ChooseClockMinutes, 0);
+    }
+    wait(app, 4000);
+    CHECK(app.profile.view.page == ui::Page::Home);
+}
+
+TEST_CASE("the clock's time is saved before it counts") {
+    App app;
+    app.equipped("standby");
+    app.writable = false;
+    app.controller.on_action(Action::ChooseClockMinutes, 1);
+    wait(app, 60);
+    CHECK(app.profile.view.clock_minutes == 0);
+    CHECK(app.profile.view.page == ui::Page::Home);
+    CHECK(parse_config("").clock_minutes == 10);
+    CHECK(parse_config("[main]\nclock_after: 0\n").clock_minutes == 0);
+    CHECK(parse_config("[main]\nclock_after: -1\n").warnings.size() == 1);
 }

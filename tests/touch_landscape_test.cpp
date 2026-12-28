@@ -865,3 +865,61 @@ TEST_CASE("Power and Network open over a printer that cannot be reached") {
     screen.tap(500, 150);
     CHECK(screen.taps == Taps{{Action::ChooseNetwork, 0}});
 }
+
+TEST_CASE("the clock takes a touch anywhere but on the emergency stop") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.view.page = Page::Clock;
+    screen.view.clock = "14:50";
+    screen.show();
+    screen.tap(40, 40);
+    screen.tap(40, 300);
+    screen.tap(400, 200);
+    CHECK(screen.taps == Taps{{Action::CloseClock, 0}, {Action::CloseClock, 0}, {Action::CloseClock, 0}});
+    screen.taps.clear();
+    screen.tap(kStopButton.x, kStopButton.y);
+    CHECK(screen.taps == Taps{{Action::EmergencyStop, 0}});
+    screen.taps.clear();
+    screen.press(kStopButton.x, kStopButton.y);
+    screen.drag(400, 300);
+    screen.release();
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("the touch that closes the clock presses nothing on Home") {
+    Screen screen;
+    screen.view.page = Page::Clock;
+    screen.state.job = JobState::Standby;
+    screen.show();
+    screen.press(kPauseButton.x, kPauseButton.y);
+    screen.view.page = Page::Home;
+    screen.state.job = JobState::Printing;
+    screen.show();
+    screen.release();
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("a recent file on Home opens, and dragging between two does nothing") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    const std::vector<GcodeFile> files{{"a.gcode", 3, {}}, {"b.gcode", 2, {}}, {"c.gcode", 1, {}}};
+    screen.view.recent_files = &files;
+    screen.show();
+    screen.tap(390, 280);
+    screen.tap(740, 280);
+    CHECK(screen.taps == Taps{{Action::OpenRecentFile, 1}, {Action::ShowPage, static_cast<int>(Page::Files)}});
+    screen.taps.clear();
+    screen.press(200, 280);
+    screen.drag(390, 280);
+    screen.release();
+    CHECK(screen.taps.empty());
+}
+
+TEST_CASE("Settings offers the time before the clock") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    screen.view.clock_minutes = 10;
+    screen.show();
+    screen.tap(480, 408);
+    CHECK(screen.taps == Taps{{Action::ChooseClockMinutes, 1}});
+}

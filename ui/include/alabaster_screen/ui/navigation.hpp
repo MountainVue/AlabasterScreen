@@ -61,6 +61,8 @@ enum class Action {
 
     /** Argument: a place in `sorted_files`. */
     OpenFile,
+    /** Argument: a place in `Session::recent_files`. */
+    OpenRecentFile,
     /** Argument: a place in `Folder::folders`, or -1 for the one above. */
     OpenFolder,
     ChangeFileOrder,
@@ -94,6 +96,9 @@ enum class Action {
     ChooseLanguage,
     FlipScreen,
     ToggleStartupAnimation,
+    /** Argument: a place in `kClockMinutes`. */
+    ChooseClockMinutes,
+    CloseClock,
     ToggleInvertZ,
     /** Opens the keypad. Argument: 2 x the place of the preset, plus its `HeaterId`. */
     EditPreset,
@@ -193,12 +198,14 @@ enum class Page {
     Power,
     Console,
     Network,
+    /** Over the whole screen when nobody has touched it for a while. Opens by itself, never by a tap. */
+    Clock,
 };
 
 /** These work without Klipper: it may be down for want of power, and the screen may need a network to reach it. */
 bool works_without_klipper(Page page);
 
-/** Where Back leads. A page of the side bar is its own parent. */
+/** Where Back leads, but see `Choices::file_from_home`. A page of the side bar is its own parent. */
 Page parent(Page page);
 
 enum class HomeAxes { All, XY, Z };
@@ -209,6 +216,8 @@ inline constexpr std::array<double, 5> kJogSteps{0.1, 1, 10, 50, 100};
 inline constexpr std::array<double, 5> kPaperSteps{0.01, 0.05, 0.1, 1, 5};
 inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
 inline constexpr int kFileRows = 50;
+/** 0: no clock. */
+inline constexpr std::array<int, 5> kClockMinutes{0, 1, 5, 10, 30};
 
 /** The keyboard, row by row; the space bar is the last. */
 inline constexpr std::array<const char*, 42> kNameKeys{
@@ -250,6 +259,8 @@ struct Choices {
     int file_rows = kFileRows;
     /** The path of the file whose details are open. */
     std::string file;
+    /** They were opened from Home, so Back leads there. */
+    bool file_from_home = false;
     /** The macro a dialog asks about. */
     std::string macro;
     /** The place of the preset a dialog asks about. */

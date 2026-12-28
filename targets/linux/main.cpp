@@ -280,6 +280,7 @@ int main(int argc, char** argv) {
     settings.rotation = config.rotation;
     settings.invert_z = config.invert_z;
     settings.startup_animation = config.startup_animation;
+    settings.clock_minutes = config.clock_minutes;
     settings.graph = config.graph;
     settings.mesh_3d = config.mesh_3d;
     settings.save = [&](const app::Settings::Edit& edit) {
@@ -305,6 +306,7 @@ int main(int argc, char** argv) {
     const std::time_t started = std::time(nullptr);
     while (!g_quit && (live || std::time(nullptr) - started < options.seconds)) {
         socket.service();
+        if (lv_display_get_inactive_time(screen.display) < 1000) controller.touched();
         controller.tick(std::time(nullptr));
         const std::uint32_t idle = std::min<std::uint32_t>(lv_timer_handler(), 100);
         // A negative descriptor is skipped, which leaves a plain sleep.

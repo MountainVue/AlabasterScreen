@@ -65,9 +65,24 @@ const lv_image_dsc_t* TouchLandscapeProfile::row_picture(const ScreenView& view,
     const auto source = view.row_pictures->find(key);
     if (source == view.row_pictures->end() || source->second.empty()) return nullptr;
     shown.insert(key);
-    auto [entry, added] = row_pictures_.try_emplace(key);
+    auto [entry, added] = file_pictures_.try_emplace(key);
     if (added) {
         entry->second.color = source->second;
+        entry->second.color_image = describe(entry->second.color);
+    }
+    return &entry->second.color_image;
+}
+
+const lv_image_dsc_t* TouchLandscapeProfile::card_picture(const ScreenView& view, const GcodeFile& file, int width,
+                                                          int height, std::set<std::string>& shown) {
+    if (view.card_pictures == nullptr) return nullptr;
+    const auto source = view.card_pictures->find(card_picture_key(file));
+    if (source == view.card_pictures->end() || source->second.empty()) return nullptr;
+    const std::string key = std::to_string(width) + "x" + std::to_string(height) + " " + source->first;
+    shown.insert(key);
+    auto [entry, added] = file_pictures_.try_emplace(key);
+    if (added) {
+        entry->second.color = source->second.scaled(width, height);
         entry->second.color_image = describe(entry->second.color);
     }
     return &entry->second.color_image;
@@ -126,6 +141,7 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
     const PictureSources pictures{
         [&](int width, int height) { return picture(view.thumbnail, width, height); },
         [&](const GcodeFile& file) { return row_picture(view, file, shown); },
+        [&](const GcodeFile& file, int width, int height) { return card_picture(view, file, width, height, shown); },
         [&](int width, int height) { return mesh_picture(*view.state, width, height); },
         [&] { return camera_picture(view); },
     };
@@ -137,8 +153,8 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
     retired_mesh_.reset();
     retired_camera_frame_.reset();
     if (view.page != Page::Camera) camera_frame_.reset();
-    for (auto it = row_pictures_.begin(); it != row_pictures_.end();) {
-        it = shown.count(it->first) ? std::next(it) : row_pictures_.erase(it);
+    for (auto it = file_pictures_.begin(); it != file_pictures_.end();) {
+        it = shown.count(it->first) ? std::next(it) : file_pictures_.erase(it);
     }
 }
 

@@ -44,6 +44,8 @@ struct Config {
     /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
     bool invert_z = false;
     bool startup_animation = true;
+    /** Minutes without a touch before an idle printer's screen turns into a clock. 0: never. */
+    int clock_minutes = 10;
     /** The bed mesh as a surface instead of a flat map. */
     bool mesh_3d = false;
     GraphOptions graph;

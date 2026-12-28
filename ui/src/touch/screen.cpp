@@ -10,6 +10,10 @@ void Screen::draw() {
     const bool halted =
         view_.availability == Availability::KlipperShutdown || view_.availability == Availability::KlipperError;
     const bool known = s_.job != JobState::Unknown;
+    if (view_.page == Page::Clock && live_ && known) {
+        clock();
+        return notice();
+    }
     // Without the header nothing would say that the readings are old, so the full screen is for current ones.
     const bool full_mesh = view_.page == Page::MeshFullscreen && mesh_loaded();
     const bool full_graph = view_.page == Page::GraphFullscreen;
@@ -42,7 +46,8 @@ void Screen::page() {
     if (view_.preset_name) return preset_keyboard(*view_.preset_name);
     if (view_.typing) return keyboard(*view_.typing);
     switch (view_.page) {
-    case Page::Home: return has_active_job(s_) ? job() : idle();
+    case Page::Home:
+    case Page::Clock: return has_active_job(s_) ? job() : idle();
     case Page::Heat:
     case Page::GraphFullscreen: return heat();
     case Page::Move: return move();
@@ -225,7 +230,8 @@ void Screen::rail() {
         const Entry& entry = entries[i];
         const int top = round(6 + step * static_cast<double>(i));
         const Rect r{6, top, kRail - 13, round(6 + step * static_cast<double>(i + 1)) - 2 - top};
-        const bool current = parent(parent(view_.page)) == entry.page;
+        const bool from_home = view_.page == Page::FileDetails && view_.choices.file_from_home;
+        const bool current = (from_home ? Page::Home : parent(parent(view_.page))) == entry.page;
         Painter::BoxStyle style;
         style.radius = 6;
         if (current) {
@@ -264,18 +270,18 @@ Screen::Status Screen::status(bool known) const {
                           {{"status", label}, {"percent", percent()}, {"time", format_duration(t_, *left)}})};
 }
 
-void Screen::header(bool known) {
-    p_.box({kRail, 0, width_ - kRail, kHead - 1}, {kBlack});
-    p_.box({kRail, kHead - 1, width_ - kRail, 1}, {kWhite, kSubtleBorder});
+void Screen::header(bool known, int left, bool with_clock) {
+    p_.box({left, 0, width_ - left, kHead - 1}, {kBlack});
+    p_.box({left, kHead - 1, width_ - left, 1}, {kWhite, kSubtleBorder});
 
     const int stop_x = stop_button();
-    const int clock_width = view_.clock.empty() ? 0 : kControl.width(view_.clock);
+    const int clock_width = !with_clock || view_.clock.empty() ? 0 : kControl.width(view_.clock);
     const int right = stop_x - kPad - (clock_width ? clock_width + kPad : 0);
 
     const Status state = status(known);
     constexpr int kChipFrame = 13 + 11 + 8 + 13;
     const int chip_width = kChipFrame + kChip.width(state.label);
-    const int name_x = kRail + 16;
+    const int name_x = left + 16;
     // The status outranks the name when both do not fit.
     const int name_room = right - name_x - kPad - chip_width;
     int x = name_x;

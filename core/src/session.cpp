@@ -13,6 +13,8 @@ namespace alabaster_screen {
 
 namespace {
 
+constexpr std::size_t kRecentFiles = 3;
+
 /** Without trailing zeros, and never in the exponent form Klipper cannot read. */
 std::string number(double value) {
     char text[32];
@@ -136,6 +138,7 @@ void Session::discover_and_subscribe() {
         fetch_temperature_store();
         fetch_last_job();
         fetch_spoolman();
+        fetch_recent_files();
         if (browsing_) fetch_folder();
     });
 }
@@ -217,6 +220,7 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
             changed();
         }
     } else if (method == "notify_filelist_changed") {
+        fetch_recent_files();
         if (browsing_) fetch_folder();
     } else if (method == "notify_active_spool_set") {
         JsonVariantConst id = params[0]["spool_id"];
@@ -504,6 +508,38 @@ void Session::fetch_folder() {
                              !path.empty()) {
                       browse(parent_folder(path)); // the folder is gone
                   }
+              });
+}
+
+void Session::fetch_recent_files() {
+    const std::uint32_t connection = connection_;
+    JsonDocument params;
+    params["root"] = "gcodes";
+    rpc_.call("server.files.list", params.as<JsonVariantConst>(),
+              [this, connection](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr || connection != connection_) return;
+                  std::vector<GcodeFile> newest = newest_files(result, kRecentFiles);
+                  for (GcodeFile& file : newest) {
+                      for (const GcodeFile& known : recent_files_.value_or(std::vector<GcodeFile>{})) {
+                          if (known.path == file.path && known.modified == file.modified) file.metadata = known.metadata;
+                      }
+                      fetch_recent_metadata(file);
+                  }
+                  recent_files_ = std::move(newest);
+                  changed();
+              });
+}
+
+void Session::fetch_recent_metadata(const GcodeFile& file) {
+    JsonDocument params;
+    params["filename"] = file.path;
+    rpc_.call("server.files.metadata", params.as<JsonVariantConst>(),
+              [this, path = file.path, modified = file.modified](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr || !recent_files_) return;
+                  for (GcodeFile& known : *recent_files_) {
+                      if (known.path == path && known.modified == modified) known.metadata = parse_metadata(result);
+                  }
+                  changed();
               });
 }
 

@@ -25,4 +25,5 @@ for size in 13 14 16 17 18 20 22; do gen 600 "$size" "$text"; done
 gen 600 26 0x30-0x39
 gen 600 46 "$text"
 gen 600 64 0x30-0x39
+gen 600 168 0x30-0x3A
 gen 700 15 "$text"

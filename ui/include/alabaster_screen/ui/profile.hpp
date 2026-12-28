@@ -61,11 +61,10 @@ struct ScreenView {
     /** See `Navigation::typing`. */
     std::optional<Typing> typing;
     std::string clock; // empty when no wall clock is known
-    /** When `state->last_job` ended: a clock time if that was today, else a date. */
-    std::string last_job_time;
-    bool last_job_today = false;
+    /** Today, for the clock: "Monday 28 December". */
+    std::string date;
     const TemperatureHistory* temperatures = nullptr;
-    /** The slicer's picture of the file on Home, or null. */
+    /** The slicer's picture of the file being printed, or whose details are open; or null. */
     const Thumbnail* thumbnail = nullptr;
     /** None: no camera is configured. */
     std::optional<CameraView> camera;
@@ -73,10 +72,16 @@ struct ScreenView {
     /** See `Config::invert_z`. */
     bool invert_z = false;
     bool startup_animation = true;
+    /** See `Config::clock_minutes`. */
+    int clock_minutes = 0;
     GraphOptions graph;
     /** See `Config::mesh_3d`. */
     bool mesh_3d = false;
     const Folder* folder = nullptr;
+    /** See `Session::recent_files`; null until they are known. */
+    const std::vector<GcodeFile>* recent_files = nullptr;
+    /** Their pictures as the slicer made them, by `card_picture_key`. */
+    const std::map<std::string, Thumbnail>* card_pictures = nullptr;
     const std::vector<Spool>* spools = nullptr;
     const Updates* updates = nullptr;
     const Host* host = nullptr;
@@ -112,6 +117,7 @@ constexpr int kRowPictureSize = 64;
 
 /** Changes with the file, so a new version never shows an old picture. */
 std::string row_picture_key(const GcodeFile& file);
+std::string card_picture_key(const GcodeFile& file);
 
 /** What a dial stands at: 1 is 100 % for all but the Z offset, which is in millimetres. */
 double dial_value(const PrinterState& state, Dial dial);

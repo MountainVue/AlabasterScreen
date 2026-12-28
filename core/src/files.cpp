@@ -49,8 +49,21 @@ std::vector<const GcodeFile*> sorted_files(const Folder& folder, FileOrder order
     return files;
 }
 
-const GcodeFile* find_file(const Folder& folder, const std::string& path) {
-    for (const GcodeFile& file : folder.files) {
+std::vector<GcodeFile> newest_files(JsonArrayConst listing, std::size_t count) {
+    std::vector<GcodeFile> files;
+    for (JsonObjectConst entry : listing) {
+        const std::string path = entry["path"] | "";
+        const bool hidden = path.rfind('.', 0) == 0 || path.find("/.") != std::string::npos;
+        if (is_gcode(path) && !hidden) files.push_back({path, entry["modified"] | 0.0, {}});
+    }
+    std::stable_sort(files.begin(), files.end(),
+                     [](const GcodeFile& a, const GcodeFile& b) { return a.modified > b.modified; });
+    if (files.size() > count) files.erase(files.begin() + static_cast<std::ptrdiff_t>(count), files.end());
+    return files;
+}
+
+const GcodeFile* find_file(const std::vector<GcodeFile>& files, const std::string& path) {
+    for (const GcodeFile& file : files) {
         if (file.path == path) return &file;
     }
     return nullptr;

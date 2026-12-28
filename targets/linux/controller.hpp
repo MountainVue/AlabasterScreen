@@ -27,6 +27,8 @@ struct Settings {
     int rotation = 0;
     bool invert_z = false;
     bool startup_animation = true;
+    /** See `Config::clock_minutes`. */
+    int clock_minutes = 0;
     GraphOptions graph;
     bool mesh_3d = false;
 };
@@ -60,6 +62,9 @@ public:
     /** Call from the main loop with the current time; redraws when something changed. */
     void tick(std::time_t now);
 
+    /** Call while the screen is touched, also where nothing takes the tap. */
+    void touched() { quiet_seconds_ = 0; }
+
 private:
     /** A value the user turns faster than the printer follows. Only the latest is sent. */
     struct Turn {
@@ -75,6 +80,10 @@ private:
     /** What the Settings page asks for. The file comes first, so the screen never shows what is not saved. */
     bool change_setting(ui::Action action, int argument);
     void entered(ui::Page from);
+    /** Changes the page without a tap. */
+    void show_page(ui::Page page);
+    /** Nothing is going on that the clock would hide. */
+    bool may_show_clock() const;
     void command(ui::Action action, int argument);
     void turn(const std::string& key, Turn next);
     void send_turn(const std::string& key);
@@ -85,7 +94,7 @@ private:
     void show_notice(std::string text);
     std::string describe_time(double time) const;
     const GcodeFile* chosen_file() const;
-    void update_row_pictures();
+    void update_file_pictures();
     /** A new picture every second, only while the Camera page is open. */
     void update_camera();
     void read_network(bool search);
@@ -115,14 +124,19 @@ private:
     std::time_t notice_until_ = 0;
     std::time_t now_ = 0;
     bool dirty_ = true;
+    /** Counted, not read off the wall clock, which jumps when the computer gets the time. */
+    int quiet_seconds_ = 0;
 
     std::string thumbnail_path_;
     std::future<std::optional<std::string>> thumbnail_download_;
     ui::Thumbnail thumbnail_;
 
     std::map<std::string, ui::Thumbnail> row_pictures_;
-    std::string row_key_;
-    std::future<std::optional<std::string>> row_download_;
+    std::map<std::string, ui::Thumbnail> card_pictures_;
+    /** The one being fetched, for a card on Home or for a row of the file list. */
+    std::string file_picture_key_;
+    bool for_card_ = false;
+    std::future<std::optional<std::string>> file_picture_download_;
 
     ui::CameraView camera_;
     std::time_t camera_asked_ = 0;

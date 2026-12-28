@@ -36,6 +36,21 @@ std::string dial_key(ui::Dial dial) { return "dial " + std::to_string(static_cas
 
 const char* date_format(const Strings& strings) { return std::string(strings.code()) == "nb" ? "%d.%m.%Y" : "%Y-%m-%d"; }
 
+/** The `place`th of the names in `list`, which commas separate. */
+std::string name_at(const std::string& list, int place) {
+    std::size_t start = 0;
+    while (place-- > 0) start = list.find(',', start) + 1;
+    return list.substr(start, list.find(',', start) - start);
+}
+
+std::string long_date(const Strings& strings, std::time_t time) {
+    std::tm parts{};
+    localtime_r(&time, &parts);
+    return format(strings(Text::LongDate), {{"weekday", name_at(strings(Text::Weekdays), parts.tm_wday)},
+                                            {"day", std::to_string(parts.tm_mday)},
+                                            {"month", name_at(strings(Text::Months), parts.tm_mon)}});
+}
+
 bool same_day(std::time_t a, std::time_t b) { return local_time(a, "%F") == local_time(b, "%F"); }
 
 /** What must not begin while an update may restart Klipper. */
@@ -76,6 +91,7 @@ Controller::Controller(Session& session, const PrinterEntry& printer, std::vecto
 
 void Controller::on_action(ui::Action action, int argument) {
     dirty_ = true;
+    touched();
     const ui::Page from = navigation_.page;
     if (!change_setting(action, argument) && !open(action, argument) && !ui::navigate(navigation_, action, argument)) {
         command(action, argument);
@@ -90,8 +106,19 @@ bool Controller::open(ui::Action action, int argument) {
         const auto files = sorted_files(session_.folder(), navigation_.choices.file_order);
         if (place < files.size()) {
             navigation_.choices.file = files[place]->path;
+            navigation_.choices.file_from_home = false;
             navigation_.page = ui::Page::FileDetails;
         }
+        return true;
+    }
+    case ui::Action::OpenRecentFile: {
+        const auto& files = session_.recent_files();
+        if (!files || place >= files->size()) return true;
+        navigation_.choices.file = (*files)[place].path;
+        navigation_.choices.file_from_home = true;
+        navigation_.page = ui::Page::FileDetails;
+        // Its folder says when the file is gone; a newer file only pushes it off Home.
+        session_.browse(parent_folder(navigation_.choices.file));
         return true;
     }
     case ui::Action::OpenFolder: {
@@ -185,6 +212,15 @@ bool Controller::change_setting(ui::Action action, int argument) {
             return with_main_option(text, "startup_animation", enabled ? "true" : "false");
         });
         if (saved) settings_.startup_animation = enabled;
+        break;
+    }
+    case ui::Action::ChooseClockMinutes: {
+        if (place >= ui::kClockMinutes.size()) return true;
+        const int minutes = ui::kClockMinutes[place];
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "clock_after", std::to_string(minutes));
+        });
+        if (saved) settings_.clock_minutes = minutes;
         break;
     }
     case ui::Action::ToggleInvertZ: {
@@ -281,7 +317,11 @@ bool Controller::change_setting(ui::Action action, int argument) {
 void Controller::entered(ui::Page from) {
     const ui::Page page = navigation_.page;
     if (page == from) return;
-    if (page == ui::Page::Files && ui::parent(from) != ui::Page::Files) session_.browse(session_.folder().path);
+    if (page == ui::Page::Files && ui::parent(from) != ui::Page::Files) {
+        // The folder of a file opened from Home is not one the user went to.
+        session_.browse(navigation_.choices.file_from_home ? "" : session_.folder().path);
+        navigation_.choices.file_from_home = false;
+    }
     if (page == ui::Page::Filament || page == ui::Page::FileDetails) session_.fetch_spoolman();
     if (page == ui::Page::Spools) session_.fetch_spools();
     if (page == ui::Page::Updates) {
@@ -296,6 +336,19 @@ void Controller::entered(ui::Page from) {
         read_network(false);
         search_next_ = true;
     }
+}
+
+void Controller::show_page(ui::Page page) {
+    const ui::Page from = navigation_.page;
+    ui::navigate(navigation_, ui::Action::ShowPage, static_cast<int>(page));
+    entered(from);
+    dirty_ = true;
+}
+
+bool Controller::may_show_clock() const {
+    const PrinterState& state = session_.state();
+    return session_.availability() == Availability::Ready && state.job != JobState::Unknown && !has_active_job(state) &&
+           !state.z_calibration.active && !session_.updates().installing && pending_.empty();
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -378,7 +431,11 @@ void Controller::drop_settled_turns() {
     }
 }
 
-const GcodeFile* Controller::chosen_file() const { return find_file(session_.folder(), navigation_.choices.file); }
+const GcodeFile* Controller::chosen_file() const {
+    const GcodeFile* file = find_file(session_.folder(), navigation_.choices.file);
+    if (file != nullptr || !session_.recent_files() || session_.folder().loaded) return file;
+    return find_file(*session_.recent_files(), navigation_.choices.file);
+}
 
 void Controller::command(ui::Action action, int argument) {
     using ui::Action;
@@ -620,30 +677,48 @@ void Controller::drop_stale_dialogs() {
     }
     if (navigation_.page == ui::Page::Camera && !session_.camera()) navigation_.page = ui::Page::Home;
     if (navigation_.page == ui::Page::FileDetails && session_.folder().loaded && chosen_file() == nullptr) {
-        navigation_.page = ui::Page::Files;
+        navigation_.page = navigation_.choices.file_from_home ? ui::Page::Home : ui::Page::Files;
         navigation_.overlay = ui::Overlay::None;
     }
 }
 
-void Controller::update_row_pictures() {
-    if (row_download_.valid()) {
-        if (row_download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-        ui::Thumbnail& picture = row_pictures_[row_key_];
-        if (const auto png = row_download_.get()) {
-            picture = ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(png->data()), png->size())
-                          .scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+void Controller::update_file_pictures() {
+    if (file_picture_download_.valid()) {
+        if (!is_ready(file_picture_download_)) return;
+        ui::Thumbnail& picture = (for_card_ ? card_pictures_ : row_pictures_)[file_picture_key_];
+        if (const auto png = file_picture_download_.get()) {
+            picture = ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(png->data()), png->size());
+            if (!for_card_) picture = picture.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
         }
         dirty_ = true;
     }
-    if (navigation_.page != ui::Page::Files || session_.availability() == Availability::MoonrakerReconnecting) return;
+    if (session_.availability() == Availability::MoonrakerReconnecting) return;
+    const auto fetch = [&](const GcodeFile& file, const std::string& thumbnail, std::string key, bool card) {
+        file_picture_key_ = std::move(key);
+        for_card_ = card;
+        file_picture_download_ = fetch_(beside(file.path, thumbnail));
+    };
+    if (navigation_.page == ui::Page::Home && session_.recent_files() && !has_active_job(session_.state())) {
+        const std::vector<GcodeFile>& files = *session_.recent_files();
+        for (auto it = card_pictures_.begin(); it != card_pictures_.end();) {
+            const bool shown = std::any_of(files.begin(), files.end(), [&](const GcodeFile& file) {
+                return ui::card_picture_key(file) == it->first;
+            });
+            it = shown ? std::next(it) : card_pictures_.erase(it);
+        }
+        for (const GcodeFile& file : files) {
+            const std::string key = ui::card_picture_key(file);
+            if (file.metadata.thumbnail.empty() || card_pictures_.count(key)) continue;
+            return fetch(file, file.metadata.thumbnail, key, true);
+        }
+    }
+    if (navigation_.page != ui::Page::Files) return;
     int rows = navigation_.choices.file_rows;
     for (const GcodeFile* file : sorted_files(session_.folder(), navigation_.choices.file_order)) {
         if (rows-- <= 0) return;
         const std::string key = ui::row_picture_key(*file);
         if (file->metadata.small_thumbnail.empty() || row_pictures_.count(key)) continue;
-        row_key_ = key;
-        row_download_ = fetch_(beside(file->path, file->metadata.small_thumbnail));
-        return;
+        return fetch(*file, file->metadata.small_thumbnail, key, false);
     }
 }
 
@@ -781,8 +856,6 @@ void Controller::update_thumbnail() {
         if (state.metadata && !state.metadata->thumbnail.empty()) {
             path = beside(state.filename, state.metadata->thumbnail);
         }
-    } else if (const auto job = finished_job(state); job && !job->metadata.thumbnail.empty()) {
-        path = beside(job->filename, job->metadata.thumbnail);
     }
 
     if (thumbnail_download_.valid()) {
@@ -826,15 +899,25 @@ void Controller::tick(std::time_t now) {
         if (now % kInstallPollSeconds == 0 && session_.updates().installing) session_.fetch_updates(false);
         if (now % kHostPollSeconds == 0 && navigation_.page == ui::Page::System) session_.fetch_host_stats();
         if (now >= notice_until_) notice_.clear();
+        if (navigation_.page != ui::Page::Clock) {
+            quiet_seconds_ = may_show_clock() ? quiet_seconds_ + 1 : 0;
+            const int wait = settings_.clock_minutes * 60;
+            if (wait > 0 && quiet_seconds_ >= wait) show_page(ui::Page::Clock);
+        }
         dirty_ = true;
     }
     update_thumbnail();
-    update_row_pictures();
+    update_file_pictures();
     update_camera();
     update_network();
     drop_settled_turns();
     if (!dirty_) return;
     dirty_ = false;
+    if (navigation_.page == ui::Page::Clock && !may_show_clock()) {
+        quiet_seconds_ = 0;
+        show_page(ui::Page::Home);
+        dirty_ = false;
+    }
     drop_stale_dialogs();
     show(now);
 }
@@ -857,11 +940,7 @@ void Controller::show(std::time_t now) {
     if (const auto left = remaining_seconds(state); left && state.job == JobState::Printing) {
         view.finish_clock = local_time(now + static_cast<std::time_t>(*left), "%H:%M");
     }
-    if (state.last_job && state.last_job->end_time) {
-        const auto ended = static_cast<std::time_t>(*state.last_job->end_time);
-        view.last_job_today = same_day(ended, now);
-        view.last_job_time = local_time(ended, view.last_job_today ? "%H:%M" : date_format(strings_));
-    }
+    view.date = long_date(strings_, now);
     view.temperatures = &session_.temperatures();
     view.thumbnail = thumbnail_.empty() ? nullptr : &thumbnail_;
     if (session_.camera()) view.camera = camera_;
@@ -869,9 +948,12 @@ void Controller::show(std::time_t now) {
     view.choices = navigation_.choices;
     view.invert_z = settings_.invert_z;
     view.startup_animation = settings_.startup_animation;
+    view.clock_minutes = settings_.clock_minutes;
     view.graph = settings_.graph;
     view.mesh_3d = settings_.mesh_3d;
     view.folder = &session_.folder();
+    if (session_.recent_files()) view.recent_files = &*session_.recent_files();
+    view.card_pictures = &card_pictures_;
     view.spools = &session_.spools();
     view.updates = &session_.updates();
     view.host = &session_.host();

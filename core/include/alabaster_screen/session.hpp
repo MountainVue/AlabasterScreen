@@ -12,6 +12,7 @@
 #include "alabaster_screen/webcam.hpp"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,8 @@ public:
     Availability availability() const { return availability_; }
     /** The folder last asked for with `browse`. */
     const Folder& folder() const { return folder_; }
+    /** The newest files in `gcodes` and the folders below it; none until Moonraker has answered. */
+    const std::optional<std::vector<GcodeFile>>& recent_files() const { return recent_files_; }
     /** Spoolman's spools, once `fetch_spools` has been answered. */
     const std::vector<Spool>& spools() const { return spools_; }
     /** The camera to show; none when Moonraker has none configured. */
@@ -167,6 +170,8 @@ private:
     void discover_and_subscribe();
     void subscribe(const std::vector<std::string>& sensors);
     void fetch_folder();
+    void fetch_recent_files();
+    void fetch_recent_metadata(const GcodeFile& file);
     void fetch_active_spool(std::optional<int> id);
     void fetch_klippy_message();
     void fetch_webcams();
@@ -199,6 +204,7 @@ private:
     std::string hostname_;
     Folder folder_;
     bool browsing_ = false;
+    std::optional<std::vector<GcodeFile>> recent_files_;
     std::vector<Spool> spools_;
     std::optional<Webcam> camera_;
     Updates updates_;

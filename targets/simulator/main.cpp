@@ -83,6 +83,7 @@ ui::Page parse_page(const std::string& value) {
         {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"z_offset", ui::Page::ZOffset},
         {"updates", ui::Page::Updates},   {"system", ui::Page::System},
         {"power", ui::Page::Power},       {"console", ui::Page::Console},   {"network", ui::Page::Network},
+        {"clock", ui::Page::Clock},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -210,6 +211,7 @@ int main(int argc, char** argv) {
         }
         if (fixture["spool"].is<int>()) state.spool = spools.at(fixture["spool"].as<std::size_t>());
         const Folder folder = parse_folder(fixture["folder"]["path"] | "", fixture["folder"]);
+        const Folder recent = parse_folder("", fixture["recent"]);
         const TemperatureHistory history = parse_history(fixture["temperature_history"], fixture["power_history"]);
         ui::Thumbnail thumbnail;
         if (fixture["thumbnail"].is<const char*>()) {
@@ -218,6 +220,11 @@ int main(int argc, char** argv) {
                 std::cerr << path << ": could not read the thumbnail\n";
                 return 1;
             }
+        }
+
+        std::map<std::string, ui::Thumbnail> card_pictures;
+        for (const GcodeFile& file : recent.files) {
+            if (!file.metadata.thumbnail.empty()) card_pictures[ui::card_picture_key(file)] = thumbnail;
         }
 
         std::vector<Preset> presets = default_presets();
@@ -297,8 +304,7 @@ int main(int argc, char** argv) {
         view.temperatures = &history;
         view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
         view.clock = fixture["clock"] | "";
-        view.last_job_time = fixture["last_job_time"] | "";
-        view.last_job_today = fixture["last_job_today"] | false;
+        view.date = fixture["date"] | "";
         view.page = parse_page(fixture["page"] | "home");
         if (fixture["keypad"].is<JsonObjectConst>()) {
             const std::string heater = fixture["keypad"]["heater"] | "extruder";
@@ -309,6 +315,8 @@ int main(int argc, char** argv) {
         if (fixture["preset_name"].is<const char*>()) view.preset_name = fixture["preset_name"].as<std::string>();
         view.state = &state;
         view.folder = &folder;
+        if (fixture["recent"].is<JsonObjectConst>()) view.recent_files = &recent.files;
+        view.card_pictures = &card_pictures;
         view.spools = &spools;
         view.updates = &updates;
         view.host = &host;
@@ -324,6 +332,8 @@ int main(int argc, char** argv) {
             }
         }
         view.startup_animation = fixture["startup_animation"] | true;
+        view.clock_minutes = fixture["clock_minutes"] | 10;
+        view.choices.file_from_home = fixture["file_from_home"] | false;
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";

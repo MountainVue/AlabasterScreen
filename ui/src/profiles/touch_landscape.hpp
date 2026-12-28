@@ -37,6 +37,8 @@ public:
 private:
     const Picture* picture(const Thumbnail* source, int width, int height);
     const lv_image_dsc_t* row_picture(const ScreenView& view, const GcodeFile& file, std::set<std::string>& shown);
+    const lv_image_dsc_t* card_picture(const ScreenView& view, const GcodeFile& file, int width, int height,
+                                       std::set<std::string>& shown);
     const lv_image_dsc_t* camera_picture(const ScreenView& view);
     const MeshPicture* mesh_picture(const PrinterState& state, int width, int height);
 
@@ -51,7 +53,8 @@ private:
     std::vector<std::uint8_t> picture_source_;
     int picture_width_ = 0;
     int picture_height_ = 0;
-    std::map<std::string, Picture> row_pictures_;
+    /** Those of the file list and of the cards on Home. */
+    std::map<std::string, Picture> file_pictures_;
 
     std::unique_ptr<MeshPicture> mesh_picture_;
     std::unique_ptr<MeshPicture> retired_mesh_;

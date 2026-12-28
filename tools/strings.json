@@ -907,6 +907,26 @@
     "networkNotAllowed": {
       "en": "This screen may not change the network. Run scripts/install.sh again.",
       "nb": "Skjermen har ikke lov til å endre nettverket. Kjør scripts/install.sh på nytt."
+    },
+    "allFiles": {
+      "en": "All files",
+      "nb": "Alle filer"
+    },
+    "clockAfter": {
+      "en": "Clock after (min)",
+      "nb": "Klokke etter (min)"
+    },
+    "longDate": {
+      "en": "{weekday} {day} {month}",
+      "nb": "{weekday} {day}. {month}"
+    },
+    "weekdays": {
+      "en": "Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday",
+      "nb": "Søndag,Mandag,Tirsdag,Onsdag,Torsdag,Fredag,Lørdag"
+    },
+    "months": {
+      "en": "January,February,March,April,May,June,July,August,September,October,November,December",
+      "nb": "januar,februar,mars,april,mai,juni,juli,august,september,oktober,november,desember"
     }
   }
 }

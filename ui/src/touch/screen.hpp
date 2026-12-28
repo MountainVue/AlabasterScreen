@@ -27,6 +27,7 @@ LV_FONT_DECLARE(scp_600_22)
 LV_FONT_DECLARE(scp_600_26)
 LV_FONT_DECLARE(scp_600_46)
 LV_FONT_DECLARE(scp_600_64)
+LV_FONT_DECLARE(scp_600_168)
 LV_FONT_DECLARE(scp_700_15)
 }
 
@@ -46,6 +47,8 @@ struct PictureSources {
     std::function<const Picture*(int width, int height)> card;
     /** The picture of a row in the file list, or null. */
     std::function<const lv_image_dsc_t*(const GcodeFile& file)> row;
+    /** The picture of a file on Home at this size, or null. */
+    std::function<const lv_image_dsc_t*(const GcodeFile& file, int width, int height)> file;
     /** The mesh in 3D at this size, or null. */
     std::function<const MeshPicture*(int width, int height)> mesh;
     /** The camera's latest picture, or null. */
@@ -67,6 +70,7 @@ inline constexpr Face kValue{&scp_600_22, 22};
 inline constexpr Face kDigitKey{&scp_600_26, 26};
 inline constexpr Face kHero{&scp_600_46, 46};
 inline constexpr Face kEntry{&scp_600_64, 64};
+inline constexpr Face kClock{&scp_600_168, 168};
 inline constexpr Face kStop{&scp_700_15, 15};
 
 inline constexpr int kRail = 84;
@@ -187,7 +191,7 @@ private:
         std::string label;
     };
     Status status(bool known) const;
-    void header(bool known);
+    void header(bool known, int left = kRail, bool with_clock = true);
     /** Always in the top right corner. Returns its left edge. */
     int stop_button();
     /** The bar above a full-screen page: Back and the emergency stop. Returns the free room between them. */
@@ -201,9 +205,11 @@ private:
     static int extra_picture_width(int height, int mockup_height);
     void picture(const Rect& area, std::optional<double> printed);
     void job();
-    std::string outcome_line(const LastJob& last) const;
-    std::string usage_line(const LastJob& last) const;
     void idle();
+    void recent_files(const Rect& area, const std::vector<GcodeFile>& files);
+
+    // ---- the clock of an idle printer: clock.cpp ----
+    void clock();
 
     // ---- Heat: heat.cpp ----
     void heat();
@@ -234,6 +240,11 @@ private:
     // ---- Files: files.cpp ----
     void files();
     void file_row(const Rect& row, const GcodeFile& file);
+    static std::string filament_amount(const FileMetadata& metadata);
+    /** How long it prints and what it uses. */
+    std::string file_facts(const FileMetadata& metadata) const;
+    /** The file whose details are open, or null. */
+    const GcodeFile* chosen_file() const;
     void file_details();
     void folders();
 

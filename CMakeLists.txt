@@ -61,6 +61,7 @@ add_library(alabaster_screen_ui
   ui/src/thumbnail.cpp
   ui/src/touch/build.cpp
   ui/src/touch/camera.cpp
+  ui/src/touch/clock.cpp
   ui/src/touch/console.cpp
   ui/src/touch/keyboard.cpp
   ui/src/touch/network.cpp

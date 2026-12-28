@@ -17,6 +17,11 @@ void go(Navigation& navigation, Page page) {
     navigation.typing.reset();
 }
 
+Page above(const Navigation& navigation) {
+    const bool from_home = navigation.page == Page::FileDetails && navigation.choices.file_from_home;
+    return from_home ? Page::Home : parent(navigation.page);
+}
+
 /** The keyboard has letters of two bytes. */
 void drop_last_letter(std::string& text) {
     while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80) text.pop_back();
@@ -58,7 +63,11 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         return true;
     case Action::Cancel: navigation.overlay = Overlay::ConfirmCancel; return true;
     case Action::PrintAgain: navigation.overlay = Overlay::ConfirmStart; return true;
-    case Action::EmergencyStop: navigation.overlay = Overlay::ConfirmEmergencyStop; return true;
+    case Action::EmergencyStop:
+        if (navigation.page == Page::Clock) go(navigation, Page::Home);
+        navigation.overlay = Overlay::ConfirmEmergencyStop;
+        return true;
+    case Action::CloseClock: go(navigation, Page::Home); return true;
     case Action::Back:
         if (navigation.overlay != Overlay::None) {
             navigation.overlay = Overlay::None;
@@ -69,7 +78,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         } else if (navigation.typing) {
             navigation.typing.reset();
         } else {
-            navigation.page = parent(navigation.page);
+            navigation.page = above(navigation);
         }
         return true;
     case Action::EditTarget:
@@ -127,7 +136,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         return true;
     case Action::ShowMoreFiles: navigation.choices.file_rows += kFileRows; return true;
     case Action::DeleteFile: navigation.overlay = Overlay::ConfirmDeleteFile; return true;
-    case Action::ConfirmDeleteFile: go(navigation, Page::Files); return false;
+    case Action::ConfirmDeleteFile: go(navigation, above(navigation)); return false;
     case Action::AskRestart:
         navigation.choices.restart = static_cast<Restart>(argument);
         navigation.overlay = Overlay::ConfirmRestart;

@@ -10,7 +10,11 @@ namespace {
 
 constexpr int kFileRow = 84;
 
-std::string filament_amount(const FileMetadata& metadata) {
+std::string folder_name(const std::string& path) { return path.substr(path.rfind('/') + 1); }
+
+} // namespace
+
+std::string Screen::filament_amount(const FileMetadata& metadata) {
     std::string text;
     if (metadata.filament_weight_total) {
         text = std::to_string(std::lround(*metadata.filament_weight_total)) + " g";
@@ -20,10 +24,6 @@ std::string filament_amount(const FileMetadata& metadata) {
     if (!text.empty() && !metadata.filament_type.empty()) text += " " + metadata.filament_type;
     return text;
 }
-
-std::string folder_name(const std::string& path) { return path.substr(path.rfind('/') + 1); }
-
-} // namespace
 
 void Screen::files() {
     const Folder none;
@@ -85,17 +85,27 @@ void Screen::file_row(const Rect& r, const GcodeFile& file) {
     const int x = r.x + 91;
     const int room = r.right() - 51 - kSmall.width(when) - kGap - x;
     p_.text(x, r.y + 31, display_name(file.path), kTitle, at_most(room));
-    std::string facts = file.metadata.estimated_time ? format_duration(t_, *file.metadata.estimated_time) : "";
-    if (const std::string amount = filament_amount(file.metadata); !amount.empty()) {
-        facts += (facts.empty() ? "" : ", ") + amount;
-    }
-    p_.text(x, r.y + 53, facts, kSmall, muted(room));
+    p_.text(x, r.y + 53, file_facts(file.metadata), kSmall, muted(room));
     p_.text(r.right() - 51, r.y + 42, when, kSmall, {kWhite, kMutedText, Align::Right});
     p_.icon(r.right() - 39, r.y + 30, icon_forward_24, kWhite, kMutedText);
 }
 
-void Screen::file_details() {
+std::string Screen::file_facts(const FileMetadata& metadata) const {
+    std::string facts = metadata.estimated_time ? format_duration(t_, *metadata.estimated_time) : "";
+    if (const std::string amount = filament_amount(metadata); !amount.empty()) {
+        facts += (facts.empty() ? "" : ", ") + amount;
+    }
+    return facts;
+}
+
+const GcodeFile* Screen::chosen_file() const {
     const GcodeFile* file = view_.folder ? find_file(*view_.folder, view_.choices.file) : nullptr;
+    if (file != nullptr || !view_.recent_files) return file;
+    return find_file(*view_.recent_files, view_.choices.file);
+}
+
+void Screen::file_details() {
+    const GcodeFile* file = chosen_file();
     if (file == nullptr) return;
     const int actions_y = body_.bottom() - 60;
     const int height = actions_y - kGap - body_.y;

@@ -47,4 +47,8 @@ std::string row_picture_key(const GcodeFile& file) {
     return beside(file.path, file.metadata.small_thumbnail) + "?" + std::to_string(file.modified);
 }
 
+std::string card_picture_key(const GcodeFile& file) {
+    return beside(file.path, file.metadata.thumbnail) + "?" + std::to_string(file.modified);
+}
+
 } // namespace alabaster_screen::ui

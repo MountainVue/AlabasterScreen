@@ -93,6 +93,11 @@ the script again if you installed AlabasterScreen before this page existed.
 To skip the logo on launch, turn off **More > Settings > General > Startup animation**.
 The change applies on the next launch.
 
+When no print is running and nobody has touched the screen for 10 minutes, it
+turns into a large clock with the temperatures. Touch it, or start a print from
+anywhere, to return to Home. Choose the time, or turn it off, with **Clock after**
+in the same place.
+
 More > Settings has the language, turning the picture 180°, inverting the Z
 direction for a printer whose bed moves, your material presets, which you can
 add, change and delete, what the graph on Heat draws: its lines, time span and scale, and

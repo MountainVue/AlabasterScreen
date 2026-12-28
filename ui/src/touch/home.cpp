@@ -101,31 +101,6 @@ void Screen::job() {
     button(actions[2], {t_(Text::Cancel), {Action::Cancel}, &icon_close_24, ButtonKind::Danger, live_});
 }
 
-std::string Screen::outcome_line(const LastJob& last) const {
-    std::string line = t_(last.outcome == JobState::Complete    ? Text::LastPrintFinished
-                          : last.outcome == JobState::Cancelled ? Text::LastPrintCancelled
-                                                                : Text::LastPrintFailed);
-    // Without an end time this is the job that finished a moment ago.
-    if (last.end_time && !view_.last_job_time.empty()) {
-        line += " " + (view_.last_job_today ? format(t_(Text::TodayAt), {{"time", view_.last_job_time}})
-                                            : view_.last_job_time);
-    }
-    return line;
-}
-
-std::string Screen::usage_line(const LastJob& last) const {
-    const std::string time = format_duration(t_, last.print_duration);
-    std::string amount;
-    if (const auto grams = filament_grams(last.metadata, last.filament_used)) {
-        amount = std::to_string(std::lround(*grams)) + " g";
-    } else if (last.filament_used > 0) {
-        amount = std::to_string(std::lround(last.filament_used / 1000)) + " m";
-    }
-    if (amount.empty()) return format(t_(Text::Took), {{"time", time}});
-    if (!last.metadata.filament_type.empty()) amount += " " + last.metadata.filament_type;
-    return format(t_(Text::TookAndUsed), {{"time", time}, {"amount", amount}});
-}
-
 void Screen::idle() {
     std::vector<Reading> shown = readings();
     if (shown.size() > 3) shown.resize(3);
@@ -135,30 +110,17 @@ void Screen::idle() {
 
     const int presets_y = body_.bottom() - 56;
     const Rect main{body_.x, body_.y + 92 + kGap, body_.w, presets_y - kGap - (body_.y + 92 + kGap)};
-    card(main);
-    const std::optional<LastJob> last = finished_job(s_);
-    const int picture_width = 172 + extra_picture_width(main.h, 236);
-    picture({main.x + kInset, main.y + kInset, picture_width, main.h - 2 * kInset}, std::nullopt);
-    const int x = main.x + kInset + picture_width + 20;
-    const int room = main.right() - kInset - x;
-    const int actions_y = main.bottom() - kInset - 56;
-    if (last) {
-        const bool completed = last->outcome == JobState::Complete;
-        const bool failed = last->outcome == JobState::Error;
-        p_.icon(x, main.y + 15, completed ? icon_check_24 : failed ? icon_warning_24 : icon_stop_24,
-                completed ? kGreen : failed ? kDangerText : kOrange);
-        p_.text(x + 31, main.y + 27, outcome_line(*last), kSmall, muted(room - 31));
-        p_.text(x, main.y + 63, display_name(last->filename), kValue, at_most(room));
-        p_.text(x, main.y + 99, usage_line(*last), kBody, muted(room));
-        const std::vector<Rect> actions = buttons(x, actions_y, room, 56, {1, 1.2});
-        button(actions[0], {t_(Text::PrintAgain), {Action::PrintAgain}, &icon_refresh_24, ButtonKind::Neutral,
-                            live_ && !moving()});
-        button(actions[1], {t_(Text::ChooseFile), {Action::ShowPage, static_cast<int>(Page::Files)},
-                            &icon_folder_24, ButtonKind::Primary});
+    if (view_.recent_files && !view_.recent_files->empty()) {
+        recent_files(main, *view_.recent_files);
     } else {
+        card(main);
+        const int picture_width = 172 + extra_picture_width(main.h, 236);
+        picture({main.x + kInset, main.y + kInset, picture_width, main.h - 2 * kInset}, std::nullopt);
+        const int x = main.x + kInset + picture_width + 20;
+        const int room = main.right() - kInset - x;
         p_.text(x, main.y + 63, t_(Text::StartNextPrint), kValue, at_most(room));
-        button({x, actions_y, room, 56}, {t_(Text::ChooseFile), {Action::ShowPage, static_cast<int>(Page::Files)},
-                                          &icon_folder_24, ButtonKind::Primary});
+        button({x, main.bottom() - kInset - 56, room, 56},
+               {t_(Text::ChooseFile), {Action::ShowPage, static_cast<int>(Page::Files)}, &icon_folder_24, ButtonKind::Primary});
     }
 
     p_.text(body_.x, presets_y + 28, t_(Text::Preheat), kBody, muted(76));
@@ -170,6 +132,49 @@ void Screen::idle() {
     preset_buttons(row);
     cooldown_button(cooldown);
     preset_menu(row);
+}
+
+void Screen::recent_files(const Rect& area, const std::vector<GcodeFile>& files) {
+    constexpr int kAllFiles = 116;
+    constexpr int kPadding = 13;
+    constexpr int kNameLine = 21;
+    const std::vector<Rect> cards =
+        cells(area.x, area.y, area.w - kAllFiles - kGap, area.h, std::vector<double>(files.size(), 1.0));
+    const int room = cards.front().w - 2 * kPadding;
+    int lines = 1;
+    bool split_facts = false;
+    for (const GcodeFile& file : files) {
+        split_facts |= kBody.width(file_facts(file.metadata)) > room;
+        lines = std::max(lines, std::min(2, Painter::count_lines(display_name(file.path), kControl, room)));
+    }
+    const int facts_y = area.bottom() - 22 - (split_facts ? kNameLine : 0);
+    const int name_y = facts_y - 23 - (lines - 1) * kNameLine;
+    for (std::size_t i = 0; i < files.size(); ++i) {
+        const Rect& r = cards[i];
+        card(r, Command{Action::OpenRecentFile, static_cast<int>(i)});
+        const Rect frame{r.x + kPadding, r.y + 10, room, name_y - 16 - (r.y + 10)};
+        const auto centred = [&](const lv_image_dsc_t& image) {
+            return std::pair{frame.x + (frame.w - static_cast<int>(image.header.w)) / 2,
+                             frame.y + (frame.h - static_cast<int>(image.header.h)) / 2};
+        };
+        if (const lv_image_dsc_t* image = pictures_.file(files[i], frame.w, frame.h)) {
+            const auto [x, y] = centred(*image);
+            p_.picture(x, y, *image);
+        } else {
+            const auto [x, y] = centred(icon_print_96);
+            p_.icon(x, y, icon_print_96, kWhite, kSubtleBorder);
+        }
+        p_.paragraph(frame.x, name_y, room, kNameLine, lines, display_name(files[i].path), kControl, {});
+        const FileMetadata& data = files[i].metadata;
+        if (split_facts) {
+            p_.text(frame.x, facts_y, data.estimated_time ? format_duration(t_, *data.estimated_time) : "", kBody, at_most(room));
+            p_.text(frame.x, facts_y + kNameLine, filament_amount(data), kBody, at_most(room));
+        } else {
+            p_.text(frame.x, facts_y, file_facts(data), kBody, at_most(room));
+        }
+    }
+    stacked_button({area.right() - kAllFiles, area.y, kAllFiles, area.h},
+                   {t_(Text::AllFiles), {Action::ShowPage, static_cast<int>(Page::Files)}, &icon_folder_24});
 }
 
 } // namespace alabaster_screen::ui

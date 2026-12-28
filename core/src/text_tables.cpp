@@ -288,6 +288,11 @@ const char* const kText_en[] = {
     "Wrong password for {name}",
     "Could not forget {name}",
     "This screen may not change the network. Run scripts/install.sh again.",
+    "All files",
+    "Clock after (min)",
+    "{weekday} {day} {month}",
+    "Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday",
+    "January,February,March,April,May,June,July,August,September,October,November,December",
 };
 
 const char* const kText_nb[] = {
@@ -575,6 +580,11 @@ const char* const kText_nb[] = {
     "Feil passord for {name}",
     "Kunne ikke glemme {name}",
     "Skjermen har ikke lov til å endre nettverket. Kjør scripts/install.sh på nytt.",
+    "Alle filer",
+    "Klokke etter (min)",
+    "{weekday} {day}. {month}",
+    "Søndag,Mandag,Tirsdag,Onsdag,Torsdag,Fredag,Lørdag",
+    "januar,februar,mars,april,mai,juni,juli,august,september,oktober,november,desember",
 };
 
 const LanguageTable kLanguages[] = {

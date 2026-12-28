@@ -130,8 +130,19 @@ interpolates. `draw_mesh` renders it on the CPU with a depth buffer, once per
 mesh, so it needs no GPU. The emergency stop stays in its corner, and without a
 connection the page falls back to the ordinary one, whose header says so.
 
+Home without a print offers the three newest files, from `server.files.list`,
+which covers every folder and is read again when Moonraker says the files have
+changed. A file opened from there leads back to Home, not to Files.
+
+The clock is a page that opens by itself, after the minutes set in Settings
+without a touch anywhere on the screen, and only when nothing goes on: no print
+or pause, no paper test, no update, and a connection that is current. A print
+started by any client, a shutdown or a lost connection closes it at once. A touch
+closes it and does nothing else, except on the emergency stop, which asks as
+always. All of these lead to Home.
+
 Camera is in the side bar only when Moonraker lists an enabled camera; Files is
-under More, and behind Choose file on Home. The camera's snapshot is fetched once
+under More, and behind All files on Home. The camera's snapshot is fetched once
 a second, and only while its page is open, because decoding it takes time from
 the computer that runs Klipper. When a snapshot fails the page says so instead of
 keeping the last one, which would pass for what the camera sees now. A path in
