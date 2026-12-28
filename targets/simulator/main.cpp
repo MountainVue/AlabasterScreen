@@ -247,7 +247,9 @@ int main(int argc, char** argv) {
 
         std::map<std::string, ui::Thumbnail> card_pictures;
         for (const GcodeFile& file : recent.files) {
-            if (!file.metadata.thumbnail.empty()) card_pictures[ui::card_picture_key(file)] = thumbnail;
+            if (file.metadata.thumbnail.empty()) continue;
+            const auto own = path.parent_path() / file.metadata.thumbnail;
+            card_pictures[ui::card_picture_key(file)] = std::filesystem::exists(own) ? read_thumbnail(own) : thumbnail;
         }
 
         std::vector<Preset> presets = default_presets();

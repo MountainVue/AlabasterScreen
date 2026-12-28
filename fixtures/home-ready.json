@@ -94,7 +94,7 @@
         "thumbnails": [
           {
             "width": 300,
-            "relative_path": ".thumbs/a.png"
+            "relative_path": "skirt.png"
           }
         ]
       },
@@ -112,7 +112,7 @@
         "thumbnails": [
           {
             "width": 300,
-            "relative_path": ".thumbs/a.png"
+            "relative_path": "spacer.png"
           }
         ]
       }
