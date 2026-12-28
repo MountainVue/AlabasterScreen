@@ -38,6 +38,12 @@ void Screen::preset_buttons(const std::vector<Rect>& rects) {
                            can_preheat()});
 }
 
+void Screen::cooldown_button(const Rect& r) {
+    const bool heating = s_.extruder.target > 0 || s_.bed.target > 0;
+    button(r, {t_(Text::Cooldown), {Action::Cooldown}, &icon_snowflake_24, ButtonKind::Neutral,
+               can_preheat() && heating});
+}
+
 void Screen::preset_menu(const std::vector<Rect>& rects) {
     constexpr int kRow = 56;
     constexpr int kWidth = 340;

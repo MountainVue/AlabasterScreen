@@ -84,10 +84,6 @@
       "en": "Preheat",
       "nb": "Forvarm"
     },
-    "lights": {
-      "en": "Lights",
-      "nb": "Lys"
-    },
     "leftDoneAt": {
       "en": "left, done at {time}",
       "nb": "igjen, ferdig {time}"

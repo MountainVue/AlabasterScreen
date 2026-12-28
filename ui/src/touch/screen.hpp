@@ -242,6 +242,7 @@ private:
     std::size_t direct_presets() const;
     bool can_preheat() const;
     void preset_buttons(const std::vector<Rect>& rects);
+    void cooldown_button(const Rect& r);
     /** The list above the last of the buttons, when it is open. Drawn last, on top of the page. */
     void preset_menu(const std::vector<Rect>& rects);
     std::string preset_temperatures(const Preset& preset) const;

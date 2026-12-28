@@ -72,7 +72,6 @@ enum class Text : std::uint16_t {
     Heat,
     Move,
     Preheat,
-    Lights,
     LeftDoneAt,
     Left,
     Estimating,

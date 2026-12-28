@@ -546,3 +546,16 @@ TEST_CASE("the keyboard saves only a name that is free") {
     screen.tap(680, 442);
     CHECK(screen.taps.back() == std::pair{Action::SavePreset, 0});
 }
+
+TEST_CASE("Home cools down only what is heating") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.show();
+    screen.tap(704, 440);
+    CHECK(screen.taps == Taps{{Action::Cooldown, 0}});
+    screen.taps.clear();
+    screen.state.extruder.target = screen.state.bed.target = 0;
+    screen.show();
+    screen.tap(704, 440);
+    CHECK(screen.taps.empty());
+}

@@ -43,9 +43,7 @@ void Screen::heat() {
     const Rect cooldown = row.back();
     row.pop_back();
     preset_buttons(row);
-    const bool heating = s_.extruder.target > 0 || s_.bed.target > 0;
-    button(cooldown, {t_(Text::Cooldown), {Action::Cooldown}, &icon_snowflake_24, ButtonKind::Neutral,
-                      live_ && heating && s_.job != JobState::Printing});
+    cooldown_button(cooldown);
     preset_menu(row);
 }
 

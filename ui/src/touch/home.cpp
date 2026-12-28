@@ -165,10 +165,10 @@ void Screen::idle() {
     std::vector<double> shares(preset_count(), 1.0);
     shares.push_back(1.3);
     std::vector<Rect> row = buttons(body_.x + 86, presets_y, body_.w - 86, 56, shares);
-    const Rect lights = row.back();
+    const Rect cooldown = row.back();
     row.pop_back();
     preset_buttons(row);
-    button(lights, {t_(Text::Lights), {Action::ShowPage, static_cast<int>(Page::Outputs)}, &icon_bulb_on_24});
+    cooldown_button(cooldown);
     preset_menu(row);
 }
 

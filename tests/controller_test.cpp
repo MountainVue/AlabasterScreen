@@ -490,10 +490,11 @@ TEST_CASE("a preset is named, given its temperatures, and deleted once confirmed
     CHECK_FALSE(app.profile.view.notice.empty());
 }
 
-TEST_CASE("no preset heats while printing") {
+TEST_CASE("presets and cooldown wait while printing") {
     App app;
     app.equipped("printing");
     app.controller.on_action(Action::Preset, 0);
+    app.controller.on_action(Action::Cooldown, 0);
     CHECK(app.transport.sent.empty());
 }
 

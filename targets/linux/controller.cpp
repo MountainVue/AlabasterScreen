@@ -304,7 +304,9 @@ void Controller::command(ui::Action action, int argument) {
             session_.set_targets(presets_[place].extruder, presets_[place].bed, track(action, argument));
         }
         break;
-    case Action::Cooldown: session_.cooldown(track(action)); break;
+    case Action::Cooldown:
+        if (state.job != JobState::Printing) session_.cooldown(track(action));
+        break;
     case Action::SetExtruderTarget: session_.set_targets(argument, std::nullopt, track(action)); break;
     case Action::SetBedTarget: session_.set_targets(std::nullopt, argument, track(action)); break;
     case Action::FirmwareRestart: session_.firmware_restart(track(action)); break;
