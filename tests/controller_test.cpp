@@ -496,3 +496,19 @@ TEST_CASE("no preset heats while printing") {
     app.controller.on_action(Action::Preset, 0);
     CHECK(app.transport.sent.empty());
 }
+
+TEST_CASE("Back keeps a preset's temperature, and no temperature leaves the heater out") {
+    App app;
+    app.equipped("standby");
+    const int bed = static_cast<int>(ui::HeaterId::Bed);
+    app.controller.on_action(Action::EditPreset, bed);
+    app.controller.on_action(Action::Digit, 9);
+    app.controller.on_action(Action::Back, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.presets->front().bed == 60);
+    app.controller.on_action(Action::EditPreset, bed);
+    app.controller.on_action(Action::SetPresetTarget, -1);
+    CHECK_FALSE(parse_config(app.file).presets[0].bed.has_value());
+    app.controller.on_action(Action::Preset, 0);
+    CHECK(app.script() == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210");
+}

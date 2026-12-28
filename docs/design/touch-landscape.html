@@ -234,7 +234,8 @@ pad(){
  <div class="card p" style="display:flex;flex-direction:column;gap:12px"><div class="fx t"><span class="${bed?'bed':'hot'}" style="display:flex">${I(bed?'heatingSquare':'nozzleHeat')}</span>${S.material?`${S.material}, ${S.heat}`:`${S.heat} target`}</div>
  <div class="big" style="font-size:64px;white-space:nowrap">${S.material?'':`<span class="mut" style="font-size:46px">${now(heaters[bed?1:0])}/</span>`}${S.pad||(set??(S.material?'-':0))}<span class="mut" style="font-size:32px">°C</span></div>
  <div class="${high?'warn':''}">${high?`Above the ${max}° limit`:`Limit ${max}°`}</div>
- <div style="margin-top:auto;display:grid;gap:10px"><button class="b" data-set="${S.material?'none':'0'}">${S.material?'Leave unchanged':'Turn off'}</button><button class="b" data-go="${S.material?'settings':'heat'}">${I('back')}Back</button></div></div>
+ ${S.material?'<div class="mut">Without a temperature, this preset does not change the heater.</div>':''}
+ <div style="margin-top:auto;display:grid;gap:10px"><button class="b" data-set="${S.material?'none':'0'}">${S.material?'No temperature':'Turn off'}</button><button class="b" data-go="${S.material?'settings':'heat'}">${I('back')}Back</button></div></div>
  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button class="b" style="font-size:26px" data-d="${d}">${d}</button>`).join('')}<button class="b" data-d="x" ${S.pad?'':'disabled'}>Del</button><button class="b" style="font-size:26px" data-d="0">0</button><button class="b pri" data-set="${S.pad}" ${!S.pad||high?'disabled':''}>Set</button></div></div>`},
 move(){
  if(S.job==='printing')return blocked('Movement is locked while printing','Pause the print to move the toolhead.')

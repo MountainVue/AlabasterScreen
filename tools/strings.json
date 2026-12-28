@@ -204,9 +204,17 @@
       "en": "Delete {name}?",
       "nb": "Slette {name}?"
     },
-    "leaveAlone": {
-      "en": "Leave unchanged",
-      "nb": "Ikke endre"
+    "noTemperature": {
+      "en": "No temperature",
+      "nb": "Ingen temperatur"
+    },
+    "noTemperatureDetail": {
+      "en": "Without a temperature, this preset does not change the heater.",
+      "nb": "Uten temperatur endrer ikke materialvalget denne varmen."
+    },
+    "heaterNotSet": {
+      "en": "{heater} not set",
+      "nb": "{heater} ikke satt"
     },
     "couldNotSave": {
       "en": "Could not save to AlabasterScreen.conf",

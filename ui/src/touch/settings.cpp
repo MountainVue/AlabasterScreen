@@ -68,7 +68,7 @@ void Screen::settings() {
         const Rect both = control(row(kControlRow), presets[i].name, 2 * (kPresetWidth + kGap) + kTrashWidth);
         const auto temperature = [&](int x, HeaterId heater, Text label, const std::optional<int>& value) {
             button({x, both.y, kPresetWidth, both.h},
-                   {std::string(t_(label)) + " " + (value ? degrees(*value) : "-"),
+                   {value ? std::string(t_(label)) + " " + degrees(*value) : format(t_(Text::HeaterNotSet), {{"heater", t_(label)}}),
                     {Action::EditPreset, 2 * static_cast<int>(i) + static_cast<int>(heater)}});
         };
         temperature(both.x, HeaterId::Extruder, Text::Hotend, presets[i].extruder);
