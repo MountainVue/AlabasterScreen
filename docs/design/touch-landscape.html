@@ -174,7 +174,7 @@ const I=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></s
 const fresh=()=>({scr:'home',job:'idle',overlay:null,step:'10',fil:'25',speed:100,flow:100,fan:40,beep:50,z:-0.035,heat:'Hotend',material:null,pad:'',view:'2D',
  tgt:{Hotend:0,Bed:0},homed:true,lost:false,notice:'',spool:0,order:'Newest first',macro:'',profile:'default',
  cal:null,height:6.4,paper:'1',unsaved:false,
- lang:'English',langOpen:false,invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
+ lang:'English',langOpen:false,menu:false,adding:false,name:'',invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
  presets:{PLA:[210,60],PETG:[240,80],ABS:[250,100]}})
 let S=fresh()
 const pct=47
@@ -193,7 +193,11 @@ const now=h=>h[3][printing()?1:0]
 const temp=(h)=>{const v=now(h),t=S.tgt[h[0]]??null;return `<span class="val">${v}°<small>${t===null?'':t?` / ${t}°`:' / off'}</small></span>`}
 
 const heating=()=>S.tgt.Hotend>0||S.tgt.Bed>0
-const presetButtons=()=>Object.entries(S.presets).map(([n,t])=>`<button class="b ${heating()&&t[0]===S.tgt.Hotend&&t[1]===S.tgt.Bed?'pri':''}" style="flex:1" data-preset="${n}" ${S.job==='printing'?'disabled':''}>${n}</button>`).join('')
+const inUse=t=>heating()&&t[0]===S.tgt.Hotend&&t[1]===S.tgt.Bed
+const degrees=v=>v===null?'-':v+'°'
+/* Room for three. With more, the third opens a list of the rest. */
+const presetButtons=()=>{const all=Object.entries(S.presets),direct=all.length>3?2:all.length,rest=all.slice(direct),off=S.job==='printing'?'disabled':'',active=rest.find(x=>inUse(x[1]))
+ return all.slice(0,direct).map(([n,t])=>`<button class="b ${inUse(t)?'pri':''}" style="flex:1" data-preset="${n}" ${off||(t[0]===null&&t[1]===null?'disabled':'')}>${n}</button>`).join('')+(rest.length?`<span style="flex:1;display:flex;position:relative"><button class="b ${active?'pri':''}" style="flex:1" data-menu="open" ${off}>${I('up')}${active?active[0]:'More'}</button>${S.menu?`<span class="list" style="top:auto;bottom:60px;right:0;width:340px">${rest.map(([n,t])=>`<button data-preset="${n}" style="height:56px" ${t[0]===null&&t[1]===null?'disabled':''}><span class="${inUse(t)?'bed':''}">${n}</span><span>${degrees(t[0])} / ${degrees(t[1])}</span></button>`).join('')}</span>`:''}</span>`:'')}
 /* Minutes ago and value, newest last. */
 const history={Hotend:[[20,27],[9,27],[6.5,248],[6,245],[0,245]],Bed:[[20,26],[9,26],[7.7,60],[5.7,88],[4.3,100],[0,100]],Chamber:[[20,25],[8,25],[4,42],[0,52]],'Raspberry Pi':[[20,40],[0,42]]}
 const powers={Hotend:[[20,0],[9.01,0],[9,1],[6.9,1],[6.6,.1],[6.3,.35],[0,.4]],Bed:[[20,0],[9.01,0],[9,1],[4.5,1],[4.1,.4],[0,.5]]}
@@ -227,7 +231,7 @@ pad(){
  const bed=S.heat==='Bed',max=limit(),set=S.material?S.presets[S.material][bed?1:0]:S.tgt[S.heat],high=+S.pad>max
  return `<div class="body" style="grid-template:minmax(0,1fr)/minmax(0,1fr) 372px">
  <div class="card p" style="display:flex;flex-direction:column;gap:12px"><div class="fx t"><span class="${bed?'bed':'hot'}" style="display:flex">${I(bed?'heatingSquare':'nozzleHeat')}</span>${S.material?`${S.material}, ${S.heat}`:`${S.heat} target`}</div>
- <div class="big" style="font-size:64px;white-space:nowrap">${S.material?'':`<span class="mut" style="font-size:46px">${now(heaters[bed?1:0])}/</span>`}${S.pad||(set??'-')}<span class="mut" style="font-size:32px">°C</span></div>
+ <div class="big" style="font-size:64px;white-space:nowrap">${S.material?'':`<span class="mut" style="font-size:46px">${now(heaters[bed?1:0])}/</span>`}${S.pad||(set??(S.material?'-':0))}<span class="mut" style="font-size:32px">°C</span></div>
  <div class="${high?'warn':''}">${high?`Above the ${max}° limit`:`Limit ${max}°`}</div>
  <div style="margin-top:auto;display:grid;gap:10px"><button class="b" data-set="${S.material?'none':'0'}">${S.material?'Leave unchanged':'Turn off'}</button><button class="b" data-go="${S.material?'settings':'heat'}">${I('back')}Back</button></div></div>
  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button class="b" style="font-size:26px" data-d="${d}">${d}</button>`).join('')}<button class="b" data-d="x" ${S.pad?'':'disabled'}>Del</button><button class="b" style="font-size:26px" data-d="0">0</button><button class="b pri" data-set="${S.pad}" ${!S.pad||high?'disabled':''}>Set</button></div></div>`},
@@ -288,9 +292,14 @@ settings(){
  return sub('Settings',`<div class="set" data-keep="1"><h3>General</h3><div class="card">${ctl('Language',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-lang="open">${S.lang}${I('down')}</button>`)}${ctl('Picture','<button class="b" style="width:240px;min-height:52px" data-flip="1">Turn 180°</button>')}</div>
  ${S.langOpen?`<div class="list">${['English','Norsk'].map(l=>`<button data-lang="${l}">${l}${l===S.lang?`<span class="ok" style="display:flex">${I('check')}</span>`:''}</button>`).join('')}</div>`:''}
  <h3>Move</h3><div class="card">${tg('invert','Invert Z direction',S.invert)}</div>
- <h3>Material presets</h3><div class="card">${Object.entries(S.presets).map(([n,t])=>ctl(n,`<span class="fx">${['Hotend','Bed'].map((h,i)=>`<button class="b" style="width:180px;min-height:52px" data-pad="${h}" data-material="${n}">${h} ${t[i]===null?'-':t[i]+'°'}</button>`).join('')}</span>`)).join('')}</div>
+ <h3>Material presets</h3><div class="card">${Object.entries(S.presets).map(([n,t],_,all)=>ctl(n,`<span class="fx">${['Hotend','Bed'].map((h,i)=>`<button class="b" style="width:170px;min-height:52px" data-pad="${h}" data-material="${n}">${h} ${degrees(t[i])}</button>`).join('')}<button class="b" style="width:56px;min-height:52px" data-remove="${n}" aria-label="Delete ${n}" ${all.length>1?'':'disabled'}>${I('trash')}</button></span>`)).join('')}<button class="row" data-key="new">${I('add')}<span class="t">Add preset</span></button></div>
  <h3>Temperature graph</h3><div class="card">${ctl('Minutes',seg('min',['1','5','10','20']))}${ctl('Top of the scale',seg('top',['Auto','100°','200°','300°','400°']))}${tg('power','Heater power',S.power,'bolt',S.power?'':'mut')}${[...heaters,pi].map(h=>{const on=S.lines.includes(h[0]);return tg('line:'+h[0],h[0],on,h[1],h===pi&&!on?'mut':h[2])}).join('')}</div>
  <h3>Bed mesh</h3><div class="card">${ctl('View',seg('view',['2D','3D']))}</div></div>`)},
+name(){const taken=Object.keys(S.presets).some(n=>n.toLowerCase()===S.name.trim().toLowerCase()),key=k=>`<button class="b" style="flex:1 1 0;padding:0;min-height:0;font-size:20px" data-key="${k}">${k}</button>`
+ return sub('Add preset',`<div style="display:grid;grid-template-rows:52px repeat(5,minmax(0,1fr));gap:10px"><div class="card fx" style="padding:0 14px">${S.name?`<span class="val">${S.name}</span>${taken?'<span class="t warn sp">Already exists</span>':''}`:'<span class="t mut">Name</span>'}</div>
+ ${['1234567890+','QWERTYUIOPÅ','ASDFGHJKLØÆ'].map(k=>`<div class="fx" style="align-items:stretch">${[...k].map(key).join('')}</div>`).join('')}
+ <div class="fx" style="align-items:stretch">${[...'ZXCVBNM-'].map(key).join('')}<button class="b" style="flex:2.5 1 0;min-height:0" data-key="del" ${S.name?'':'disabled'}>Del</button></div>
+ <div class="fx" style="align-items:stretch"><button class="b" style="flex:2;min-height:0" data-key=" ">Space</button><button class="b pri" style="flex:1;min-height:0" data-key="save" ${S.name.trim()&&!taken?'':'disabled'}>Save</button></div></div>`,'settings')},
 connecting(){return `<div class="body"><div class="card" style="display:grid;place-content:center;justify-items:center;gap:12px;text-align:center"><span class="mut">${I('refresh')}</span><div class="t" style="font-size:20px">Connecting to Moonraker</div><p class="mut">localhost:7125</p></div></div>`},
 tune(){const r=(n,ic,k,by,fmt)=>`<div class="card" style="display:grid;grid-template-columns:minmax(0,1fr) 72px 124px 72px;gap:8px;align-items:center;padding:0 12px"><span class="fx t">${I(ic)}${n}</span><button class="b" data-adj="${k}" data-by="${-by}" aria-label="${n} down">${I('minus')}</button><span class="val" style="text-align:center">${fmt(S[k])}</span><button class="b" data-adj="${k}" data-by="${by}" aria-label="${n} up">${I('add')}</button></div>`
  return sub('Tune print',`<div style="display:grid;grid-template-rows:repeat(4,1fr);gap:10px">${r('Speed','speed','speed',5,v=>v+'%')}${r('Flow','spool','flow',1,v=>v+'%')}${r('Part fan','fan','fan',5,v=>v+'%')}${r('Z offset','zMovesNozzle','z',.005,v=>(v<0?'−':'+')+Math.abs(v).toFixed(3))}</div>`,'home',`<button class="b sp" style="min-height:44px" data-note="Z offset noted. Run SAVE_CONFIG after the print to keep it." ${S.z?'':'disabled'}>${I('save')}Save Z offset</button>`)},
@@ -329,13 +338,15 @@ const ask=(title,detail,label,icon,action,kind='pri')=>`<h2>${title}</h2><p clas
 const overlays={
 again:()=>ask('Start this print?','Voron_Design_Cube_v7','Print again','play','data-job="printing"'),
 remove:()=>ask('Delete this file?',files[S.file||0][0].replace('.gcode',''),'Delete','trash','data-go="files"','crit'),
+preset:()=>ask(`Delete ${S.material}?`,`Hotend / Bed: ${S.presets[S.material].map(degrees).join(' / ')}`,'Delete','trash','data-gone="1"','crit'),
 macro:()=>ask(`Run ${S.macro}?`,(printing()?'A print is in progress. ':'')+(S.macro==='Clean Nozzle'?'Brush the nozzle on the pad behind the bed. TEMP= hotend temperature.':S.macro.toUpperCase().replaceAll(' ','_')),'Run','play','data-over=""'),
 cancel:()=>`<h2>Cancel this print?</h2><p class="mut">Voron_Design_Cube_v7 is 47% done. A cancelled print can't be resumed.</p><div class="two"><button class="b" data-over="">Keep printing</button><button class="b crit" data-job="idle">Cancel print</button></div>`,
 stop:()=>`<h2>Emergency stop?</h2><p class="mut">Heaters and motors shut off at once${printing()?', and this print is lost':''}. Klipper needs a firmware restart afterwards.</p><div class="two" style="grid-template-columns:1fr 1.6fr"><button class="b" style="min-height:84px" data-over="">Back</button><button class="b crit" style="min-height:84px;font-size:20px" data-go="fault">${I('emergency')}Stop now</button></div>`}
 const tabs=[['home','overview','Home'],['heat','temperature','Heat'],['move','move','Move'],['filament','spool','Filament'],['files','folder','Files'],['more','more','More']]
-const parent={spools:'filament',file:'files',folders:'files',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
+const parent={spools:'filament',file:'files',folders:'files',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
+const five={PLA:[210,60],PETG:[240,80],ABS:[250,100],ASA:[255,100],TPU:[225,50]}
 const groups=[
-['Home',[['Ready',{}],['Printing',{job:'printing'}],['Paused',{job:'paused'}],['Tune print',{scr:'tune',job:'printing'}],['Print again',{overlay:'again'}],['Cancel print',{job:'printing',overlay:'cancel'}]]],
+['Home',[['Ready',{}],['Printing',{job:'printing'}],['Paused',{job:'paused'}],['Five presets',{presets:five,menu:true}],['Tune print',{scr:'tune',job:'printing'}],['Print again',{overlay:'again'}],['Cancel print',{job:'printing',overlay:'cancel'}]]],
 ['Heat',[['Ready',{scr:'heat'}],['Printing',{scr:'heat',job:'printing'}],['Heater power, 20 min',{scr:'heat',job:'printing',power:true,min:'20'}],['Bed only, 5 min',{scr:'heat',job:'printing',lines:['Bed'],min:'5'}],['Set temperature',{scr:'pad',pad:'245'}],['Above the limit',{scr:'pad',pad:'450'}]]],
 ['Move',[['Ready',{scr:'move'}],['Not homed',{scr:'move',homed:false}],['Printing',{scr:'move',job:'printing'}],['Paused',{scr:'move',job:'paused'}],['Z inverted',{scr:'move',invert:true}]]],
 ['Filament',[['Cold',{scr:'filament'}],['Paused',{scr:'filament',job:'paused'}],['Change spool',{scr:'spools'}]]],
@@ -343,7 +354,7 @@ const groups=[
 ['More',[['More',{scr:'more'}],['Outputs',{scr:'outputs'}],['Macros',{scr:'macros'}],['Run a macro',{scr:'macros',job:'printing',overlay:'macro',macro:'Clean Nozzle'}]]],
 ['Bed mesh',[['2D',{scr:'mesh'}],['3D',{scr:'mesh',view:'3D'}],['Full screen',{scr:'meshFull',view:'3D'}],['Profiles',{scr:'profiles'}],['None loaded',{scr:'mesh',profile:''}]]],
 ['Z offset',[['Start',{scr:'zoffset'}],['Finding the bed',{scr:'zoffset',cal:'finding'}],['Paper test',{scr:'zoffset',cal:'paper',height:1.4}],['Unsaved result',{scr:'zoffset',unsaved:true}]]],
-['Settings',[['Settings',{scr:'settings'}],['Language list',{scr:'settings',langOpen:true}],['Preset temperature',{scr:'pad',material:'PETG'}]]],
+['Settings',[['Settings',{scr:'settings'}],['Language list',{scr:'settings',langOpen:true}],['Preset temperature',{scr:'pad',material:'PETG'}],['Add preset',{scr:'name',name:'ASA'}],['Name taken',{scr:'name',name:'PETG'}],['Delete preset',{scr:'settings',material:'PETG',overlay:'preset'}]]],
 ['Interruptions',[['Emergency stop',{job:'printing',overlay:'stop'}],['Klipper shut down',{scr:'fault'}],['Command failed',{notice:'Must home axis first'}],['Connecting',{scr:'connecting',lost:true}],['Moonraker restarting',{job:'printing',lost:true}],['Updating the app',{scr:'build'}]]]]
 const states=groups.flatMap(g=>g[1])
 const dims=[[800,480],[1024,600],[1024,768]];let dim=0,picked=0,timer=0
@@ -361,15 +372,23 @@ function draw(){
  const keep=dev.querySelector('[data-keep]');if(keep)keep.scrollTop=scrolled.at||0
 }
 const heated=()=>{S.tgt=printing()?{Hotend:245,Bed:100}:{Hotend:0,Bed:0}}
-function go(i){clearTimeout(timer);dev.querySelector('[data-keep]')?.removeAttribute('data-keep');scrolled.at=0;picked=i;S={...fresh(),...states[i][1]};heated();draw()}
+function go(i){clearTimeout(timer);dev.querySelector('[data-keep]')?.removeAttribute('data-keep');scrolled.at=0;picked=i;S=structuredClone({...fresh(),...states[i][1]});heated();draw()}
 document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(S.langOpen&&dev.contains(e.target)&&!b?.dataset.lang){S.langOpen=false;return draw()}
+ if(S.menu&&dev.contains(e.target)&&b?.dataset.preset===undefined){S.menu=false;return draw()}
  if(!b||b.disabled)return;const d=b.dataset
  if(d.state!==undefined)return go(+d.state)
  if(d.dim){dim=+d.dim;return draw()}
  picked=-1;S.notice=''
  if(b.closest('.rail'))scrolled.at=0
- if(d.go){S.scr=d.go;S.overlay=null}
+ if(d.go){S.scr=d.go;S.overlay=null;S.adding=false}
+ if(d.menu)S.menu=true
+ if(d.remove){S.material=d.remove;S.overlay='preset'}
+ if(d.gone){delete S.presets[S.material];S.overlay=null}
+ if(d.key==='new'){S.name='';S.scr='name'}
+ else if(d.key==='del')S.name=S.name.slice(0,-1)
+ else if(d.key==='save'){S.material=S.name.trim();S.presets[S.material]=[null,null];S.adding=true;S.heat='Hotend';S.pad='';S.scr='pad'}
+ else if(d.key&&(S.name||d.key!==' ')&&S.name.length<16)S.name+=d.key
  if(d.job){S.job=d.job;S.overlay=null;S.scr='home';heated()}
  if(d.over!==undefined)S.overlay=d.over||null
  if(d.k)S[d.k]=d.v
@@ -377,8 +396,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(d.pad){S.heat=d.pad;S.material=d.material||null;S.pad='';S.scr='pad'}
  if(d.d)S.pad=d.d==='x'?S.pad.slice(0,-1):(S.pad==='0'?d.d:S.pad+d.d).slice(0,3)
  if(d.set!==undefined){const v=d.set==='none'?null:+d.set
-  if(S.material){S.presets[S.material][S.heat==='Bed'?1:0]=v;S.scr='settings'}else{S.tgt[S.heat]=v;S.scr='heat'}}
- if(d.preset){const [hotend,bed]=S.presets[d.preset];S.tgt={Hotend:hotend??S.tgt.Hotend,Bed:bed??S.tgt.Bed}}
+  if(S.material){S.presets[S.material][S.heat==='Bed'?1:0]=v;S.pad=''
+   if(S.adding&&S.heat==='Hotend')S.heat='Bed';else{S.adding=false;S.scr='settings'}}else{S.tgt[S.heat]=v;S.scr='heat'}}
+ if(d.preset){const [hotend,bed]=S.presets[d.preset];S.tgt={Hotend:hotend??S.tgt.Hotend,Bed:bed??S.tgt.Bed};S.menu=false}
  if(d.cool)S.tgt={Hotend:0,Bed:0}
  if(d.homed!==undefined)S.homed=!!d.homed
  if(d.file){S.file=+d.file;S.scr='file'}
