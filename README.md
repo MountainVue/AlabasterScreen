@@ -5,7 +5,7 @@ controls you reach for. The companion to
 [Alabaster](https://github.com/MountainVue/Alabaster), in its style, its
 language and its translations.
 
-![The Home page during a print](docs/images/home.png)
+![The Home page of an idle printer](docs/images/home.png)
 
 > Early development.
 
