@@ -75,7 +75,7 @@ std::optional<ui::Action> parse_action(const char* value) {
 
 ui::Page parse_page(const std::string& value) {
     const std::pair<const char*, ui::Page> pages[] = {
-        {"heat", ui::Page::Heat},         {"move", ui::Page::Move},       {"filament", ui::Page::Filament},
+        {"heat", ui::Page::Heat}, {"graph_fullscreen", ui::Page::GraphFullscreen},         {"move", ui::Page::Move},       {"filament", ui::Page::Filament},
         {"files", ui::Page::Files},       {"camera", ui::Page::Camera},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},

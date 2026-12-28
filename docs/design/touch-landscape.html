@@ -204,7 +204,7 @@ const history={Hotend:[[20,27],[9,27],[6.5,248],[6,245],[0,245]],Bed:[[20,26],[9
 const powers={Hotend:[[20,0],[9.01,0],[9,1],[6.9,1],[6.6,.1],[6.3,.35],[0,.4]],Bed:[[20,0],[9.01,0],[9,1],[4.5,1],[4.1,.4],[0,.5]]}
 const at=(points,ago)=>{for(let i=1;i<points.length;i++){const [a,x]=points[i-1],[b,y]=points[i];if(ago>=b)return x+(y-x)*(a-ago)/(a-b)}return points.at(-1)[1]}
 const color={Hotend:'var(--ito-orange)',Bed:'var(--ito-sky-blue)',Chamber:'var(--ito-reddish-purple)','Raspberry Pi':'var(--ito-bluish-green)'}
-function graph(){
+function graph(full){
  const shown=[...heaters,pi].filter(h=>S.lines.includes(h[0])).reverse(),p=printing(),minutes=+S.min
  const value=(h,ago)=>p?at(history[h[0]],ago):now(h),agos=Array.from({length:121},(_,i)=>minutes*(1-i/120))
  const highest=Math.max(0,...shown.flatMap(h=>[S.tgt[h[0]]||0,...agos.map(a=>value(h,a))]))+10
@@ -213,10 +213,11 @@ function graph(){
  const y=v=>1+(1-Math.max(0,Math.min(1,v)))*298
  const line=(f,c,w)=>`<polyline points="${agos.map((a,i)=>`${(i*2.5).toFixed(1)},${y(f(a)).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" vector-effect="non-scaling-stroke"/>`
  const scale=(x,side)=>`<div class="sm mut" style="display:flex;flex-direction:column;justify-content:space-between;text-align:${side}">${x.map(v=>`<span>${v}</span>`).join('')}</div>`
- return `<div class="card p" style="display:grid;grid-template:minmax(0,1fr) auto/34px minmax(0,1fr) ${S.power?'40px':''};gap:6px">
+ return `<${full?'div':'button data-go="graphFull" aria-label="Full screen"'} class="card p" style="display:grid;grid-template:minmax(0,1fr) auto/34px minmax(0,1fr) ${S.power?'40px':''};gap:6px">
   ${scale(ticks,'right')}<svg style="width:100%;height:100%" viewBox="0 0 300 300" preserveAspectRatio="none"><g stroke="var(--border-subtle)">${ticks.map(t=>`<path d="M0 ${y(t/top)}H300" vector-effect="non-scaling-stroke"/>`).join('')}</g>
   ${S.power?shown.filter(h=>powers[h[0]]).map(h=>line(a=>p?at(powers[h[0]],a):0,`color-mix(in srgb,${color[h[0]]} 50%,var(--surface-raised))`,1)).join(''):''}${shown.map(h=>line(a=>value(h,a)/top,color[h[0]],2)).join('')}</svg>${S.power?scale(['100%','50%','0%'],'left'):''}
-  <span></span><div class="sm mut fx" style="justify-content:space-between"><span>−${S.min} min</span><span>now</span></div></div>`}
+  <span></span><div class="sm mut fx" style="justify-content:space-between"><span>−${S.min} min</span><span>now</span></div></${full?'div':'button'}>`}
+function graphFull(){return `<div style="position:absolute;inset:0;z-index:1;background:var(--surface-canvas);display:grid;grid-template:var(--head) minmax(0,1fr)/minmax(0,1fr)"><div class="head" style="padding-left:12px"><button class="b" style="min-height:44px" data-go="heat">${I('back')}Back</button>${[...heaters,pi].filter(h=>S.lines.includes(h[0])).map(h=>`<span class="fx" style="gap:6px;margin-right:8px"><span class="${h[2]}" style="display:flex">${I(h[1])}</span>${temp(h).replace('<small>','<small style="color:inherit">')}</span>`).join('')}<button class="stop" style="margin-left:auto" data-over="stop">${I('emergency')}STOP</button></div><div class="body" style="grid-template:minmax(0,1fr)/minmax(0,1fr)">${graph(true)}</div></div>`}
 const limit=()=>S.heat==='Bed'?120:300
 const paperStep=()=>{const step=+S.paper;return step<=.1?step:Math.max(.1,Math.min(step,Math.floor((S.height-1)*100+1e-6)/100))}
 const free=()=>printing()||S.cal?'disabled':''
@@ -347,11 +348,11 @@ macro:()=>ask(`Run ${S.macro}?`,(printing()?'A print is in progress. ':'')+(S.ma
 cancel:()=>`<h2>Cancel this print?</h2><p class="mut">Voron_Design_Cube_v7 is 47% done. A cancelled print can't be resumed.</p><div class="two"><button class="b" data-over="">Keep printing</button><button class="b crit" data-job="idle">Cancel print</button></div>`,
 stop:()=>`<h2>Emergency stop?</h2><p class="mut">Heaters and motors shut off at once${printing()?', and this print is lost':''}. Klipper needs a firmware restart afterwards.</p><div class="two" style="grid-template-columns:1fr 1.6fr"><button class="b" style="min-height:84px" data-over="">Back</button><button class="b crit" style="min-height:84px;font-size:20px" data-go="fault">${I('emergency')}Stop now</button></div>`}
 const tabs=()=>[['home','overview','Home'],['heat','temperature','Heat'],['move','move','Move'],['filament','spool','Filament'],...(S.camera==='none'?[]:[['camera','camera','Camera']]),['more','more','More']]
-const parent={spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
+const parent={graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
 const five={PLA:[210,60],PETG:[240,80],ABS:[250,100],ASA:[255,100],TPU:[225,50]}
 const groups=[
 ['Home',[['Ready',{}],['Printing',{job:'printing'}],['Paused',{job:'paused'}],['Five presets',{presets:five,menu:true}],['Tune print',{scr:'tune',job:'printing'}],['Tune, Z inverted',{scr:'tune',job:'printing',invert:true}],['Print again',{overlay:'again'}],['Cancel print',{job:'printing',overlay:'cancel'}]]],
-['Heat',[['Ready',{scr:'heat'}],['Printing',{scr:'heat',job:'printing'}],['Heater power, 20 min',{scr:'heat',job:'printing',power:true,min:'20'}],['Bed only, 5 min',{scr:'heat',job:'printing',lines:['Bed'],min:'5'}],['Set temperature',{scr:'pad',pad:'245'}],['Above the limit',{scr:'pad',pad:'450'}]]],
+['Heat',[['Ready',{scr:'heat'}],['Printing',{scr:'heat',job:'printing'}],['Heater power, 20 min',{scr:'heat',job:'printing',power:true,min:'20'}],['Bed only, 5 min',{scr:'heat',job:'printing',lines:['Bed'],min:'5'}],['Full screen',{scr:'graphFull',job:'printing'}],['Set temperature',{scr:'pad',pad:'245'}],['Above the limit',{scr:'pad',pad:'450'}]]],
 ['Move',[['Ready',{scr:'move'}],['Not homed',{scr:'move',homed:false}],['Printing',{scr:'move',job:'printing'}],['Paused',{scr:'move',job:'paused'}],['Z inverted',{scr:'move',invert:true}]]],
 ['Filament',[['Cold',{scr:'filament'}],['Paused',{scr:'filament',job:'paused'}],['Change spool',{scr:'spools'}]]],
 ['Camera',[['Picture',{scr:'camera',job:'printing'}],['No picture',{scr:'camera',camera:'failed'}],['No camera configured',{camera:'none'}]]],
@@ -370,7 +371,7 @@ function draw(){
  const chip=S.lost?['var(--ito-orange)',S.scr==='connecting'?'Connecting to Moonraker':'Moonraker is restarting']:S.cal==='paper'?['var(--ito-orange)','Calibrating Z offset']:fault?['var(--ito-vermillion)','Klipper has shut down']:S.job==='printing'?['var(--ito-sky-blue)',S.scr==='home'?'Printing':`Printing ${pct}%, 1h 42m left`]:S.job==='paused'?['var(--ito-orange)','Paused']:['var(--ito-bluish-green)','Ready']
  dev.style.width=dims[dim][0]+'px';dev.style.height=dims[dim][1]+'px'
  dev.innerHTML=`<div class="rail"><nav>${tabs().map(t=>`<button data-go="${t[0]}" aria-current="${cur===t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</nav></div>
- <div class="head"><b>FrankenForge</b><span class="chip" style="--c:${chip[0]}"><i></i>${chip[1]}</span><time>14:50</time><button class="stop" data-over="stop" ${S.lost?'disabled style="opacity:.5"':''}>${I('emergency')}STOP</button></div>${S.scr==='meshFull'?meshFull():S.scr==='build'?build():screens[S.scr]()}${S.notice?`<div class="notice"><span class="warn" style="display:flex">${I('warning')}</span>${S.notice}</div>`:''}${S.overlay?`<div class="scrim"><div class="card dlg" role="dialog">${overlays[S.overlay]()}</div></div>`:''}`
+ <div class="head"><b>FrankenForge</b><span class="chip" style="--c:${chip[0]}"><i></i>${chip[1]}</span><time>14:50</time><button class="stop" data-over="stop" ${S.lost?'disabled style="opacity:.5"':''}>${I('emergency')}STOP</button></div>${S.scr==='meshFull'?meshFull():S.scr==='graphFull'?graphFull():S.scr==='build'?build():screens[S.scr]()}${S.notice?`<div class="notice"><span class="warn" style="display:flex">${I('warning')}</span>${S.notice}</div>`:''}${S.overlay?`<div class="scrim"><div class="card dlg" role="dialog">${overlays[S.overlay]()}</div></div>`:''}`
  sizes.innerHTML=dims.map((d,i)=>`<button data-dim="${i}" aria-pressed="${i===dim}">${d[0]}×${d[1]}</button>`).join('')
  let n=0
  pick.innerHTML=groups.map(g=>`<section><h2>${g[0]}</h2><div>${g[1].map(s=>{const i=n++;return `<button data-state="${i}" aria-current="${i===picked}">${s[0]}</button>`}).join('')}</div></section>`).join('')

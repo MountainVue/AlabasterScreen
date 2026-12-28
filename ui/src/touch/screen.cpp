@@ -11,8 +11,10 @@ void Screen::draw() {
         view_.availability == Availability::KlipperShutdown || view_.availability == Availability::KlipperError;
     const bool known = s_.job != JobState::Unknown;
     // Without the header nothing would say that the readings are old, so the full screen is for current ones.
-    if (view_.page == Page::MeshFullscreen && live_ && known && mesh_loaded()) {
-        mesh_fullscreen();
+    const bool full_mesh = view_.page == Page::MeshFullscreen && mesh_loaded();
+    const bool full_graph = view_.page == Page::GraphFullscreen;
+    if ((full_mesh || full_graph) && live_ && known) {
+        full_mesh ? mesh_fullscreen() : graph_fullscreen();
         dialog();
         return notice();
     }
@@ -34,7 +36,8 @@ void Screen::page() {
     if (view_.preset_name) return preset_keyboard(*view_.preset_name);
     switch (view_.page) {
     case Page::Home: return has_active_job(s_) ? job() : idle();
-    case Page::Heat: return heat();
+    case Page::Heat:
+    case Page::GraphFullscreen: return heat();
     case Page::Move: return move();
     case Page::Filament: return filament();
     case Page::Files: return files();
@@ -271,6 +274,16 @@ void Screen::header(bool known) {
     p_.text(x + 32, 26, state.label, kChip, at_most(chip_room - kChipFrame));
 
     if (clock_width) p_.text(stop_x - kPad - clock_width, 26, view_.clock, kControl, muted());
+}
+
+Rect Screen::fullscreen_bar() {
+    p_.box({0, 0, width_, kHead - 1}, {kBlack});
+    p_.box({0, kHead - 1, width_, 1}, {kWhite, kSubtleBorder});
+    const ButtonSpec back{t_(Text::Back), {Action::Back}, &icon_back_24};
+    const Rect back_rect{kPad, 4, natural_width(back), 44};
+    button(back_rect, back);
+    const int x = back_rect.right() + 16;
+    return {x, 4, stop_button() - kPad - x, 44};
 }
 
 int Screen::stop_button() {

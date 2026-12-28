@@ -24,6 +24,7 @@ void drop_last_letter(std::string& text) {
 Page parent(Page page) {
     switch (page) {
     case Page::Tune: return Page::Home;
+    case Page::GraphFullscreen: return Page::Heat;
     case Page::Spools: return Page::Filament;
     case Page::FileDetails:
     case Page::Folders: return Page::Files;

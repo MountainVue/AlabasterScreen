@@ -1,0 +1,217 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "printing",
+      "filename": "Voron_Design_Cube_v7.gcode",
+      "print_duration": 5520,
+      "filament_used": 7900,
+      "info": {
+        "current_layer": 84,
+        "total_layer": 212
+      }
+    },
+    "virtual_sdcard": {
+      "progress": 0.475
+    },
+    "extruder": {
+      "temperature": 245.2,
+      "target": 245
+    },
+    "heater_bed": {
+      "temperature": 99.8,
+      "target": 100
+    },
+    "fan": {
+      "speed": 0.4
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 52
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300
+    },
+    "heater_bed": {
+      "max_temp": 120
+    }
+  },
+  "thumbnail": "cube.png",
+  "metadata": {
+    "estimated_time": 11640,
+    "filament_total": 16800,
+    "filament_weight_total": 42,
+    "filament_type": "ABS",
+    "layer_count": 212
+  },
+  "finish_clock": "16:32",
+  "page": "graph_fullscreen",
+  "temperature_history": {
+    "extruder": [
+      [
+        0,
+        26
+      ],
+      [
+        60,
+        26
+      ],
+      [
+        120,
+        120
+      ],
+      [
+        180,
+        206
+      ],
+      [
+        210,
+        248
+      ],
+      [
+        240,
+        245
+      ],
+      [
+        600,
+        245
+      ]
+    ],
+    "heater_bed": [
+      [
+        0,
+        25
+      ],
+      [
+        60,
+        25
+      ],
+      [
+        140,
+        60
+      ],
+      [
+        260,
+        88
+      ],
+      [
+        340,
+        100
+      ],
+      [
+        600,
+        99.8
+      ]
+    ],
+    "temperature_sensor chamber": [
+      [
+        0,
+        25
+      ],
+      [
+        120,
+        26
+      ],
+      [
+        360,
+        42
+      ],
+      [
+        600,
+        52
+      ]
+    ],
+    "temperature_sensor raspberry_pi": [
+      [
+        0,
+        44
+      ],
+      [
+        300,
+        52
+      ],
+      [
+        600,
+        55
+      ]
+    ]
+  },
+  "power_history": {
+    "extruder": [
+      [
+        0,
+        0
+      ],
+      [
+        60,
+        0
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        195,
+        1
+      ],
+      [
+        215,
+        0.1
+      ],
+      [
+        240,
+        0.35
+      ],
+      [
+        600,
+        0.4
+      ]
+    ],
+    "heater_bed": [
+      [
+        0,
+        0
+      ],
+      [
+        60,
+        0
+      ],
+      [
+        62,
+        1
+      ],
+      [
+        330,
+        1
+      ],
+      [
+        350,
+        0.4
+      ],
+      [
+        600,
+        0.5
+      ]
+    ]
+  },
+  "graph": {
+    "power": true,
+    "show": [
+      "extruder",
+      "heater_bed",
+      "temperature_sensor chamber",
+      "temperature_sensor raspberry_pi"
+    ],
+    "maximum": 0
+  }
+}

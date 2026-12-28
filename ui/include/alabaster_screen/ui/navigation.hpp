@@ -136,6 +136,8 @@ enum class Page {
     Camera,
     More,
     // Below one of the above.
+    /** The temperature graph over the whole screen. */
+    GraphFullscreen,
     Files,
     Tune,
     Spools,

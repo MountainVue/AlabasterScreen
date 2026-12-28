@@ -126,23 +126,18 @@ void Screen::mesh() {
 bool Screen::mesh_loaded() const { return s_.mesh && !s_.mesh->profile.empty() && !s_.mesh->points.empty(); }
 
 void Screen::mesh_fullscreen() {
-    p_.box({0, 0, width_, kHead - 1}, {kBlack});
-    p_.box({0, kHead - 1, width_, 1}, {kWhite, kSubtleBorder});
-    const ButtonSpec back{t_(Text::Back), {Action::Back}, &icon_back_24};
-    const Rect back_rect{kPad, 4, natural_width(back), 44};
-    button(back_rect, back);
+    const Rect bar = fullscreen_bar();
     constexpr int kViews = 140;
-    const Rect views{stop_button() - kPad - kViews, 4, kViews, 44};
+    const Rect views{bar.right() - kViews, bar.y, kViews, bar.h};
     mesh_views(views);
 
     const auto [lowest, highest] = extremes(s_.mesh->points);
     const std::string range = std::string(t_(Text::Range)) + " " + millimetres(highest - lowest);
     const int range_x = views.x - 16 - kBody.width(range);
     p_.text(range_x, 26, range, kBody, muted());
-    const int name_x = back_rect.right() + 16;
-    p_.text(name_x, 26, s_.mesh->profile, kTitle, at_most(range_x - 16 - name_x));
+    p_.text(bar.x, 26, s_.mesh->profile, kTitle, at_most(range_x - 16 - bar.x));
 
-    const Rect plot{kPad, kHead + kPad, width_ - 2 * kPad, height_ - kHead - 2 * kPad};
+    const Rect plot = fullscreen_body();
     card(plot);
     mesh_plot(plot);
 }

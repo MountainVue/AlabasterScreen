@@ -138,6 +138,10 @@ keeping the last one, which would pass for what the camera sees now. A path in
 the snapshot URL belongs to the printer's web server on port 80, not to
 Moonraker, whose API key is never sent to a camera.
 
+A tap on the graph on Heat opens it over the whole screen, with the readings of
+its lines above it. Like the mesh, it keeps the emergency stop and falls back to
+its ordinary page without a connection.
+
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
 

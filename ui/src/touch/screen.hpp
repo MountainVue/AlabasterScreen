@@ -188,6 +188,10 @@ private:
     void header(bool known);
     /** Always in the top right corner. Returns its left edge. */
     int stop_button();
+    /** The bar above a full-screen page: Back and the emergency stop. Returns the free room between them. */
+    Rect fullscreen_bar();
+    /** The room below that bar. */
+    Rect fullscreen_body() const { return {kPad, kHead + kPad, width_ - 2 * kPad, height_ - kHead - 2 * kPad}; }
 
     // ---- Home: home.cpp ----
     std::string percent() const;
@@ -201,7 +205,8 @@ private:
 
     // ---- Heat: heat.cpp ----
     void heat();
-    void graph(const Rect& r, const std::vector<Reading>& all);
+    void graph(const Rect& r, const std::vector<Reading>& all, std::optional<Command> command = std::nullopt);
+    void graph_fullscreen();
     /** Degrees at the top of the graph. */
     int graph_top(const std::vector<Reading>& all, std::size_t seconds) const;
     void keypad(const Keypad& pad);

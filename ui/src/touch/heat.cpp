@@ -35,7 +35,7 @@ void Screen::heat() {
         if (r.heater) p_.icon(list.right() - 39, middle - 12, icon_edit_24, kWhite, kMutedText);
     }
 
-    graph(cards[1], all);
+    graph(cards[1], all, live_ ? std::optional(Command{Action::ShowPage, static_cast<int>(Page::GraphFullscreen)}) : std::nullopt);
 
     std::vector<double> shares(preset_count(), 1.0);
     shares.push_back(1.5);
@@ -68,8 +68,29 @@ int Screen::graph_top(const std::vector<Reading>& all, std::size_t seconds) cons
     return static_cast<int>(std::ceil((highest + kRoom) / 100)) * 100;
 }
 
-void Screen::graph(const Rect& r, const std::vector<Reading>& all) {
-    card(r);
+void Screen::graph_fullscreen() {
+    const std::vector<Reading> all = readings();
+    const Rect bar = fullscreen_bar();
+    const int middle = bar.y + bar.h / 2;
+    int x = bar.x;
+    for (const Reading& r : all) {
+        if (!r.drawn) continue;
+        const std::string value = degrees(r.temperature);
+        const std::string suffix = target_suffix(r);
+        const int value_x = x + kIcon + 6;
+        const int suffix_x = value_x + kValue.width(value);
+        const int right = suffix_x + (suffix.empty() ? 0 : kBody.width(suffix));
+        if (right > bar.right()) break;
+        p_.icon(x, middle - kIcon / 2, *r.icon, r.color);
+        p_.text(value_x, middle - 1, value, kValue);
+        if (!suffix.empty()) p_.text(suffix_x, middle + 1, suffix, kBody);
+        x = right + 20;
+    }
+    graph(fullscreen_body(), all);
+}
+
+void Screen::graph(const Rect& r, const std::vector<Reading>& all, std::optional<Command> command) {
+    card(r, command);
     const bool power = view_.graph.power;
     const Rect plot{r.x + 55, r.y + 15, r.w - (power ? 110 : 70), r.h - 55};
     const auto seconds = static_cast<std::size_t>(view_.graph.minutes) * 60;

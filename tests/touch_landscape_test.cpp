@@ -353,6 +353,39 @@ TEST_CASE("the mesh opens over the whole screen, flat or in 3D") {
     CHECK(navigation.page == Page::BedMesh);
 }
 
+TEST_CASE("the temperature graph opens over the whole screen") {
+    Screen screen;
+    screen.view.page = Page::Heat;
+    screen.show();
+    screen.tap(620, 200);
+    CHECK(screen.taps == Taps{{Action::ShowPage, static_cast<int>(Page::GraphFullscreen)}});
+
+    screen.taps.clear();
+    screen.press(620, 200);
+    screen.drag(200, 100);
+    screen.release();
+    CHECK(screen.taps.empty());
+
+    const auto heat = screen.pixels();
+    screen.view.page = Page::GraphFullscreen;
+    CHECK(screen.pixels() != heat);
+    screen.tap(620, 200);
+    CHECK(screen.taps.empty());
+    screen.tap(40, 26);
+    screen.tap(kStopButton.x, kStopButton.y);
+    CHECK(screen.taps == Taps{{Action::Back, 0}, {Action::EmergencyStop, 0}});
+
+    screen.view.availability = Availability::MoonrakerReconnecting;
+    const auto stale = screen.pixels();
+    screen.view.page = Page::Heat;
+    CHECK(screen.pixels() == stale);
+
+    Navigation navigation;
+    navigation.page = Page::GraphFullscreen;
+    navigate(navigation, Action::Back, 0);
+    CHECK(navigation.page == Page::Heat);
+}
+
 TEST_CASE("an updated screen looks exactly like one drawn from scratch") {
     Screen updated;
     updated.pixels();
