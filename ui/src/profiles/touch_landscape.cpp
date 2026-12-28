@@ -124,7 +124,7 @@ const MeshPicture* TouchLandscapeProfile::mesh_picture(const PrinterState& state
 }
 
 void TouchLandscapeProfile::show_build(const BuildLog& log) {
-    painter_->begin(screen_);
+    painter_->begin(screen_, strings_->code());
     draw_build(*painter_, *strings_, log);
     painter_->end();
 }
@@ -138,7 +138,7 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
         if (view.page != page_ && view.page != parent(page_)) painter_->forget_scrolling();
         page_ = view.page;
     }
-    painter_->begin(screen_);
+    painter_->begin(screen_, strings_->code());
     std::set<std::string> shown;
     const PictureSources pictures{
         [&](int width, int height) { return picture(view.thumbnail, width, height); },

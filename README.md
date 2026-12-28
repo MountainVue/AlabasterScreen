@@ -9,6 +9,11 @@ language and its translations.
 
 > Early development.
 
+It speaks English, Norwegian, Arabic, Bulgarian, Cantonese, Chinese (simplified
+and traditional), Czech, Dutch, French, German, Hebrew, Hungarian, Italian,
+Japanese, Korean, Polish, Russian, Slovenian, Spanish, Swedish, Turkish and
+Ukrainian.
+
 ## What you need
 
 - A printer whose Linux host runs Klipper and Moonraker, with a Debian-based

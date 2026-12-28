@@ -2,7 +2,8 @@
 # What the Settings page changes takes effect at once and is saved here.
 
 [main]
-# en or nb. Empty follows the system language.
+# en, nb, cs, de, es, fr, it, hu, nl, pl, sl, sv, tr, bg, ru, uk, he, ar, ja,
+# zh-Hans, zh-Hant, yue or ko. Empty follows the system language.
 language:
 # "auto" picks a layout from the display.
 screen: auto

@@ -47,6 +47,7 @@ inline constexpr Face kSmall{500, 14};
 inline constexpr Face kBody{500, 15};
 inline constexpr Face kUnit{500, 32};
 inline constexpr Face kRailLabel{600, 13};
+inline constexpr Face kLongRailLabel{600, 11};
 inline constexpr Face kChip{600, 14};
 inline constexpr Face kControl{600, 16};
 inline constexpr Face kTitle{600, 17};

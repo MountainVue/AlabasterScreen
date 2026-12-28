@@ -47,12 +47,20 @@ own and reports every transition), so the session can be tested against a fake.
 
 ## Strings
 
-Translations live in one place: Alabaster's `src/locales/*.json`.
+English and Norwegian come from Alabaster's `src/locales/*.json`.
 `tools/gen_strings.py` reads them at the tag pinned in `tools/strings.json` and
 generates `text_ids.hpp` and `text_tables.cpp`, which are committed so a build
 never needs the network. A string Alabaster has no key for is defined under
-`local` in the same file, with every language. Bumping the tag and rerunning the
-script is how AlabasterScreen picks up new translations.
+`local` in the same file, in both languages. Bumping the tag and rerunning the
+script is how AlabasterScreen picks up new texts.
+
+The other 21 languages have all their strings in `tools/translations/<code>.json`.
+The script shows English for a string missing there and names it, and refuses one
+whose placeholders differ from the English. After changing Chinese, Japanese or
+Korean, run `tools/gen_noto_fonts.py` too.
+
+Lines in Arabic and Hebrew are drawn from right to left (`script.cpp` in `core/`),
+but the layout is the same in every language: the side bar stays on the left.
 
 ## Profiles
 
@@ -368,7 +376,10 @@ Dependencies are fetched by CMake at pinned tags: LVGL (drawing), ArduinoJson
 (core) and doctest (tests only). Text is drawn with the stb_truetype that comes
 with LVGL. Fonts are Source Code Pro, Alabaster's default
 face, embedded as outlines by `tools/gen_fonts.mjs`, and the icons are Alabaster's,
-converted by `tools/gen_touch_icons.mjs`.
+converted by `tools/gen_touch_icons.mjs`. Hebrew, Arabic, Chinese, Japanese and
+Korean are Noto Sans, embedded by `tools/gen_noto_fonts.py`. Chinese, Japanese and
+Korean have only the characters that the translations use, to keep the program
+small, so others, in a file's name for example, are drawn as empty boxes.
 
 ## Order of work
 

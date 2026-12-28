@@ -36,6 +36,7 @@ add_library(alabaster_screen_core
   core/src/power.cpp
   core/src/printer_state.cpp
   core/src/rpc_client.cpp
+  core/src/script.cpp
   core/src/quick_controls.cpp
   core/src/session.cpp
   core/src/subscription.cpp
@@ -96,6 +97,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/icons.c
   ui/src/profiles.cpp
   ui/src/profiles/touch_landscape.cpp
+  ui/fonts/noto_sans.c
   ui/fonts/source_code_pro.c)
 target_include_directories(alabaster_screen_ui PUBLIC ui/include PRIVATE ui/src)
 target_link_libraries(alabaster_screen_ui PUBLIC alabaster_screen_core lvgl)
@@ -146,6 +148,7 @@ if(ALABASTER_SCREEN_TESTS)
     tests/power_test.cpp
     tests/printer_state_test.cpp
     tests/rpc_client_test.cpp
+    tests/script_test.cpp
     tests/session_test.cpp
     tests/text_test.cpp
     tests/profile_test.cpp

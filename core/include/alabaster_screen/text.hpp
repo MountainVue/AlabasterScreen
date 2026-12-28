@@ -21,8 +21,8 @@ extern const std::size_t kLanguageCount;
 } // namespace detail
 
 /**
- * The strings of one language. An unknown code falls back to English, and so
- * does a region-qualified one ("nb_NO" finds "nb").
+ * The strings of one language. A code may name a region ("nb_NO" finds "nb"),
+ * which chooses the script of Chinese. An unknown one falls back to English.
  */
 class Strings {
 public:

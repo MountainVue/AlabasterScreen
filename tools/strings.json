@@ -80,6 +80,10 @@
     "shutdownHost": "header.power.shutdownHost"
   },
   "local": {
+    "dateFormat": {
+      "en": "%Y-%m-%d",
+      "nb": "%d.%m.%Y"
+    },
     "deviceAddress": {
       "en": "This screen {address}",
       "nb": "Denne skjermen {address}"

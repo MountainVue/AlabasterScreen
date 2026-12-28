@@ -1,5 +1,7 @@
 #include "touch/screen.hpp"
 
+#include "alabaster_screen/script.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -223,7 +225,8 @@ std::string Screen::target_suffix(const Reading& r) const {
     if (*r.target > 0) return " / " + degrees(*r.target);
     std::string off = t_(Text::Off);
     if (!off.empty() && off[0] >= 'A' && off[0] <= 'Z') off[0] = static_cast<char>(off[0] - 'A' + 'a');
-    return " / " + off;
+    // It follows the reading on its right in every language, so the slash is on the left also where that is the end.
+    return is_right_to_left(t_.code()) ? off + " / " : " / " + off;
 }
 
 void Screen::tile(const Rect& r, const icon_t& icon, Color color, std::uint8_t opacity, const std::string& label,
@@ -278,8 +281,9 @@ void Screen::rail() {
         p_.icon(r.x + (r.w - kIcon) / 2, icon_top, entry.icon, current ? kActionPrimary : kWhite,
                 current ? LV_OPA_COVER : kMutedText);
         const std::string label = t_(entry.label);
-        const int width = std::min(r.w - 2, kRailLabel.width(label));
-        p_.text(r.x + (r.w - width) / 2, icon_top + 34, label, kRailLabel,
+        const Face& face = kRailLabel.width(label) <= r.w - 2 ? kRailLabel : kLongRailLabel;
+        const int width = std::min(r.w - 2, face.width(label));
+        p_.text(r.x + (r.w - width) / 2, icon_top + 34, label, face,
                 {kWhite, current ? std::uint8_t{LV_OPA_COVER} : kMutedText, Align::Left, r.w - 2});
     }
 }
@@ -353,10 +357,7 @@ Rect Screen::fullscreen_bar() {
 }
 
 int Screen::stop_button() {
-    std::string stop = t_(Text::Stop);
-    for (char& c : stop) {
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    }
+    const std::string stop = to_capitals(t_(Text::Stop), t_.code());
     const int stop_width = 1 + 16 + kIcon + 8 + kStop.width(stop) + 16;
     const int stop_x = width_ - stop_width;
     p_.box({stop_x, 0, 1, kHead - 1}, {kWhite, kSubtleBorder});

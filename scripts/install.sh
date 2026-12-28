@@ -123,8 +123,14 @@ step "Building. This takes a few minutes the first time"
 if [ ! -e "$config" ] && [ -e "$visible_config" ]; then mv "$visible_config" "$config"; fi
 if [ ! -f "$config" ]; then
     step "Writing $config"
-    language=en
-    case "${LANG:-}" in nb* | no*) language=nb ;; esac
+    case "${LANG:-}" in
+        nb* | nn* | no*) language=nb ;;
+        zh_TW* | zh_HK* | zh_MO*) language=zh-Hant ;;
+        zh*) language=zh-Hans ;;
+        yue* | cs* | de* | es* | fr* | it* | hu* | nl* | pl* | sl* | sv* | tr* | bg* | ru* | uk* | he* | ar* | ja* | ko*)
+            language=${LANG%%[_.@]*} ;;
+        *) language=en ;;
+    esac
     sed -e "s/^language:.*/language: $language/" "$root/config/AlabasterScreen.conf.example" >"$config"
     if [ "$port" != 7125 ]; then
         printf '\n[printer %s]\nmoonraker_port: %s\n' "$(hostname)" "$port" >>"$config"

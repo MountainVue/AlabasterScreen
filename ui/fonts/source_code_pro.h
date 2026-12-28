@@ -5,9 +5,15 @@
 extern "C" {
 #endif
 
-extern const unsigned char source_code_pro_500[];
-extern const unsigned char source_code_pro_600[];
-extern const unsigned char source_code_pro_700[];
+extern const unsigned char source_code_pro_latin_500[];
+extern const unsigned char source_code_pro_latin_ext_500[];
+extern const unsigned char source_code_pro_cyrillic_500[];
+extern const unsigned char source_code_pro_latin_600[];
+extern const unsigned char source_code_pro_latin_ext_600[];
+extern const unsigned char source_code_pro_cyrillic_600[];
+extern const unsigned char source_code_pro_latin_700[];
+extern const unsigned char source_code_pro_latin_ext_700[];
+extern const unsigned char source_code_pro_cyrillic_700[];
 
 #ifdef __cplusplus
 }

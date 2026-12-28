@@ -38,8 +38,6 @@ std::string local_time(std::time_t time, const char* pattern) {
 
 std::string dial_key(ui::Dial dial) { return "dial " + std::to_string(static_cast<int>(dial)); }
 
-const char* date_format(const Strings& strings) { return std::string(strings.code()) == "nb" ? "%d.%m.%Y" : "%Y-%m-%d"; }
-
 /** The `place`th of the names in `list`, which commas separate. */
 std::string name_at(const std::string& list, int place) {
     std::size_t start = 0;
@@ -1113,7 +1111,7 @@ std::string Controller::describe_time(double time) const {
     noon.tm_mday -= 1;
     noon.tm_isdst = -1;
     if (same_day(at, std::mktime(&noon))) return strings_(Text::Yesterday);
-    return local_time(at, date_format(strings_));
+    return local_time(at, strings_(Text::DateFormat));
 }
 
 void Controller::update_thumbnail() {
@@ -1227,7 +1225,7 @@ void Controller::show(std::time_t now) {
     if (state.last_job && state.last_job->end_time) {
         const auto ended = static_cast<std::time_t>(*state.last_job->end_time);
         view.last_job_today = same_day(ended, now);
-        view.last_job_time = local_time(ended, view.last_job_today ? "%H:%M" : date_format(strings_));
+        view.last_job_time = local_time(ended, view.last_job_today ? "%H:%M" : strings_(Text::DateFormat));
     }
     view.temperatures = &session_.temperatures();
     view.thumbnail = thumbnail_.empty() ? nullptr : &thumbnail_;

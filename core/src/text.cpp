@@ -5,8 +5,22 @@
 
 namespace alabaster_screen {
 
+namespace {
+
+std::string_view base_code(std::string_view language) {
+    const std::string_view base = language.substr(0, language.find_first_of("_-.@"));
+    if (base == "no" || base == "nn") return "nb";
+    if (base != "zh") return base;
+    for (const char* traditional : {"Hant", "TW", "HK", "MO"}) {
+        if (language.find(traditional) != std::string_view::npos) return "zh-Hant";
+    }
+    return "zh-Hans";
+}
+
+} // namespace
+
 Strings::Strings(std::string_view language) : table_(&detail::kLanguages[0]) {
-    const std::string_view base = language.substr(0, language.find_first_of("_-."));
+    const std::string_view base = base_code(language);
     for (std::size_t i = 0; i < detail::kLanguageCount; ++i) {
         if (base == detail::kLanguages[i].code) {
             table_ = &detail::kLanguages[i];

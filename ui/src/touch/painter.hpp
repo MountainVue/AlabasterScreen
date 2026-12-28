@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -44,7 +45,7 @@ public:
     Painter(const Painter&) = delete;
     Painter& operator=(const Painter&) = delete;
 
-    void begin(lv_obj_t* screen);
+    void begin(lv_obj_t* screen, std::string_view language);
     /** Of the screen that `begin` was given. */
     const Scale& scale() const { return scale_; }
     void end();
@@ -156,6 +157,7 @@ private:
     /** What the finger touched first, until it lifts. */
     const lv_obj_t* held_ = nullptr;
     Rect scroll_area_;
+    std::string language_;
     Scale scale_;
     std::map<std::pair<const std::uint8_t*, int>, Mask> icons_;
     /** How far each area was scrolled when it was last taken down, by its key. */

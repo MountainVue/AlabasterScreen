@@ -83,6 +83,7 @@ enum class Text : std::uint16_t {
     RestartMoonraker,
     RebootHost,
     ShutdownHost,
+    DateFormat,
     DeviceAddress,
     Home,
     Heat,

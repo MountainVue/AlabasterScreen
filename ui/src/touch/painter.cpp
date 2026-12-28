@@ -1,5 +1,7 @@
 #include "touch/painter.hpp"
 
+#include "alabaster_screen/script.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -43,8 +45,14 @@ Painter::~Painter() {
     if (screen_ != nullptr && lv_is_initialized() && lv_obj_is_valid(screen_)) drop_from(0);
 }
 
-void Painter::begin(lv_obj_t* screen) {
+void Painter::begin(lv_obj_t* screen, std::string_view language) {
     screen_ = screen;
+    set_text_language(language);
+    if (language_ != language) {
+        // The same characters can look different now.
+        drop_from(0);
+        language_ = language;
+    }
     const Scale scale = scale_of(screen);
     if (!(scale == scale_)) {
         drop_from(0);
@@ -327,9 +335,12 @@ void Painter::paragraph(int x, int middle, int width, int line_height, int max_l
                         const Face& face, const TextStyle& style) {
     if (max_lines <= 0) return;
     std::vector<TextLine> lines;
-    for (std::string& line : face.wrap(value, width, max_lines)) {
+    std::vector<std::string> wrapped = face.wrap(value, width, max_lines);
+    // Lines that are read from the right start under each other there.
+    const Align align = style.align == Align::Left && wrapped.size() > 1 && is_right_to_left(language_) ? Align::Right : style.align;
+    for (std::string& line : wrapped) {
         const int free = width - face.width(line);
-        const int left = x + (style.align == Align::Center ? free / 2 : style.align == Align::Right ? free : 0);
+        const int left = x + (align == Align::Center ? free / 2 : align == Align::Right ? free : 0);
         lines.push_back({std::move(line), scale_.x(left), baseline(middle, face)});
         middle += line_height;
     }
