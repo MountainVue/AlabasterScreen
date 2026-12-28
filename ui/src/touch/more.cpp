@@ -52,7 +52,7 @@ void Screen::stacked_button(const Rect& r, const ButtonSpec& spec, bool tile) {
 void Screen::more() {
     struct Entry {
         Text label;
-        const lv_image_dsc_t& icon;
+        const icon_t& icon;
         std::optional<Page> page; // none: this printer does not have it
     };
     const Entry entries[] = {
@@ -172,7 +172,7 @@ void Screen::mesh_plot(const Rect& plot) {
     if (picture == nullptr) {
         return mesh_points({plot.x + kInset, plot.y + kInset, plot.w - 2 * kInset, plot.h - 2 * kInset});
     }
-    p_.picture(inside.x, inside.y, picture->image);
+    p_.picture(inside, picture->image);
     for (const MeshLabel& label : picture->labels) {
         p_.text(inside.x + label.x, inside.y + label.middle, label.text, kSmall, {kWhite, kMutedText, label.align});
     }

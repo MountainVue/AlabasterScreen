@@ -226,7 +226,7 @@ std::string Screen::target_suffix(const Reading& r) const {
     return " / " + off;
 }
 
-void Screen::tile(const Rect& r, const lv_image_dsc_t& icon, Color color, std::uint8_t opacity, const std::string& label,
+void Screen::tile(const Rect& r, const icon_t& icon, Color color, std::uint8_t opacity, const std::string& label,
           const std::string& value, const std::string& suffix, std::optional<Command> command) {
     card(r, live_ ? command : std::nullopt);
     const int middle = r.y + r.h / 2;
@@ -250,7 +250,7 @@ void Screen::rail() {
     struct Entry {
         Page page;
         Text label;
-        const lv_image_dsc_t& icon;
+        const icon_t& icon;
     };
     std::vector<Entry> entries{
         {Page::Home, Text::Home, icon_overview_24},     {Page::Heat, Text::Heat, icon_temperature_24},

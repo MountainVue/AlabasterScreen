@@ -399,14 +399,15 @@ int main(int argc, char** argv) {
             return std::string();
         };
         std::map<std::string, ui::Thumbnail> row_pictures;
+        const int row_picture_size = profile->row_picture_size();
         for (const GcodeFile& file : folder.files) {
             if (!file.metadata.small_thumbnail.empty()) {
-                row_pictures[ui::row_picture_key(file)] = thumbnail.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+                row_pictures[ui::row_picture_key(file)] = thumbnail.scaled(row_picture_size, row_picture_size);
             }
         }
         for (const PastPrint& print : past.prints) {
             if (print.file_exists && !print.metadata.small_thumbnail.empty()) {
-                row_pictures[ui::row_picture_key(print.file())] = thumbnail.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+                row_pictures[ui::row_picture_key(print.file())] = thumbnail.scaled(row_picture_size, row_picture_size);
             }
         }
         view.row_pictures = &row_pictures;

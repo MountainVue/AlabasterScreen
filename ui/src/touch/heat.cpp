@@ -117,18 +117,17 @@ void Screen::graph(const Rect& r, const std::vector<Reading>& all, std::optional
     const std::size_t stride = std::max<std::size_t>(1, 2 * seconds / static_cast<std::size_t>(plot.w));
     // Each point is the mean of the readings it stands for, which calms the jumps of the power.
     const auto draw = [&](const std::deque<float>& values, double full, Color color, int width) {
-        std::vector<lv_point_precise_t> points;
+        std::vector<Painter::Point> points;
         const std::size_t known = std::min(values.size(), seconds);
         for (std::size_t age = 0; age < known; age += stride) {
             const std::size_t count = std::min(stride, known - age);
             double sum = 0;
             for (std::size_t i = 0; i < count; ++i) sum += values[values.size() - 1 - age - i];
-            lv_point_precise_t point;
-            point.x = plot.right() - 1 - round((plot.w - 1) * static_cast<double>(age) / static_cast<double>(seconds - 1));
-            point.y = height(sum / static_cast<double>(count) / full);
-            points.push_back(point);
+            const double share = std::clamp(sum / static_cast<double>(count) / full, 0.0, 1.0);
+            points.push_back({plot.right() - 1 - (plot.w - 1) * static_cast<double>(age) / static_cast<double>(seconds - 1),
+                              plot.bottom() - plot.h * share});
         }
-        if (points.size() > 1) p_.line(std::move(points), color, width);
+        if (points.size() > 1) p_.line(points, color, width);
     };
     // Drawn in reverse so the hotend ends up on top, and the power below every temperature.
     for (auto reading = all.rbegin(); power && reading != all.rend(); ++reading) {

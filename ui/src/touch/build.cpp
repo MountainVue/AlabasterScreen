@@ -6,7 +6,8 @@
 
 namespace alabaster_screen::ui {
 
-void draw_build(Painter& p, const Strings& t, const BuildLog& log, int width, int height) {
+void draw_build(Painter& p, const Strings& t, const BuildLog& log) {
+    const int width = p.scale().width(), height = p.scale().height();
     constexpr int kMargin = 24;
     constexpr int kLine = 20;
     const int room = width - 2 * kMargin;

@@ -79,7 +79,14 @@ AlabasterScreen looks like Alabaster.
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
-falls inside the class. The simulator renders every fixture at any size
+falls inside the class. `touch-landscape` lays its pages out in units: a screen
+has at least 800×480 of them, and `Scale` turns them into pixels with one
+factor. Screens of the same proportions therefore show exactly the same page at
+another size, and other proportions give their extra room to the cards. Only
+`Painter` knows about pixels, apart from pictures, which are prepared at the size
+they are shown. Text wraps and is shortened by its width in units, so that does
+not depend on the screen either, and letters and icons are drawn at their final
+size rather than enlarged. The simulator renders every fixture at any size
 (`--size 1024x600`), which is how a new panel is checked before it is bought.
 
 ### What the touch profile has to respect
@@ -358,8 +365,9 @@ no hardware and no printer:
 ```
 
 Dependencies are fetched by CMake at pinned tags: LVGL (drawing), ArduinoJson
-(core) and doctest (tests only). Fonts are Source Code Pro, Alabaster's default
-face, converted by `tools/gen_fonts.sh`, and the icons are Alabaster's,
+(core) and doctest (tests only). Text is drawn with the stb_truetype that comes
+with LVGL. Fonts are Source Code Pro, Alabaster's default
+face, embedded as outlines by `tools/gen_fonts.mjs`, and the icons are Alabaster's,
 converted by `tools/gen_touch_icons.mjs`.
 
 ## Order of work

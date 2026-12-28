@@ -8,8 +8,6 @@
 
 namespace alabaster_screen::ui {
 
-namespace {
-
 lv_image_dsc_t describe(const Thumbnail& thumbnail) {
     lv_image_dsc_t image{};
     image.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -21,8 +19,6 @@ lv_image_dsc_t describe(const Thumbnail& thumbnail) {
     image.data = thumbnail.pixels().data();
     return image;
 }
-
-} // namespace
 
 int TouchLandscapeProfile::fit(const DisplayInfo& display) {
     if (display.width < kMinWidth || display.height < kMinHeight || display.width <= display.height) return 0;
@@ -41,6 +37,8 @@ void TouchLandscapeProfile::attach(lv_obj_t* screen, const Strings& strings, Act
 }
 
 const Picture* TouchLandscapeProfile::picture(const Thumbnail* source, int width, int height) {
+    width = painter_->scale().length(width);
+    height = painter_->scale().length(height);
     if (source == nullptr || source->empty()) return nullptr;
     if (!picture_ || picture_width_ != width || picture_height_ != height || picture_source_ != source->pixels()) {
         auto next = std::make_unique<Picture>();
@@ -75,6 +73,8 @@ const lv_image_dsc_t* TouchLandscapeProfile::row_picture(const ScreenView& view,
 
 const lv_image_dsc_t* TouchLandscapeProfile::card_picture(const ScreenView& view, const GcodeFile& file, int width,
                                                           int height, std::set<std::string>& shown) {
+    width = painter_->scale().length(width);
+    height = painter_->scale().length(height);
     if (view.card_pictures == nullptr) return nullptr;
     const auto source = view.card_pictures->find(card_picture_key(file));
     if (source == view.card_pictures->end() || source->second.empty()) return nullptr;
@@ -89,10 +89,12 @@ const lv_image_dsc_t* TouchLandscapeProfile::card_picture(const ScreenView& view
 }
 
 DisplayInfo TouchLandscapeProfile::camera_size() const {
-    lv_display_t* display = lv_obj_get_display(screen_);
-    return Screen::camera_size(lv_display_get_horizontal_resolution(display),
-                               lv_display_get_vertical_resolution(display));
+    const Scale scale = scale_of(screen_);
+    const DisplayInfo room = Screen::camera_size(scale.width(), scale.height());
+    return {scale.length(room.width), scale.length(room.height)};
 }
+
+int TouchLandscapeProfile::row_picture_size() const { return scale_of(screen_).length(kRowPicture); }
 
 const lv_image_dsc_t* TouchLandscapeProfile::camera_picture(const ScreenView& view) {
     if (!view.camera || !view.camera->picture || view.camera->picture->empty()) return nullptr;
@@ -109,9 +111,10 @@ const lv_image_dsc_t* TouchLandscapeProfile::camera_picture(const ScreenView& vi
 const MeshPicture* TouchLandscapeProfile::mesh_picture(const PrinterState& state, int width, int height) {
     std::optional<MeshSurface> surface = mesh_surface(state);
     if (!surface) return nullptr;
-    if (!mesh_picture_ || mesh_picture_->pixels.width() != width || mesh_picture_->pixels.height() != height ||
+    const Scale& scale = painter_->scale();
+    if (!mesh_picture_ || mesh_picture_->pixels.width() != scale.length(width) || mesh_picture_->pixels.height() != scale.length(height) ||
         !(mesh_surface_ == *surface)) {
-        auto next = std::make_unique<MeshPicture>(draw_mesh(*surface, width, height));
+        auto next = std::make_unique<MeshPicture>(draw_mesh(*surface, width, height, scale.factor()));
         next->image = describe(next->pixels);
         mesh_surface_ = std::move(*surface);
         retired_mesh_ = std::move(mesh_picture_);
@@ -121,15 +124,12 @@ const MeshPicture* TouchLandscapeProfile::mesh_picture(const PrinterState& state
 }
 
 void TouchLandscapeProfile::show_build(const BuildLog& log) {
-    lv_display_t* display = lv_obj_get_display(screen_);
     painter_->begin(screen_);
-    draw_build(*painter_, *strings_, log, lv_display_get_horizontal_resolution(display),
-               lv_display_get_vertical_resolution(display));
+    draw_build(*painter_, *strings_, log);
     painter_->end();
 }
 
 void TouchLandscapeProfile::show(const ScreenView& view) {
-    lv_display_t* display = lv_obj_get_display(screen_);
     if (startup_ && (has_active_job(*view.state) || view.state->job == JobState::Error ||
                      view.availability == Availability::KlipperShutdown || view.availability == Availability::KlipperError)) {
         lv_obj_delete(startup_);
@@ -147,9 +147,7 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
         [&](int width, int height) { return mesh_picture(*view.state, width, height); },
         [&] { return camera_picture(view); },
     };
-    Screen(*painter_, *strings_, view, pictures,
-           lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display))
-        .draw();
+    Screen(*painter_, *strings_, view, pictures).draw();
     painter_->end();
     retired_.reset();
     retired_mesh_.reset();

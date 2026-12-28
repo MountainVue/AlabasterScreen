@@ -14,26 +14,10 @@
 #include <utility>
 #include <vector>
 
-extern "C" {
-LV_FONT_DECLARE(scp_500_14)
-LV_FONT_DECLARE(scp_500_15)
-LV_FONT_DECLARE(scp_500_32)
-LV_FONT_DECLARE(scp_600_13)
-LV_FONT_DECLARE(scp_600_14)
-LV_FONT_DECLARE(scp_600_16)
-LV_FONT_DECLARE(scp_600_17)
-LV_FONT_DECLARE(scp_600_18)
-LV_FONT_DECLARE(scp_600_20)
-LV_FONT_DECLARE(scp_600_22)
-LV_FONT_DECLARE(scp_600_26)
-LV_FONT_DECLARE(scp_600_32)
-LV_FONT_DECLARE(scp_600_46)
-LV_FONT_DECLARE(scp_600_64)
-LV_FONT_DECLARE(scp_600_168)
-LV_FONT_DECLARE(scp_700_15)
-}
-
 namespace alabaster_screen::ui {
+
+/** `thumbnail` for LVGL, which reads its pixels as long as the image is shown. */
+lv_image_dsc_t describe(const Thumbnail& thumbnail);
 
 /** A picture at the size a card shows it. */
 struct Picture {
@@ -43,7 +27,7 @@ struct Picture {
     lv_image_dsc_t grey_image{};
 };
 
-/** Pictures prepared for drawing, which the profile keeps between frames. */
+/** Pictures prepared for drawing, which the profile keeps between frames. Sizes are in layout units. */
 struct PictureSources {
     /** The view's thumbnail at this size, or null. */
     std::function<const Picture*(int width, int height)> card;
@@ -59,22 +43,22 @@ struct PictureSources {
 
 using namespace theme;
 
-inline constexpr Face kSmall{&scp_500_14, 14};
-inline constexpr Face kBody{&scp_500_15, 15};
-inline constexpr Face kUnit{&scp_500_32, 32};
-inline constexpr Face kRailLabel{&scp_600_13, 13};
-inline constexpr Face kChip{&scp_600_14, 14};
-inline constexpr Face kControl{&scp_600_16, 16};
-inline constexpr Face kTitle{&scp_600_17, 17};
-inline constexpr Face kName{&scp_600_18, 18};
-inline constexpr Face kHeading{&scp_600_20, 20};
-inline constexpr Face kValue{&scp_600_22, 22};
-inline constexpr Face kDigitKey{&scp_600_26, 26};
-inline constexpr Face kBig{&scp_600_32, 32};
-inline constexpr Face kHero{&scp_600_46, 46};
-inline constexpr Face kEntry{&scp_600_64, 64};
-inline constexpr Face kClock{&scp_600_168, 168};
-inline constexpr Face kStop{&scp_700_15, 15};
+inline constexpr Face kSmall{500, 14};
+inline constexpr Face kBody{500, 15};
+inline constexpr Face kUnit{500, 32};
+inline constexpr Face kRailLabel{600, 13};
+inline constexpr Face kChip{600, 14};
+inline constexpr Face kControl{600, 16};
+inline constexpr Face kTitle{600, 17};
+inline constexpr Face kName{600, 18};
+inline constexpr Face kHeading{600, 20};
+inline constexpr Face kValue{600, 22};
+inline constexpr Face kDigitKey{600, 26};
+inline constexpr Face kBig{600, 32};
+inline constexpr Face kHero{600, 46};
+inline constexpr Face kEntry{600, 64};
+inline constexpr Face kClock{600, 168};
+inline constexpr Face kStop{700, 15};
 
 inline constexpr int kRail = 84;
 inline constexpr int kHead = 52;
@@ -82,6 +66,7 @@ inline constexpr int kPad = 12;
 inline constexpr int kGap = 10;
 inline constexpr int kInset = 15; // a card's border and padding
 inline constexpr int kIcon = 24;
+inline constexpr int kRowPicture = 64;
 inline constexpr int kBodyLine = 23;
 
 inline Painter::TextStyle muted(int max_width = 0) { return {kWhite, kMutedText, Align::Left, max_width}; }
@@ -126,8 +111,8 @@ inline std::string display_name(const std::string& filename) {
 struct Reading {
     std::string object;
     std::string name;
-    const lv_image_dsc_t* small_icon;
-    const lv_image_dsc_t* icon;
+    const icon_t* small_icon;
+    const icon_t* icon;
     Color color;
     double temperature;
     std::optional<double> target;
@@ -140,7 +125,7 @@ enum class ButtonKind { Neutral, Primary, Danger, Critical };
 struct ButtonSpec {
     std::string label;
     Command command{Action::Back};
-    const lv_image_dsc_t* icon = nullptr;
+    const icon_t* icon = nullptr;
     ButtonKind kind = ButtonKind::Neutral;
     bool enabled = true;
     const Face* face = &kControl;
@@ -149,14 +134,14 @@ struct ButtonSpec {
 /** One frame of the touch layout: draws a ScreenView with a Painter. */
 class Screen {
 public:
-    Screen(Painter& painter, const Strings& strings, const ScreenView& view, PictureSources pictures, int width, int height)
-        : p_(painter), t_(strings), view_(view), s_(*view.state), pictures_(std::move(pictures)), width_(width),
-          height_(height), body_(body(width, height)),
+    Screen(Painter& painter, const Strings& strings, const ScreenView& view, PictureSources pictures)
+        : p_(painter), t_(strings), view_(view), s_(*view.state), pictures_(std::move(pictures)),
+          width_(painter.scale().width()), height_(painter.scale().height()), body_(body(width_, height_)),
           live_(view.availability == Availability::Ready) {}
 
     void draw();
 
-    /** The room for the picture on Camera. */
+    /** The room for the picture on Camera, on a screen of this size in layout units. */
     static DisplayInfo camera_size(int width, int height);
 
 private:
@@ -195,7 +180,7 @@ private:
     Rect unsaved_results(const Rect& area);
     std::vector<Reading> readings() const;
     std::string target_suffix(const Reading& r) const;
-    void tile(const Rect& r, const lv_image_dsc_t& icon, Color color, std::uint8_t opacity, const std::string& label,
+    void tile(const Rect& r, const icon_t& icon, Color color, std::uint8_t opacity, const std::string& label,
               const std::string& value, const std::string& suffix, std::optional<Command> command);
     void tile(const Rect& r, const Reading& reading);
 
@@ -219,6 +204,7 @@ private:
     /** Half of what a card gained in height over the mockup goes to its picture. */
     static int extra_picture_width(int height, int mockup_height);
     void picture(const Rect& area, std::optional<double> printed);
+    void print_placeholder(const Rect& area);
     void job();
     std::string outcome_line(const LastJob& last) const;
     std::string usage_line(const LastJob& last) const;
@@ -236,7 +222,7 @@ private:
     void ready_check(const Rect& area, const std::vector<Check>& checks);
     std::vector<QuickControl> all_quick_controls() const;
     std::string label(const QuickControl& control) const;
-    const lv_image_dsc_t* icon(const QuickControl& control) const;
+    const icon_t* icon(const QuickControl& control) const;
     void quick_controls(const Rect& area, const std::vector<QuickControl>& controls);
     void quick_control(const Rect& r, const QuickControl& control);
 
@@ -263,7 +249,7 @@ private:
     int output_height(const Output& output) const;
     /** What the user asked for, until the printer reports it. */
     double output_value(const Output& output) const;
-    static const lv_image_dsc_t* output_icon(const Output& output, bool on);
+    static const icon_t* output_icon(const Output& output, bool on);
     static bool lights_up(const Output& output);
     void output(const Rect& row, std::size_t place);
     void macros();
@@ -317,7 +303,7 @@ private:
     struct ScrewCell {
         std::string value;
         std::string detail;
-        const lv_image_dsc_t* icon = nullptr;
+        const icon_t* icon = nullptr;
         Color color = kWhite;
         std::uint8_t strength = LV_OPA_COVER;
         /** The nozzle stands here. */
@@ -350,7 +336,7 @@ private:
     // ---- History: history.cpp ----
     struct Outcome {
         std::string label;
-        const lv_image_dsc_t* icon;
+        const icon_t* icon;
         Color color;
     };
     void history();
@@ -385,7 +371,7 @@ private:
 
     // ---- System: system.cpp ----
     struct HostReading {
-        const lv_image_dsc_t* icon;
+        const icon_t* icon;
         std::string label;
         std::string value;
         std::string detail;

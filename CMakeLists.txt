@@ -59,7 +59,6 @@ FetchContent_Declare(lvgl
   GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(lvgl)
 
-file(GLOB ALABASTER_SCREEN_FONTS CONFIGURE_DEPENDS ui/fonts/*.c)
 add_library(alabaster_screen_ui
   ui/src/dials.cpp
   ui/src/jpeg.cpp
@@ -77,6 +76,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/notices.cpp
   ui/src/touch/painter.cpp
   ui/src/touch/power.cpp
+  ui/src/touch/raster.cpp
   ui/src/touch/presets.cpp
     ui/src/touch/presets.cpp
   ui/src/touch/screen.cpp
@@ -96,7 +96,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/icons.c
   ui/src/profiles.cpp
   ui/src/profiles/touch_landscape.cpp
-  ${ALABASTER_SCREEN_FONTS})
+  ui/fonts/source_code_pro.c)
 target_include_directories(alabaster_screen_ui PUBLIC ui/include PRIVATE ui/src)
 target_link_libraries(alabaster_screen_ui PUBLIC alabaster_screen_core lvgl)
 

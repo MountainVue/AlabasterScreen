@@ -14,15 +14,8 @@ namespace {
 // below it, so the baseline sits this far under the middle.
 constexpr double kBaselineBelowMiddle = 0.3555;
 
-int label_top(int middle, const Face& face) {
-    const int baseline = static_cast<int>(std::lround(middle + kBaselineBelowMiddle * face.px));
-    return baseline - (face.font->line_height - face.font->base_line);
-}
-
-bool is_at_end(lv_obj_t* area) {
-    constexpr int kNear = 30;
-    return lv_obj_get_scroll_bottom(area) < kNear;
-}
+constexpr int kNearEnd = 30;
+constexpr int kScrollAfter = 10;
 
 auto tie_style(const Painter::BoxStyle& s) {
     return std::tie(s.fill, s.fill_opacity, s.border, s.border_opacity, s.border_width, s.radius, s.modal);
@@ -30,19 +23,20 @@ auto tie_style(const Painter::BoxStyle& s) {
 
 } // namespace
 
-int Face::width(const std::string& text) const {
-    return lv_text_get_width(text.c_str(), static_cast<std::uint32_t>(text.size()), font, 0);
-}
-
 bool Painter::Node::operator==(const Node& o) const {
     const auto same_point = [](const lv_point_precise_t& a, const lv_point_precise_t& b) {
         return a.x == b.x && a.y == b.y;
     };
     return kind == o.kind && parent == o.parent && rect == o.rect && opacity == o.opacity && tie_style(box) == tie_style(o.box) &&
-           command == o.command && text == o.text && font == o.font && color == o.color && align == o.align &&
-           wrap == o.wrap && line_space == o.line_space && image == o.image && tinted == o.tinted &&
+           command == o.command && key == o.key && lines == o.lines && face.weight == o.face.weight &&
+           face.px == o.face.px && color == o.color && image == o.image && tinted == o.tinted &&
            from_row == o.from_row && line_width == o.line_width &&
            std::equal(points.begin(), points.end(), o.points.begin(), o.points.end(), same_point);
+}
+
+Scale scale_of(lv_obj_t* object) {
+    lv_display_t* display = lv_obj_get_display(object);
+    return {lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display)};
 }
 
 Painter::~Painter() {
@@ -51,6 +45,16 @@ Painter::~Painter() {
 
 void Painter::begin(lv_obj_t* screen) {
     screen_ = screen;
+    const Scale scale = scale_of(screen);
+    if (!(scale == scale_)) {
+        drop_from(0);
+        icons_.clear();
+        scrolled_.clear();
+        scale_ = scale;
+    }
+    for (lv_indev_t* finger = lv_indev_get_next(nullptr); finger; finger = lv_indev_get_next(finger)) {
+        lv_indev_set_scroll_limit(finger, static_cast<std::uint8_t>(std::min(255, scale_.length(kScrollAfter))));
+    }
     // Without this, LVGL hands a touch that starts on the background to the first button it slides onto.
     lv_obj_add_flag(screen, LV_OBJ_FLAG_PRESS_LOCK);
     next_ = 0;
@@ -64,7 +68,7 @@ void Painter::end_scroll() {
         if (at_end_) {
             lv_obj_scroll_to_y(parent_, lv_obj_get_scroll_y(parent_) + lv_obj_get_scroll_bottom(parent_), LV_ANIM_OFF);
         }
-        away_from_end_ = !is_at_end(parent_);
+        away_from_end_ = lv_obj_get_scroll_bottom(parent_) >= scale_.length(kNearEnd);
         parent_ = nullptr;
         return;
     }
@@ -91,7 +95,7 @@ void Painter::drop_from(std::size_t index) {
             held_ = nullptr;
         }
         if (slots_[i]->node.kind == Kind::Scroll) {
-            scrolled_[slots_[i]->node.text] = lv_obj_get_scroll_y(slots_[i]->object);
+            scrolled_[slots_[i]->node.key] = lv_obj_get_scroll_y(slots_[i]->object);
         }
         lv_obj_delete(slots_[i]->object);
     }
@@ -117,12 +121,12 @@ void Painter::place(Node node) {
         lv_obj_set_user_data(slot->object, this);
         slot->node = std::move(node);
         listen(*slot);
-        apply(slot->object, slot->node);
+        apply(*slot);
         slots_.push_back(std::move(slot));
     } else if (!(slots_[next_]->node == node)) {
         Slot& slot = *slots_[next_];
         slot.node = std::move(node);
-        apply(slot.object, slot.node);
+        apply(slot);
     }
     ++next_;
 }
@@ -166,7 +170,7 @@ lv_obj_t* Painter::create(const Node& node) {
     lv_obj_t* object = nullptr;
     lv_obj_t* parent = node.parent != nullptr ? node.parent : screen_;
     switch (node.kind) {
-    case Kind::Label: object = lv_label_create(parent); break;
+    case Kind::Label: object = lv_image_create(parent); break;
     case Kind::Line: object = lv_line_create(parent); break;
     case Kind::Box:
     case Kind::Scroll: object = lv_obj_create(parent); break;
@@ -180,9 +184,9 @@ lv_obj_t* Painter::create(const Node& node) {
     if (node.kind == Kind::Scroll) {
         lv_obj_set_scroll_dir(object, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(object, LV_SCROLLBAR_MODE_AUTO);
-        lv_obj_set_style_width(object, 4, LV_PART_SCROLLBAR);
-        lv_obj_set_style_pad_right(object, 3, LV_PART_SCROLLBAR);
-        lv_obj_set_style_radius(object, 2, LV_PART_SCROLLBAR);
+        lv_obj_set_style_width(object, scale_.length(4), LV_PART_SCROLLBAR);
+        lv_obj_set_style_pad_right(object, scale_.length(3), LV_PART_SCROLLBAR);
+        lv_obj_set_style_radius(object, scale_.length(2), LV_PART_SCROLLBAR);
         lv_obj_set_style_bg_color(object, lv_color_hex(theme::kWhite), LV_PART_SCROLLBAR);
         lv_obj_set_style_bg_opa(object, theme::opacity(33), LV_PART_SCROLLBAR);
         return object;
@@ -192,7 +196,9 @@ lv_obj_t* Painter::create(const Node& node) {
     return object;
 }
 
-void Painter::apply(lv_obj_t* object, const Node& node) {
+void Painter::apply(Slot& slot) {
+    lv_obj_t* object = slot.object;
+    const Node& node = slot.node;
     lv_obj_set_pos(object, node.rect.x, node.rect.y);
     if (node.kind != Kind::Line) lv_obj_set_size(object, node.rect.w, node.rect.h);
 
@@ -215,16 +221,17 @@ void Painter::apply(lv_obj_t* object, const Node& node) {
         break;
     }
     case Kind::Label: {
-        const lv_text_align_t align = node.align == Align::Center  ? LV_TEXT_ALIGN_CENTER
-                                      : node.align == Align::Right ? LV_TEXT_ALIGN_RIGHT
-                                                                   : LV_TEXT_ALIGN_LEFT;
-        lv_obj_set_style_text_font(object, node.font, 0);
-        lv_obj_set_style_text_color(object, lv_color_hex(node.color), 0);
-        lv_obj_set_style_text_opa(object, node.opacity, 0);
-        lv_obj_set_style_text_align(object, align, 0);
-        lv_obj_set_style_text_line_space(object, node.line_space, 0);
-        lv_label_set_long_mode(object, node.wrap ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_CLIP);
-        lv_label_set_text(object, node.text.c_str());
+        if (node.rect.w == 0) {
+            lv_image_set_src(object, nullptr);
+            slot.text = {};
+            break;
+        }
+        Mask text = draw_text(node.lines, node.face, scale_.factor());
+        std::swap(slot.text, text);
+        lv_image_set_src(object, &slot.text.image);
+        lv_obj_set_style_image_opa(object, node.opacity, 0);
+        lv_obj_set_style_image_recolor(object, lv_color_hex(node.color), 0);
+        lv_obj_set_style_image_recolor_opa(object, LV_OPA_COVER, 0);
         break;
     }
     case Kind::Image: {
@@ -249,111 +256,127 @@ void Painter::apply(lv_obj_t* object, const Node& node) {
 void Painter::begin_scroll(const Rect& area, const std::string& key, bool log) {
     is_log_ = log;
     const Slot* last = next_ < slots_.size() ? slots_[next_].get() : nullptr;
-    const bool same = last != nullptr && last->node.kind == Kind::Scroll && last->node.text == key;
-    at_end_ = !same || is_at_end(last->object);
+    const bool same = last != nullptr && last->node.kind == Kind::Scroll && last->node.key == key;
+    at_end_ = !same || lv_obj_get_scroll_bottom(last->object) < scale_.length(kNearEnd);
     Node node;
     node.kind = Kind::Scroll;
-    node.rect = area;
-    node.text = key;
+    node.rect = scale_.pixels(area);
+    node.key = key;
     new_area_ = false;
     scroll_key_ = key;
+    scroll_area_ = node.rect;
     place(std::move(node));
     parent_ = slots_[next_ - 1]->object;
-    scroll_area_ = area;
 }
 
 void Painter::box(const Rect& rect, const BoxStyle& style, std::optional<Command> command) {
     Node node;
     node.kind = Kind::Box;
-    node.rect = rect;
+    node.rect = scale_.pixels(rect);
     node.box = style;
+    node.box.border_width = scale_.length(style.border_width);
+    const bool round_ends = style.radius > 0 && 2 * style.radius >= std::min(rect.w, rect.h);
+    node.box.radius = round_ends ? LV_RADIUS_CIRCLE : scale_.length(style.radius);
     node.box.fill_opacity = dim(style.fill_opacity);
     node.box.border_opacity = dim(style.border_opacity);
     if (!dimmed_) node.command = command;
     place(std::move(node));
 }
 
-int Painter::text(int x, int middle, const std::string& value, const Face& face, const TextStyle& style) {
-    std::string shown = value;
-    int width = face.width(shown);
-    if (style.max_width > 0 && width > style.max_width) {
-        const std::string dots = "\xE2\x80\xA6";
-        while (!shown.empty() && face.width(shown + dots) > style.max_width) {
-            while (!shown.empty() && (static_cast<unsigned char>(shown.back()) & 0xC0) == 0x80) shown.pop_back();
-            if (!shown.empty()) shown.pop_back();
+int Painter::baseline(double middle, const Face& face) const {
+    return static_cast<int>(std::lround(scale_.y(middle) + kBaselineBelowMiddle * face.px * scale_.factor()));
+}
+
+void Painter::place_text(std::vector<TextLine> lines, const Face& face, const TextStyle& style) {
+    if (parent_ != nullptr) {
+        for (TextLine& line : lines) {
+            line.x -= scroll_area_.x;
+            line.baseline -= scroll_area_.y;
         }
-        shown += dots;
-        width = face.width(shown);
     }
+    const lv_area_t area = text_area(lines, face, scale_.factor());
+    Node node;
+    node.kind = Kind::Label;
+    node.rect = {area.x1, area.y1, area.x2 - area.x1 + 1, area.y2 - area.y1 + 1};
+    if (parent_ != nullptr) {
+        node.rect.x += scroll_area_.x;
+        node.rect.y += scroll_area_.y;
+    }
+    node.opacity = dim(style.opacity);
+    node.lines = std::move(lines);
+    node.face = face;
+    node.color = style.color;
+    place(std::move(node));
+}
+
+int Painter::text(int x, int middle, const std::string& value, const Face& face, const TextStyle& style) {
+    std::string shown = style.max_width > 0 ? face.shorten(value, style.max_width) : value;
+    const int width = face.width(shown);
     int left = x;
     if (style.align == Align::Center) left = x - width / 2;
     if (style.align == Align::Right) left = x - width;
-
-    Node node;
-    node.kind = Kind::Label;
-    node.rect = {left, label_top(middle, face), width, face.font->line_height};
-    node.opacity = dim(style.opacity);
-    node.text = std::move(shown);
-    node.font = face.font;
-    node.color = style.color;
-    place(std::move(node));
+    place_text({{std::move(shown), scale_.x(left), baseline(middle, face)}}, face, style);
     return width;
 }
 
 int Painter::count_lines(const std::string& value, const Face& face, int width) {
-    lv_point_t size;
-    lv_text_get_size(&size, value.c_str(), face.font, 0, 0, width, LV_TEXT_FLAG_NONE);
-    return std::max(1, static_cast<int>(size.y / face.font->line_height));
+    return static_cast<int>(face.wrap(value, width, 0).size());
 }
 
 void Painter::paragraph(int x, int middle, int width, int line_height, int max_lines, const std::string& value,
                         const Face& face, const TextStyle& style) {
-    const int lines = std::min(max_lines, count_lines(value, face, width));
-    if (lines <= 0) return;
-    Node node;
-    node.kind = Kind::Label;
-    node.wrap = true;
-    node.line_space = line_height - face.font->line_height;
-    node.align = style.align;
-    node.rect = {x, label_top(middle, face), width, (lines - 1) * line_height + face.font->line_height};
-    node.opacity = dim(style.opacity);
-    node.text = value;
-    node.font = face.font;
-    node.color = style.color;
-    place(std::move(node));
+    if (max_lines <= 0) return;
+    std::vector<TextLine> lines;
+    for (std::string& line : face.wrap(value, width, max_lines)) {
+        const int free = width - face.width(line);
+        const int left = x + (style.align == Align::Center ? free / 2 : style.align == Align::Right ? free : 0);
+        lines.push_back({std::move(line), scale_.x(left), baseline(middle, face)});
+        middle += line_height;
+    }
+    place_text(std::move(lines), face, style);
 }
 
-void Painter::icon(int x, int y, const lv_image_dsc_t& image, theme::Color color, std::uint8_t opacity) {
+const lv_image_dsc_t& Painter::icon_image(const icon_t& icon, int size) {
+    const auto [entry, added] = icons_.try_emplace({icon.mask, size});
+    if (added) entry->second = draw_icon(icon, size);
+    return entry->second.image;
+}
+
+void Painter::icon(int x, int y, const icon_t& icon, theme::Color color, std::uint8_t opacity) {
     Node node;
     node.kind = Kind::Image;
-    node.rect = {x, y, static_cast<int>(image.header.w), static_cast<int>(image.header.h)};
+    node.rect = scale_.pixels({x, y, icon.size, icon.size});
     node.opacity = dim(opacity);
-    node.image = &image;
+    node.image = &icon_image(icon, node.rect.w);
     node.color = color;
     node.tinted = true;
     place(std::move(node));
 }
 
-void Painter::picture(int x, int y, const lv_image_dsc_t& image, std::uint8_t opacity, int from_row) {
-    const int height = static_cast<int>(image.header.h);
+void Painter::picture(const Rect& area, const lv_image_dsc_t& image, std::uint8_t opacity, int from_row) {
+    const int width = static_cast<int>(image.header.w), height = static_cast<int>(image.header.h);
     const int first = std::clamp(from_row, 0, height);
     if (first == height) return;
+    const Rect room = scale_.pixels(area);
     Node node;
     node.kind = Kind::Image;
-    node.rect = {x, y + first, static_cast<int>(image.header.w), height - first};
+    node.rect = {room.x + (room.w - width) / 2, room.y + (room.h - height) / 2 + first, width, height - first};
     node.opacity = dim(opacity);
     node.image = &image;
     node.from_row = first;
     place(std::move(node));
 }
 
-void Painter::line(std::vector<lv_point_precise_t> points, theme::Color color, int width) {
+void Painter::line(const std::vector<Point>& points, theme::Color color, int width) {
     if (points.size() < 2) return;
     Node node;
     node.kind = Kind::Line;
-    node.points = std::move(points);
+    for (const Point& point : points) {
+        node.points.push_back({static_cast<lv_value_precise_t>(std::lround(scale_.x(point.x))),
+                               static_cast<lv_value_precise_t>(std::lround(scale_.y(point.y)))});
+    }
     node.color = color;
-    node.line_width = width;
+    node.line_width = scale_.length(width);
     place(std::move(node));
 }
 

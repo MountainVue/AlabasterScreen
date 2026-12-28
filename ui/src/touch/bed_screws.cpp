@@ -44,7 +44,7 @@ void Screen::screw_plate(const Rect& r, const std::vector<BedScrew>& screws,
             const int center = box.x + box.w / 2;
             const int room = box.w - 12;
             const auto centered = [&](const std::string& text, std::initializer_list<const Face*> faces,
-                                      const lv_image_dsc_t* icon, Color color, std::uint8_t strength) {
+                                      const icon_t* icon, Color color, std::uint8_t strength) {
                 const int beside = icon ? kIcon + 7 : 0;
                 const Face* face = *std::find_if(faces.begin(), faces.end() - 1, [&](const Face* f) {
                     return f->width(text) + beside <= room;

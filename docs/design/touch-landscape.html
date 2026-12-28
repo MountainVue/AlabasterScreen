@@ -534,7 +534,8 @@ function draw(){
  const old=dev.querySelector('[data-keep]');if(old)scrolled.at=old.scrollTop
  const cur=S.scr==='file'&&S.recent?'home':S.scr==='pad'?(S.material?'more':parent[S.past.at(-1)]||S.past.at(-1)||'heat'):parent[S.scr]||S.scr,fault=S.scr==='fault'||S.down
  const chip=S.lost?['var(--ito-orange)',S.scr==='connecting'?'Connecting to Moonraker':'Moonraker is restarting']:S.cal==='paper'?['var(--ito-orange)','Calibrating Z offset']:S.cal==='screws'?['var(--ito-orange)','Adjusting bed screws']:S.cal==='shaking'?['var(--ito-orange)','Measuring vibrations']:fault?['var(--ito-vermillion)','Klipper has shut down']:S.job==='printing'?['var(--ito-sky-blue)',S.scr==='home'?'Printing':`Printing ${pct}%, 1h 42m left`]:S.job==='paused'?['var(--ito-orange)','Paused']:['var(--ito-bluish-green)','Ready']
- dev.style.width=dims[dim][0]+'px';dev.style.height=dims[dim][1]+'px'
+ const [wide,high]=dims[dim],unit=Math.min(wide/800,high/480)
+ dev.style.zoom=unit;dev.style.width=wide/unit+'px';dev.style.height=high/unit+'px'
  dev.innerHTML=`<div class="rail"><nav>${tabs().map(t=>`<button data-go="${t[0]}" aria-current="${cur===t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</nav></div>
  <div class="head"><b>FrankenForge</b><span class="chip" style="--c:${chip[0]}"><i></i>${chip[1]}</span>${newer()}<time ${S.newer?'style="margin-left:0"':''}>14:50</time><button class="stop" data-over="stop" ${S.lost?'disabled style="opacity:.5"':''}>${I('emergency')}STOP</button></div>${S.scr==='meshFull'?meshFull():S.scr==='graphFull'?graphFull():S.scr==='clock'?clock():S.scr==='build'?build():screens[S.scr]()}${S.notice?`<div class="notice"><span class="warn" style="display:flex">${I('warning')}</span>${S.notice}</div>`:''}${S.overlay?`<div class="scrim"><div class="card dlg" role="dialog">${overlays[S.overlay]()}</div></div>`:''}`
  sizes.innerHTML=dims.map((d,i)=>`<button data-dim="${i}" aria-pressed="${i===dim}">${d[0]}×${d[1]}</button>`).join('')

@@ -4,6 +4,7 @@
 #include <lvgl.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -23,11 +24,11 @@ constexpr int kHeight = 480;
 /** The profile on a display in memory, with a finger. */
 class Screen {
 public:
-    Screen() {
+    explicit Screen(int width = kWidth, int height = kHeight) {
         if (!lv_is_initialized()) lv_init();
         lv_tick_set_cb([] { return now_; });
-        buffer_.resize(kWidth * kHeight * 4);
-        display_ = lv_display_create(kWidth, kHeight);
+        buffer_.resize(static_cast<std::size_t>(width) * height * 4);
+        display_ = lv_display_create(width, height);
         lv_display_set_color_format(display_, LV_COLOR_FORMAT_XRGB8888);
         lv_display_set_buffers(display_, buffer_.data(), nullptr, static_cast<std::uint32_t>(buffer_.size()),
                                LV_DISPLAY_RENDER_MODE_DIRECT);
@@ -42,7 +43,7 @@ public:
             data->point = self->point_;
             data->state = self->down_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
         });
-        profile_ = choose_profile({kWidth, kHeight}, "auto").profile->create();
+        profile_ = choose_profile({width, height}, "auto").profile->create();
         profile_->attach(lv_display_get_screen_active(display_), strings_,
                          [this](Action action, int argument) { taps.emplace_back(action, argument); });
 
@@ -138,6 +139,62 @@ TEST_CASE("a tap survives readings that change under the finger") {
     screen.show();
     screen.release();
     CHECK(screen.taps == Taps{{Action::Pause, 0}});
+}
+
+namespace {
+
+/** The mean brightness of each square of `side` pixels. */
+std::vector<double> squares(const std::vector<std::uint8_t>& pixels, int width, int height, int side) {
+    const int columns = width / side;
+    std::vector<double> sums(static_cast<std::size_t>(columns) * (height / side));
+    for (int y = 0; y < height / side * side; ++y) {
+        for (int x = 0; x < columns * side; ++x) {
+            const std::uint8_t* p = &pixels[(static_cast<std::size_t>(y) * width + x) * 4];
+            sums[static_cast<std::size_t>(y / side) * columns + x / side] += (p[0] + p[1] + p[2]) / 3.0 / (side * side);
+        }
+    }
+    return sums;
+}
+
+} // namespace
+
+TEST_CASE("screens of the same proportions show the same picture") {
+    struct Size {
+        int width, height, times;
+    };
+    for (const Size size : {Size{800, 480, 2}, Size{800, 480, 3}, Size{1024, 600, 2}, Size{1024, 768, 2}}) {
+        for (const Page page : {Page::Home, Page::Heat, Page::Move, Page::Files, Page::Settings, Page::System, Page::Clock}) {
+            CAPTURE(size.width);
+            CAPTURE(size.times);
+            CAPTURE(static_cast<int>(page));
+            const auto draw = [&](int times) {
+                Screen screen(size.width * times, size.height * times);
+                screen.view.page = page;
+                screen.view.printer_name = "A printer with a name that is much too long for the header of any screen";
+                screen.view.clock = "14:50";
+                screen.state.filename = "a file with a name that is much too long for the card that it is shown on.gcode";
+                return squares(screen.pixels(), size.width * times, size.height * times, 8 * times);
+            };
+            const std::vector<double> once = draw(1), larger = draw(size.times);
+            REQUIRE(once.size() == larger.size());
+            double most = 0;
+            for (std::size_t i = 0; i < once.size(); ++i) most = std::max(most, std::abs(once[i] - larger[i]));
+            CHECK(most < 40);
+        }
+    }
+}
+
+TEST_CASE("a tap lands on the same button at every scale") {
+    for (const double times : {1.0, 1.28, 2.0, 2.25}) {
+        CAPTURE(times);
+        Screen screen(static_cast<int>(kWidth * times), static_cast<int>(kHeight * times));
+        const auto tap = [&](lv_point_t at) { screen.tap(static_cast<int>(at.x * times), static_cast<int>(at.y * times)); };
+        screen.show();
+        tap(kPauseButton);
+        tap(kCancelButton);
+        tap(kStopButton);
+        CHECK(screen.taps == Taps{{Action::Pause, 0}, {Action::Cancel, 0}, {Action::EmergencyStop, 0}});
+    }
 }
 
 TEST_CASE("a button that changed meaning under the finger does nothing") {
@@ -705,6 +762,8 @@ TEST_CASE("the startup logo builds, moves left, reveals the name and yields to H
     const auto name = screen.pixels();
     CHECK_FALSE(yellow(name, 400));
     CHECK(yellow(name, 175));
+    // The name ends at 709, and its last letter a little before that.
+    for (int y = 200; y < 280; ++y) CHECK(name[static_cast<std::size_t>(y * kWidth + 708) * 4] < 40);
     screen.advance(300);
     CHECK(screen.pixels() == name);
     screen.advance(240);

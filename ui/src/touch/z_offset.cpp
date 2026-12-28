@@ -94,7 +94,7 @@ void Screen::paper_test(const Rect& area) {
     const auto move = [&](int y, int h, bool closer) {
         const std::string length = short_number(std::abs(paper_distance(s_, step, closer)));
         // On a printer whose bed moves, "closer" is the bed coming up.
-        const lv_image_dsc_t& icon = closer != view_.invert_z ? icon_down_24 : icon_up_24;
+        const icon_t& icon = closer != view_.invert_z ? icon_down_24 : icon_up_24;
         button({left.right() + kGap, y, kSide, h}, {format(t_(closer ? Text::PaperCloser : Text::PaperAway), {{"length", length}}),
                                                   {Action::MovePaperTest, closer}, &icon, ButtonKind::Neutral, usable});
     };

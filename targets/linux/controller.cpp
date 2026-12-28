@@ -951,7 +951,7 @@ void Controller::update_file_pictures() {
         ui::Thumbnail& picture = (for_card_ ? card_pictures_ : row_pictures_)[file_picture_key_];
         if (const auto png = file_picture_download_.get()) {
             picture = ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(png->data()), png->size());
-            if (!for_card_) picture = picture.scaled(ui::kRowPictureSize, ui::kRowPictureSize);
+            if (!for_card_) picture = picture.scaled(profile_.row_picture_size(), profile_.row_picture_size());
         }
         dirty_ = true;
     }

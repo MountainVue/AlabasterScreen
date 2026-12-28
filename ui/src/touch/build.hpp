@@ -8,6 +8,6 @@
 namespace alabaster_screen::ui {
 
 /** The whole screen while the next version compiles. */
-void draw_build(Painter& painter, const Strings& strings, const BuildLog& log, int width, int height);
+void draw_build(Painter& painter, const Strings& strings, const BuildLog& log);
 
 } // namespace alabaster_screen::ui

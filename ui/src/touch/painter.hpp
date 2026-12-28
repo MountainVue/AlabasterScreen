@@ -1,5 +1,7 @@
 #pragma once
 
+#include "touch/raster.hpp"
+#include "touch/scale.hpp"
 #include "touch/theme.hpp"
 
 #include "alabaster_screen/ui/profile.hpp"
@@ -11,30 +13,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace alabaster_screen::ui {
 
-struct Rect {
-    int x = 0;
-    int y = 0;
-    int w = 0;
-    int h = 0;
-
-    int right() const { return x + w; }
-    int bottom() const { return y + h; }
-    bool operator==(const Rect& o) const { return x == o.x && y == o.y && w == o.w && h == o.h; }
-};
-
-/** A font and its CSS size, which is what places its baseline. */
-struct Face {
-    const lv_font_t* font;
-    int px;
-
-    int width(const std::string& text) const;
-};
-
 enum class Align { Left, Center, Right };
+
+/** Of the display that `object` is on. */
+Scale scale_of(lv_obj_t* object);
 
 /**
  * Draws a screen top to bottom, like the mockup, onto widgets that stay alive
@@ -45,7 +32,8 @@ enum class Align { Left, Center, Right };
  * A tap counts only when the finger lifts from the element it first touched:
  * dragging off a button, or onto one, does nothing.
  *
- * Coordinates are absolute. Text is placed by the vertical middle of its line,
+ * Coordinates are absolute and in layout units, and this is the only place that
+ * turns them into pixels. Text is placed by the vertical middle of its line,
  * as CSS centres it.
  */
 class Painter {
@@ -57,6 +45,8 @@ public:
     Painter& operator=(const Painter&) = delete;
 
     void begin(lv_obj_t* screen);
+    /** Of the screen that `begin` was given. */
+    const Scale& scale() const { return scale_; }
     void end();
 
     struct BoxStyle {
@@ -89,12 +79,19 @@ public:
                    const Face& face, const TextStyle& style);
     static int count_lines(const std::string& value, const Face& face, int width);
 
-    /** An alpha mask drawn in `color`. */
-    void icon(int x, int y, const lv_image_dsc_t& image, theme::Color color, std::uint8_t opacity = LV_OPA_COVER);
-    /** A picture in its own colours, showing only the rows from `from_row` down. */
-    void picture(int x, int y, const lv_image_dsc_t& image, std::uint8_t opacity = LV_OPA_COVER, int from_row = 0);
+    void icon(int x, int y, const icon_t& icon, theme::Color color, std::uint8_t opacity = LV_OPA_COVER);
+    /**
+     * A picture in its own colours in the middle of `area`, showing only the
+     * rows from `from_row` down. It is drawn pixel for pixel, so it has to be
+     * made for the scale.
+     */
+    void picture(const Rect& area, const lv_image_dsc_t& image, std::uint8_t opacity = LV_OPA_COVER, int from_row = 0);
 
-    void line(std::vector<lv_point_precise_t> points, theme::Color color, int width);
+    struct Point {
+        double x;
+        double y;
+    };
+    void line(const std::vector<Point>& points, theme::Color color, int width);
 
     /**
      * What is drawn until `end_scroll` scrolls inside `area`, by finger. It
@@ -118,16 +115,14 @@ private:
     struct Node {
         Kind kind = Kind::Box;
         lv_obj_t* parent = nullptr; // null: the screen itself
-        Rect rect;
+        Rect rect; // this and all below are in pixels
         std::uint8_t opacity = LV_OPA_COVER;
         BoxStyle box;
         std::optional<Command> command;
-        std::string text;
-        const lv_font_t* font = nullptr;
+        std::string key;
+        std::vector<TextLine> lines;
+        Face face{};
         theme::Color color = 0;
-        Align align = Align::Left;
-        bool wrap = false;
-        int line_space = 0;
         const lv_image_dsc_t* image = nullptr;
         bool tinted = false;
         int from_row = 0;
@@ -140,13 +135,17 @@ private:
     struct Slot {
         Node node;
         lv_obj_t* object = nullptr;
+        Mask text;
     };
 
     void begin_scroll(const Rect& area, const std::string& key, bool log);
     void place(Node node);
+    void place_text(std::vector<TextLine> lines, const Face& face, const TextStyle& style);
+    int baseline(double middle, const Face& face) const;
+    const lv_image_dsc_t& icon_image(const icon_t& icon, int size);
     void drop_from(std::size_t index);
     lv_obj_t* create(const Node& node);
-    static void apply(lv_obj_t* object, const Node& node);
+    void apply(Slot& slot);
     std::uint8_t dim(std::uint8_t opacity) const { return dimmed_ ? opacity / 2 : opacity; }
     void listen(Slot& slot);
     static void on_touch(lv_event_t* event);
@@ -157,6 +156,8 @@ private:
     /** What the finger touched first, until it lifts. */
     const lv_obj_t* held_ = nullptr;
     Rect scroll_area_;
+    Scale scale_;
+    std::map<std::pair<const std::uint8_t*, int>, Mask> icons_;
     /** How far each area was scrolled when it was last taken down, by its key. */
     std::map<std::string, int> scrolled_;
     std::string scroll_key_;

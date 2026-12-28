@@ -134,8 +134,6 @@ struct ScreenView {
     std::string notice;
 };
 
-constexpr int kRowPictureSize = 64;
-
 /** Changes with the file, so a new version never shows an old picture. */
 std::string row_picture_key(const GcodeFile& file);
 std::string card_picture_key(const GcodeFile& file);
@@ -164,6 +162,8 @@ public:
     virtual void show(const ScreenView& view) = 0;
     /** The room for a camera's picture. A picture that fits it is drawn as it is. */
     virtual DisplayInfo camera_size() const { return {}; }
+    /** The side of the square that a picture in `ScreenView::row_pictures` has to fit. */
+    virtual int row_picture_size() const { return 64; }
     /** Shows the next version being compiled, in place of everything else. */
     virtual void show_build(const BuildLog& log) = 0;
 };

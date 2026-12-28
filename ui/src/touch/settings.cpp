@@ -148,7 +148,7 @@ void Screen::settings() {
     choice(Text::GraphMinutes, minutes, place(kGraphMinutes, view_.graph.minutes), Action::ChooseGraphMinutes);
     divider();
     choice(Text::GraphMaximum, maximums, place(kGraphMaximums, view_.graph.maximum), Action::ChooseGraphMaximum);
-    const auto line = [&](const lv_image_dsc_t& icon, Color color, const std::string& name, bool on, Command command) {
+    const auto line = [&](const icon_t& icon, Color color, const std::string& name, bool on, Command command) {
         divider();
         const Rect r = row(kSwitchRow, command);
         const int middle = r.y + r.h / 2;

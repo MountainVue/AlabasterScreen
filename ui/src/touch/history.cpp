@@ -72,7 +72,7 @@ void Screen::history() {
 }
 
 void Screen::past_print_row(const Rect& r, const PastPrint& print) {
-    row_picture({r.x + kInset, r.y + 10, kRowPictureSize, kRowPictureSize}, print.file());
+    row_picture({r.x + kInset, r.y + 10, kRowPicture, kRowPicture}, print.file());
     const Outcome result = outcome(print);
     const std::string when = started_at(print);
     const int side = std::max(kIcon + 6 + kTitle.width(result.label), kBody.width(when));
@@ -111,7 +111,7 @@ void Screen::past_print() {
     p_.paragraph(x, right.y + 28, room, 30, lines, name, kHeading, {});
 
     int middle = right.y + 66 + (lines - 1) * 30;
-    const auto fact = [&](Text label, const std::string& value, Color color, const lv_image_dsc_t* icon) {
+    const auto fact = [&](Text label, const std::string& value, Color color, const icon_t* icon) {
         if (value.empty()) return;
         const int width = p_.text(x + room, middle, value, kTitle, {color, LV_OPA_COVER, Align::Right, room - 110});
         if (icon) p_.icon(x + room - width - 6 - kIcon, middle - 12, *icon, color);

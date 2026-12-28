@@ -84,7 +84,7 @@ void Screen::move() {
     };
 
     const double step = kJogSteps[view_.choices.jog_step];
-    const auto jog = [&](const Rect& r, Axis axis, bool forward, const lv_image_dsc_t& icon) {
+    const auto jog = [&](const Rect& r, Axis axis, bool forward, const icon_t& icon) {
         const std::string label = std::string(1, "XYZ"[static_cast<int>(axis)]) + (forward ? "+" : "-");
         const bool enabled = live_ && !moving() && can_jog(s_, axis) && jog_distance(s_, axis, step, forward) != 0;
         stacked_button(r, {label, {Action::Jog, 2 * static_cast<int>(axis) + forward}, &icon, ButtonKind::Neutral, enabled,
@@ -263,7 +263,7 @@ void Screen::tune() {
     struct Row {
         Dial dial;
         Text label;
-        const lv_image_dsc_t& icon;
+        const icon_t& icon;
     };
     std::vector<Row> shown{{Dial::Speed, Text::Speed, icon_speed_24}, {Dial::Flow, Text::Flow, icon_spool_24}};
     if (s_.fan_speed) shown.push_back({Dial::PartFan, Text::PartFan, icon_fan_24});
@@ -332,7 +332,7 @@ bool Screen::lights_up(const Output& output) {
     return false;
 }
 
-const lv_image_dsc_t* Screen::output_icon(const Output& output, bool on) {
+const icon_t* Screen::output_icon(const Output& output, bool on) {
     if (lights_up(output)) return on ? &icon_bulb_on_24 : &icon_bulb_24;
     const bool pin = output.kind == OutputKind::Switch || output.kind == OutputKind::Dimmer;
     return pin ? &icon_bolt_24 : &icon_fan_24;
@@ -350,7 +350,7 @@ void Screen::output(const Rect& r, std::size_t place) {
     const int middle = r.y + r.h / 2;
     const bool on = value > 0;
     const bool toggles = output.kind == OutputKind::Switch || output.kind == OutputKind::Light;
-    const lv_image_dsc_t& icon = *output_icon(output, on);
+    const icon_t& icon = *output_icon(output, on);
     const std::string name = output.kind == OutputKind::PartFan ? t_(Text::PartFan) : output.name;
 
     if (toggles) {

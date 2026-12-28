@@ -58,7 +58,10 @@ struct MeshPicture {
     std::vector<MeshLabel> labels;
 };
 
-/** Seen from above the front right corner, as Alabaster's 3D view is before it is turned. Leaves `image` empty. */
-MeshPicture draw_mesh(const MeshSurface& surface, int width, int height);
+/**
+ * Seen from above the front right corner, as Alabaster's 3D view is before it is turned. Leaves `image` empty.
+ * The size and the labels are in layout units, and the picture has `factor` pixels for each.
+ */
+MeshPicture draw_mesh(const MeshSurface& surface, int width, int height, double factor);
 
 } // namespace alabaster_screen::ui

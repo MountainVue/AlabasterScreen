@@ -15,8 +15,7 @@ void Screen::camera() {
     const Rect area = subpage(t_(Text::Camera));
     card(area);
     if (const lv_image_dsc_t* picture = pictures_.camera()) {
-        return p_.picture(area.x + (area.w - static_cast<int>(picture->header.w)) / 2,
-                          area.y + (area.h - static_cast<int>(picture->header.h)) / 2, *picture);
+        return p_.picture(area, *picture);
     }
     message(area, t_(view_.camera && view_.camera->failed ? Text::CameraUnavailable : Text::LoadingCamera));
 }

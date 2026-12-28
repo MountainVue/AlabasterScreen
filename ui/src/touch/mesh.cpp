@@ -90,8 +90,10 @@ private:
 /** Pixels with a depth each, so what is nearer covers what is behind it whatever the order. */
 class Canvas {
 public:
-    Canvas(int width, int height, Color background)
-        : width_(width * kOversampling), height_(height * kOversampling),
+    Canvas(int width, int height, double factor, Color background)
+        : enlargement_(factor * kOversampling), line_width_(std::max(1, static_cast<int>(std::lround(enlargement_)))),
+          width_(static_cast<int>(std::lround(width * factor)) * kOversampling),
+          height_(static_cast<int>(std::lround(height * factor)) * kOversampling),
           colors_(static_cast<std::size_t>(width_) * height_, background),
           depths_(colors_.size(), -std::numeric_limits<float>::max()) {}
 
@@ -125,7 +127,7 @@ public:
         }
     }
 
-    /** One pixel wide. */
+    /** One unit wide. */
     void line(Point a, Point b, Color color, double opacity, double lift = 0) {
         enlarge(a);
         enlarge(b);
@@ -140,8 +142,8 @@ public:
             const double t = std::clamp((along + 0.5 - from) / length, 0.0, 1.0);
             const double across = steep ? a.x + (b.x - a.x) * t : a.y + (b.y - a.y) * t;
             const auto depth = static_cast<float>(a.depth + (b.depth - a.depth) * t + lift);
-            const int start = static_cast<int>(std::lround(across - kOversampling / 2.0));
-            for (int side = start; side < start + kOversampling; ++side) {
+            const int start = static_cast<int>(std::lround(across - line_width_ / 2.0));
+            for (int side = start; side < start + line_width_; ++side) {
                 const int x = steep ? side : along, y = steep ? along : side;
                 if (x < 0 || y < 0 || x >= width_ || y >= height_) continue;
                 const std::size_t i = index(x, y);
@@ -172,11 +174,13 @@ public:
 
 private:
     std::size_t index(int x, int y) const { return static_cast<std::size_t>(y) * width_ + x; }
-    static void enlarge(Point& p) {
-        p.x *= kOversampling;
-        p.y *= kOversampling;
+    void enlarge(Point& p) const {
+        p.x *= enlargement_;
+        p.y *= enlargement_;
     }
 
+    double enlargement_;
+    int line_width_;
     int width_;
     int height_;
     std::vector<Color> colors_;
@@ -241,7 +245,7 @@ std::optional<MeshSurface> mesh_surface(const PrinterState& state) {
     return MeshSurface{heights, area, bed, full_color_height(mesh.points)};
 }
 
-MeshPicture draw_mesh(const MeshSurface& surface, int width, int height) {
+MeshPicture draw_mesh(const MeshSurface& surface, int width, int height, double factor) {
     const auto& heights = surface.heights;
     const MeshArea& area = surface.area;
     const MeshArea& bed = surface.bed;
@@ -252,7 +256,7 @@ MeshPicture draw_mesh(const MeshSurface& surface, int width, int height) {
     }
     const double top = std::max(kHeightAxis, std::ceil(reach * 10) / 10);
     const Camera camera(bed, top, {52, 14, width - 104, height - 44});
-    Canvas canvas(width, height, kSurfaceRaised);
+    Canvas canvas(width, height, factor, kSurfaceRaised);
 
     std::array<Color, 256> ramp{};
     for (std::size_t i = 0; i < ramp.size(); ++i) {

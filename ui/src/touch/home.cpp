@@ -10,24 +10,25 @@ std::string Screen::percent() const { return std::to_string(static_cast<int>(std
 
 int Screen::extra_picture_width(int height, int mockup_height) { return std::max(0, height - mockup_height) / 2; }
 
+void Screen::print_placeholder(const Rect& area) {
+    const int size = icon_print_96.size;
+    p_.icon(area.x + (area.w - size) / 2, area.y + (area.h - size) / 2, icon_print_96, kWhite, kSubtleBorder);
+}
+
 void Screen::picture(const Rect& area, std::optional<double> printed) {
     const Picture* picture = pictures_.card(area.w, area.h);
     if (picture == nullptr) {
-        const int size = static_cast<int>(icon_print_96.header.w);
-        p_.icon(area.x + (area.w - size) / 2, area.y + (area.h - size) / 2, icon_print_96, kWhite, kSubtleBorder);
-        return;
+        return print_placeholder(area);
     }
-    const int x = area.x + (area.w - picture->color.width()) / 2;
-    const int y = area.y + (area.h - picture->color.height()) / 2;
     if (!printed) {
-        p_.picture(x, y, picture->color_image);
+        p_.picture(area, picture->color_image);
         return;
     }
     // The model fills from the bed up, as it does on the printer.
     const int top = picture->color.content_top();
     const int bottom = picture->color.content_bottom();
-    p_.picture(x, y, picture->grey_image, opacity(20));
-    p_.picture(x, y, picture->color_image, LV_OPA_COVER, round(bottom - (bottom - top) * *printed));
+    p_.picture(area, picture->grey_image, opacity(20));
+    p_.picture(area, picture->color_image, LV_OPA_COVER, round(bottom - (bottom - top) * *printed));
 }
 
 void Screen::job() {
@@ -205,16 +206,10 @@ void Screen::recent_files(const Rect& area, const std::vector<GcodeFile>& files)
         const Rect& r = cards[i];
         card(r, Command{Action::OpenRecentFile, static_cast<int>(i)});
         const Rect frame{r.x + kPadding, r.y + 10, room, name_y - 16 - (r.y + 10)};
-        const auto centred = [&](const lv_image_dsc_t& image) {
-            return std::pair{frame.x + (frame.w - static_cast<int>(image.header.w)) / 2,
-                             frame.y + (frame.h - static_cast<int>(image.header.h)) / 2};
-        };
         if (const lv_image_dsc_t* image = pictures_.file(files[i], frame.w, frame.h)) {
-            const auto [x, y] = centred(*image);
-            p_.picture(x, y, *image);
+            p_.picture(frame, *image);
         } else {
-            const auto [x, y] = centred(icon_print_96);
-            p_.icon(x, y, icon_print_96, kWhite, kSubtleBorder);
+            print_placeholder(frame);
         }
         p_.paragraph(frame.x, name_y, room, kNameLine, lines, display_name(files[i].path), kControl, {});
         const FileMetadata& data = files[i].metadata;
@@ -307,7 +302,7 @@ std::string Screen::label(const QuickControl& control) const {
     return {};
 }
 
-const lv_image_dsc_t* Screen::icon(const QuickControl& control) const {
+const icon_t* Screen::icon(const QuickControl& control) const {
     switch (control.kind) {
     case QuickControl::Kind::Files: return &icon_folder_24;
     case QuickControl::Kind::HomeAll: return &icon_home_24;

@@ -14,15 +14,16 @@ namespace alabaster_screen::ui {
  * Landscape colour touchscreens from 800x480 up, in Alabaster's dark theme.
  *
  * docs/design/touch-landscape.html is the specification: at 800x480 this
- * profile reproduces its coordinates. Larger screens keep every size and give
- * the extra room to the cards. Change the mockup first, then this file.
+ * profile reproduces its coordinates. Other screens show the same at another
+ * scale, and give the cards the extra room that other proportions leave. Change
+ * the mockup first, then this file.
  *
  * The pages themselves are drawn by `Screen`, in ui/src/touch.
  */
 class TouchLandscapeProfile final : public Profile {
 public:
-    static constexpr int kMinWidth = 800;
-    static constexpr int kMinHeight = 480;
+    static constexpr int kMinWidth = Scale::kMockupWidth;
+    static constexpr int kMinHeight = Scale::kMockupHeight;
 
     static int fit(const DisplayInfo& display);
     static std::unique_ptr<Profile> create();
@@ -32,6 +33,7 @@ public:
     void show_startup() override;
     void show(const ScreenView& view) override;
     DisplayInfo camera_size() const override;
+    int row_picture_size() const override;
     void show_build(const BuildLog& log) override;
 
 private:
@@ -43,6 +45,9 @@ private:
     const MeshPicture* mesh_picture(const PrinterState& state, int width, int height);
 
     lv_obj_t* startup_ = nullptr;
+    /** What `startup_` draws. */
+    Picture startup_logo_;
+    Mask startup_name_[2];
     lv_obj_t* screen_ = nullptr;
     const Strings* strings_ = nullptr;
     std::unique_ptr<Painter> painter_;

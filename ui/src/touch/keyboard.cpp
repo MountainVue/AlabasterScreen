@@ -68,7 +68,7 @@ void Screen::keyboard(const Typing& typing) {
     const auto key = [&](const Rect& r, char c) {
         button(r, {std::string(1, c), {Action::TypeCharacter, c}, nullptr, ButtonKind::Neutral, true, &kHeading});
     };
-    const auto choose = [&](const Rect& r, const std::string& label, KeySet keys, const lv_image_dsc_t* icon,
+    const auto choose = [&](const Rect& r, const std::string& label, KeySet keys, const icon_t* icon,
                             ButtonKind kind) {
         button(r, {label, {Action::ChooseKeys, static_cast<int>(keys)}, icon, kind});
     };
