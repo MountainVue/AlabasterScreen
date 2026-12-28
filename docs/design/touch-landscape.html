@@ -119,6 +119,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .sig{display:flex;align-items:flex-end;gap:3px;width:24px;height:20px;flex:none}
 .sig i{flex:1;background:var(--text-muted);opacity:.35;border-radius:1px}
 .sig i.on{background:var(--text-primary);opacity:1}
+.steps{display:grid;align-items:center}
+.count{position:absolute;top:8px;right:8px;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:var(--ito-orange);color:var(--ito-black);font-size:16px;font-weight:700;line-height:26px;text-align:center}
+.plate{display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:8px;padding:8px}
+.plate>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--surface-canvas);text-align:center}
+.plate>.here{border:2px solid var(--action-primary);background:var(--surface-soft)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:1230px){.plan{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -176,7 +181,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 <symbol id="i-zMovesNozzle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g> <path d="M5 3h8v5l-4 4-4-4z" /> <path d="M3 20h14" /> <path d="M20 4v10" /> <path d="m17.5 6.5 2.5-2.5 2.5 2.5" /> <path d="m17.5 11.5 2.5 2.5 2.5-2.5" /> </g></symbol>
 </defs></svg>
 <div class="plan">
-<header><h1>AlabasterScreen touch layout</h1><p>The screens as the app draws them. Tap the screen to use it, or jump to a state from the list. Nothing here talks to a printer.</p><p>Everything that opens is built. Dimmed under More and still to be designed: bed screws, input shaper, limits, notices and history.</p></header>
+<header><h1>AlabasterScreen touch layout</h1><p>The screens as the app draws them. Tap the screen to use it, or jump to a state from the list. Nothing here talks to a printer.</p><p>Everything is built except Bed screws, Input shaper, Limits, Notices and History, which are proposals.</p></header>
 <div class="bezel"><div class="dev" id="dev"></div></div>
 <aside><div class="sizes" id="sizes"></div><div class="pick" id="pick"></div></aside>
 </div>
@@ -192,16 +197,30 @@ const fresh=()=>({scr:'home',camera:'on',job:'idle',overlay:null,step:'10',fil:'
  checking:null,installing:'',update:'',restart:'',lowPower:false,cal:null,height:6.4,paper:'1',unsaved:false,
  lang:'English',langOpen:false,menu:false,adding:false,name:'',startup:true,invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
  kb:'abc',line:'',pass:'',wrong:false,net:'Verksted',known:['Verksted','Hytta'],ssid:'',joining:'',scanning:false,wired:false,manager:true,
+ screws:'both',tilt:false,corner:0,right:0,level:false,shaper:{X:['MZV',48.2],Y:['EI',39.6]},axis:'X',hz:'1',found:{},shaking:'',queue:[],sweep:62,chip:true,
+ limit:{velocity:300,accel:10000,corner:5,cruise:50},notices:[...allNotices],read:0,prints:[...allPrints],print:0,
  dev:'',relays:{Printer:'on','Chamber Light':'on','Air Filter':'off','Dry Box':'off'},turning:'',down:false,reach:false,log:[...said],
  presets:{PLA:[210,60],PETG:[240,80],ABS:[250,100]}})
-let S=fresh()
 const pct=47
 const cubeArt=`<svg viewBox="0 0 200 200"><path d="M100 22 172 62 100 102 28 62Z" fill="#8ccbef"/><path d="M28 62 100 102V184L28 144Z" fill="#3d8fbf"/><path d="M172 62 100 102V184L172 144Z" fill="#56b4e9"/><path d="m100 40 18 10-26 14 26 14-18 10-44-24Z" fill="#26688f"/><path d="M46 88l16 9v38l-16-9zM74 104l12 7v38l-12-7z" fill="#26688f"/><path d="m116 116 14-8v44l-14 8zM140 102l14-8v44l-14 8z" fill="#3680aa"/></svg>`
 const ringArt=`<svg viewBox="0 0 200 200"><path d="M30 80v44c0 24 31 42 70 42s70-18 70-42V80z" fill="#3d8fbf"/><ellipse cx="100" cy="80" rx="70" ry="40" fill="#8ccbef"/><ellipse cx="100" cy="80" rx="40" ry="22" fill="#1d4f6d"/></svg>`
 const hookArt=`<svg viewBox="0 0 200 200"><path d="M40 40l40-18 0 96 60 0 0-34 26 0 0 66-126 26z" fill="#56b4e9"/><path d="M40 40l40-18 12 8-40 18zM166 84l10 8v60l-10-2z" fill="#8ccbef"/></svg>`
+/* Screws in the order of printer.cfg, clockwise from the front left, with the turn each needs. The first is what the others are measured against. */
+const corners=[['Front left',null,0],['Front right','Clockwise',75],['Rear right','Counterclockwise',50],['Rear left','Clockwise',2]]
+const seat=[3,2,0,1]
+const shaperTypes=['ZV','MZV','ZVD','EI','2HUMP_EI','3HUMP_EI']
+/* Type, frequency, vibration left in percent, highest advised acceleration. */
+const measured={X:['MZV',56.4,.8,9100],Y:['EI',42.2,1.6,4300]}
+/* Name, unit, step, value in printer.cfg. */
+const limits={velocity:['Velocity','mm/s',10,300],accel:['Acceleration','mm/s\u00b2',500,10000],corner:['Square corner velocity','mm/s',.5,5],cruise:['Minimum cruise ratio','%',5,50]}
+/* Warning or not, who says it, title, text, date, address. */
+const allNotices=[[1,'Klipper','',"Option 'max_accel_to_decel' in section 'printer' is deprecated."],[1,'Moonraker','',"[update_manager client]: Unparsed config option 'info_tags' detected. This may be an option no longer available or could be the result of a module that failed to load."],[0,'Moonraker','Changes to the update manager','Extensions installed from git now need a primary_branch when it is not master. Sections without one keep working, and Moonraker warns about them at startup.','2026-12-19','moonraker.readthedocs.io/en/latest/changelog'],[0,'Klipper','New behaviour for minimum_cruise_ratio','The setting replaces max_accel_to_decel. Printers that set the old one should be updated.','2026-11-30','www.klipper3d.org/Config_Changes.html']]
+/* Name, outcome, time, filament, picture, started, what became of the file. */
+const allPrints=[['Voron_Design_Cube_v7','Finished','3h 9m','42 g ABS',cubeArt,'Today 11:25',1],['Skirt_front_left_x2','Failed','2h 2m','34 of 96 g ABS',hookArt,'Yesterday 18:02',1],['Bearing_spacer_608_x12','Finished','36m','9 g PETG',ringArt,'Yesterday 15:40',1],['Cable_chain_mount_rev3','Cancelled','11m','3 of 18 g ABS',hookArt,'2026-12-24 20:11',1],['Bearing_spacer_608_x4','Finished','14m','3 g PETG',ringArt,'2026-12-23 09:30',0]]
 const files=[['Voron_Design_Cube_v7.gcode','3h 14m','42 g ABS',cubeArt,'Today 11:20'],['Skirt_front_left_x2.gcode','5h 48m','96 g ABS',hookArt,'Yesterday'],['Bearing_spacer_608_x12.gcode','38m','9 g PETG',ringArt,'Yesterday'],['Cable_chain_mount_rev3.gcode','1h 6m','18 g ABS',hookArt,'2026-12-24']]
 const heaters=[['Hotend','nozzleHeat','hot',[28,245]],['Bed','heatingSquare','bed',[26,100]],['Chamber','thermometerHalf','cha',[25,52]]]
 const pi=['Raspberry Pi','processor','pi',[42,42]]
+let S=fresh()
 const spools=[['ABS+ Signal Orange','eSun, ABS, 640 g left','#d55e00'],['Matte Army Green','PanChroma, PLA, 705 g left','#555533'],['Clear','Prusament, PETG, 31 g left','var(--surface-soft)']]
 const macros=['Bed Fans Off','Bed Fans On','Clean Nozzle','Cold Pull','Heat Soak','Level Gantry','Park Front','Park Rear','Preheat Abs','Purge Line','Test Speed']
 const sources=[['AlabasterScreen','v0.1.0-14 to v0.1.0-21',1,'new'],['Alabaster','v0.13.0',1,'ok'],['System packages','New packages: 12',0,'new'],['Moonraker','v0.9.3-120, new changes: 4',0,'new'],['Klipper','v0.13.0-410',0,''],['Mainsail','v2.14.0 to v2.15.0',0,'new'],['KlipperScreen','Has local changes, so it cannot be updated',0,'bad']]
@@ -240,6 +259,9 @@ function graphFull(){return `<div style="position:absolute;inset:0;z-index:1;bac
 const limit=()=>S.heat==='Bed'?120:300
 const paperStep=()=>{const step=+S.paper;return step<=.1?step:Math.max(.1,Math.min(step,Math.floor((S.height-1)*100+1e-6)/100))}
 const free=()=>printing()||S.cal?'disabled':''
+const unsaved=()=>S.unsaved?`<div class="card p fx"><span>Klipper has unsaved results. Saving restarts it and turns the heaters off.</span><button class="b pri sp" style="flex:none" data-cal="save" ${free()}>${I('save')}Save and restart</button></div>`:''
+
+const outcome=o=>`<span class="fx t ${o==='Finished'?'ok':o==='Failed'?'warn':''}" style="gap:6px">${I(o==='Finished'?'check':o==='Failed'?'warning':'close')}${o}</span>`
 
 const screens={
 home(){return printing()?job():idle()},
@@ -289,8 +311,8 @@ file(){const f=files[S.file||0];return `<div class="body" style="grid-template:m
  ${[['Print time',f[1]],['Filament',f[2]],['Temperatures','245° / 100°'],['Layer height','0.2 mm']].map(x=>`<div class="fx"><span class="mut">${x[0]}</span><span class="sp t">${x[1]}</span></div>`).join('')}
  <div class="fx sm" style="margin-top:auto"><span class="ok" style="display:flex">${I('check')}</span>Loaded spool has enough: 640 g of ABS+</div></div>
  <div class="fx" style="grid-column:1/-1"><button class="b" style="flex:1;height:60px" data-go="files">${I('back')}Back</button><button class="b" style="flex:1;height:60px" data-over="remove">${I('trash')}Delete</button><button class="b pri" style="flex:2;height:60px" data-job="printing" ${free()}>${I('play')}Print</button></div></div>`},
-more(){const g=[['Files','folder','files'],['Outputs','fan','outputs'],['Macros','function','macros'],['Bed mesh','mesh','mesh'],['Z offset','probe','zoffset'],['Bed screws','adjust'],['Input shaper','chartBars'],['Console','console','console'],['Power','power','power'],['Network','lan','network'],['Updates','systemUpdate','updates'],['System','machine','system'],['Limits','speed'],['Notices','bell'],['History','history'],['Settings','settings','settings']]
- return `<div class="body" style="grid-template:repeat(4,1fr)/repeat(4,1fr)">${g.map(x=>`<button class="b" style="flex-direction:column;gap:7px;background:var(--surface-raised);border-radius:8px" ${x[2]?`data-go="${x[2]}"`:'disabled'}><span style="display:flex;color:var(--action-primary)">${I(x[1])}</span>${x[0]}</button>`).join('')}</div>`},
+more(){const g=[['Files','folder','files'],['Outputs','fan','outputs'],['Macros','function','macros'],['Bed mesh','mesh','mesh'],['Z offset','probe','zoffset'],['Bed screws','adjust','screws'],['Input shaper','chartBars','shaper'],['Console','console','console'],['Power','power','power'],['Network','lan','network'],['Updates','systemUpdate','updates'],['System','machine','system'],['Limits','speed','limits'],['Notices','bell','notices'],['History','history','prints'],['Settings','settings','settings']]
+ return `<div class="body" style="grid-template:repeat(4,1fr)/repeat(4,1fr)">${g.map(x=>`<button class="b" style="position:relative;flex-direction:column;gap:7px;background:var(--surface-raised);border-radius:8px" ${x[2]?`data-go="${x[2]}"`:'disabled'}><span style="display:flex;color:var(--action-primary)">${I(x[1])}</span>${x[0]}${x[0]==='Notices'&&S.notices.length?`<span class="count" ${S.notices.some(n=>n[0])?'':'style="background:var(--action-primary)"'}>${S.notices.length}</span>`:''}</button>`).join('')}</div>`},
 outputs(){const sl=(n,k,ic)=>`<div class="row" style="min-height:84px">${I(ic)}<span class="t" style="width:130px">${n}</span><button class="b" style="width:60px" data-adj="${k}" data-by="-10" aria-label="Less">${I('minus')}</button><div class="bar" style="flex:1"><i style="width:${S[k]}%"></i></div><button class="b" style="width:60px" data-adj="${k}" data-by="10" aria-label="More">${I('add')}</button><span class="val" style="width:64px;text-align:right">${S[k]}%</span></div>`
  const tg=(n,ic,on)=>`<div class="row">${I(ic)}<span class="t">${n}</span><button class="tog sp" role="switch" aria-label="${n}" aria-checked="${on}"></button></div>`
  return sub('Outputs',`<div class="card" style="overflow:auto">${sl('Part fan','fan','fan')}${tg('Interior Lights','bulbOn',true)}${tg('Nozzle Light','bulb',false)}${tg('Sequins','bulbOn',true)}${sl('Beeper','beep','bolt')}<div class="row">${I('fan')}<span class="t">Hotend Fan</span><span class="sp mut">Automatic</span></div></div>`)},
@@ -315,9 +337,59 @@ zoffset(){
   <div class="fx" style="grid-column:1/-1"><span class="mut" style="width:88px">Step, mm</span><div style="flex:1">${seg('paper',['0.01','0.05','0.1','1','5'])}</div></div>
   <div class="fx" style="grid-column:1/-1"><button class="b" style="flex:1;height:60px" data-cal="cancel">Cancel</button><button class="b pri" style="flex:2;height:60px" data-cal="accept">${I('check')}Accept</button></div></div>`)}
  const steps=['Clean the nozzle and take everything off the bed.','Press Start. The printer homes if it needs to and moves over the bed.',S.invert?'Raise the bed until a sheet of paper just drags, then accept.':'Lower the nozzle until a sheet of paper just drags, then accept.']
- return sub('Z offset',`<div style="display:grid;grid-template-rows:minmax(0,1fr) ${S.unsaved?'84px':''} 60px;gap:10px">${S.cal?'<div class="card mut" style="display:grid;place-items:center">Homing and finding the bed</div>':`<div class="card p" style="display:grid;align-items:center">${steps.map((t,i)=>`<div class="fx" style="gap:20px"><span class="val bed">${i+1}</span><span class="t">${t}</span></div>`).join('')}</div>`}
- ${S.unsaved?`<div class="card p fx"><span>Klipper has unsaved results. Saving restarts it and turns the heaters off.</span><button class="b pri sp" style="flex:none" data-cal="save" ${free()}>${I('save')}Save and restart</button></div>`:''}
+ return sub('Z offset',`<div style="display:grid;grid-template-rows:minmax(0,1fr) ${S.unsaved?'84px':''} 60px;gap:10px">${S.cal==='finding'?'<div class="card mut" style="display:grid;place-items:center">Homing and finding the bed</div>':`<div class="card p" style="display:grid;align-items:center">${steps.map((t,i)=>`<div class="fx" style="gap:20px"><span class="val bed">${i+1}</span><span class="t">${t}</span></div>`).join('')}</div>`}
+ ${unsaved()}
  <button class="b ${S.unsaved?'':'pri'}" data-cal="start" ${free()}>${I('play')}Start</button></div>`)},
+screws(){
+ if(S.screws==='paper'||S.cal==='screws')return screens.screwsPaper()
+ const turn=m=>[m>=60?`${Math.floor(m/60)} turn${m>=120?'s':''}`:'',m%60?`${m%60} min`:''].filter(Boolean).join(' ')
+ const cell=([n,way,m],i)=>{const level=S.tilt&&i&&m<6
+  return `<div><span class="t">${n}</span>${!S.tilt?'<span class="val mut">-</span>':!i?'<span class="val">Reference</span>':level?`<span class="val ok fx">${I('check')}Level</span>`:`<span class="val">${turn(m)}</span><span class="t bed">${way}</span>`}</div>`}
+ return sub('Bed screws',`<div style="display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 230px;gap:10px">${S.cal==='probing'?'<div class="card mut" style="display:grid;place-items:center">Homing and measuring at each screw</div>':`<div class="card plate">${seat.map(i=>cell(corners[i],i)).join('')}</div>`}
+ <div style="display:grid;grid-template-rows:minmax(0,1fr) ${S.screws==='both'?'56px':''} 56px;gap:10px"><div class="card p" style="display:flex;flex-direction:column;justify-content:center;gap:14px">${S.tilt?'<div class="t">15 min is a quarter turn.</div><div>Measure again after turning the screws.</div>':'<div>The probe measures the bed at each screw, and shows how far to turn it.</div>'}</div>
+ ${S.screws==='both'?`<button class="b" data-go="screwsPaper" ${free()}>Use paper</button>`:''}<button class="b pri" data-tilt="1" ${free()}>${S.tilt?'Measure again':'Measure'}</button></div></div>`)},
+screwsPaper(){
+ const back=S.screws==='paper'?'more':'screws',n=corners.length
+ if(S.cal!=='screws'){
+  const steps=['Clean the nozzle and take everything off the bed.','Press Start. The printer homes if it needs to and lowers the nozzle at each screw.','Turn the screw until a sheet of paper just drags.']
+  return sub('Bed screws',`<div style="display:grid;grid-template-rows:${S.level?'56px':''} minmax(0,1fr) 60px;gap:10px">${S.level?`<div class="card fx t" style="padding:0 14px"><span class="ok" style="display:flex">${I('check')}</span>Every screw is accepted</div>`:''}<div class="card p steps">${steps.map((t,i)=>`<div class="fx" style="gap:20px"><span class="val bed">${i+1}</span><span class="t">${t}</span></div>`).join('')}</div><button class="b pri" data-screw="start" ${free()}>${I('play')}Start</button></div>`,back)}
+ const done=i=>Array.from({length:S.right},(_,k)=>(S.corner-1-k+n)%n).includes(i)
+ return sub('Bed screws',`<div style="display:grid;grid-template:minmax(0,1fr) 60px/minmax(0,1fr) 270px;gap:10px"><div class="card plate">${seat.map(i=>`<div class="${i===S.corner?'here':''}"><span class="t">${corners[i][0]}</span>${i===S.corner?`<span class="t bed fx" style="gap:7px">${I('probe')}Nozzle here</span>`:done(i)?`<span class="t ok fx" style="gap:7px">${I('check')}Accepted</span>`:''}</div>`).join('')}</div>
+ <div class="card p" style="display:flex;flex-direction:column;justify-content:center;gap:12px"><div class="fx"><span class="mut">Accepted</span><span class="val sp">${S.right} of ${n}</span></div><div>Turn the screw until a sheet of paper just drags, and press Adjusted.</div><div>If it already drags, press Accept.</div><div>After an adjustment, every screw is checked again.</div></div>
+ <div class="fx" style="grid-column:1/-1"><button class="b" style="flex:1;height:60px" data-screw="cancel">Cancel</button><button class="b" style="flex:1.3;height:60px" data-screw="adjusted">${I('adjust')}Adjusted</button><button class="b pri" style="flex:1.3;height:60px" data-screw="accept">${I('check')}Accept</button></div></div>`,back)},
+shaper(){
+ const busy=S.cal==='shaking',card=x=>{const [type,hz]=S.shaper[x],f=S.found[x],mine=busy&&S.shaking===x,waits=busy&&S.queue.includes(x)
+  const inside=mine?`<span style="font-size:32px;font-weight:600;line-height:1.1">${S.sweep?`${S.sweep} Hz`:'Calculating'}</span><span class="bar" style="display:block"><i style="width:${S.sweep?Math.round((S.sweep-5)/1.3):100}%"></i></span>`
+   :waits?'<span class="t mut">Waiting</span>':`<span class="fx" style="align-items:baseline;gap:14px"><span style="font-size:32px;font-weight:600;line-height:1.1">${type}</span><span class="val">${hz.toFixed(1)} Hz</span></span>${f?`<span style="display:grid;gap:2px"><span class="fx"><span class="mut">Vibration left</span><span class="t sp">${f[2]}%</span></span><span class="fx"><span class="mut">Max acceleration</span><span class="t sp">${f[3]} mm/s\u00b2</span></span></span>`:''}`
+  return `<button class="card p" style="display:flex;flex-direction:column;gap:14px" data-axis="${x}" ${free()}><span class="fx t"><span class="bed" style="display:flex">${I('chartBars')}</span>${x} axis<span class="sp mut" style="display:flex;${busy?'visibility:hidden':''}">${I('edit')}</span></span>${inside}</button>`}
+ const foot=busy?`<div class="card fx" style="padding:0 14px"><span class="warn" style="display:flex">${I('warning')}</span>Cannot be cancelled. Only the emergency stop ends it early.</div>`:S.chip?`<div class="fx">${[['Measure X','X'],['Measure Y','Y'],['Measure both','XY']].map(([l,v])=>`<button class="b ${v==='XY'&&!S.unsaved?'pri':''}" style="flex:1;height:60px" data-measure="${v}" ${free()}>${l}</button>`).join('')}</div>`:'<div class="card fx" style="padding:0 14px">Measuring needs an accelerometer. Tap an axis to set it by hand.</div>'
+ return sub(`Input shaper</span><span class="sp">${printing()?'Waits until the print is done':''}`,`<div style="display:grid;grid-template-rows:minmax(0,1fr) ${S.unsaved&&!busy?'84px':''} 60px;gap:10px"><div class="two">${card('X')}${card('Y')}</div>${busy?'':unsaved()}${foot}</div>`)},
+shaperAxis(){
+ const [type,hz]=S.shaper[S.axis],by=(d,l)=>`<button class="b" style="width:84px" data-hz="${d}" aria-label="${l}" ${free()}>${I(d<0?'minus':'add')}</button>`
+ return sub(`${S.axis} axis`,`<div style="display:grid;grid-template-rows:52px minmax(0,1fr) 52px 56px;gap:10px"><div class="seg">${shaperTypes.map(t=>`<button data-shape="${t}" aria-pressed="${t===type}">${t}</button>`).join('')}</div>
+ <div class="card p fx" style="align-items:stretch"><span class="t" style="flex:1;align-self:center">Frequency</span>${by(-1,'Lower')}<span class="big" style="width:270px;align-self:center;text-align:center">${hz.toFixed(1)} Hz</span>${by(1,'Higher')}</div>
+ <div class="fx"><span class="mut" style="width:88px">Step, Hz</span><div style="flex:1">${seg('hz',['0.1','1','5'])}</div></div>
+ <div class="card fx" style="padding:0 14px">Used at once, until Klipper restarts. Write it in printer.cfg to keep it.</div></div>`,'shaper')},
+limits(){
+ const row=k=>{const [name,unit,step,top]=limits[k],v=S.limit[k],low=k==='cruise'?0:step,most=k==='cruise'?95:top,over=k!=='cruise'&&v>top
+  const b=d=>`<button class="b" style="align-self:stretch;margin:10px 0" data-limit="${k}" data-by="${d*step}" aria-label="${name} ${d>0?'up':'down'}" ${(d>0?v>=most:v<=low)?'disabled':''}>${I(d>0?'add':'minus')}</button>`
+  return `<div class="card" style="display:grid;grid-template-columns:minmax(0,1fr) 72px 190px 72px;gap:8px;align-items:center;padding:0 12px"><span style="display:grid"><span class="t">${name}</span><span>${unit}</span></span>${b(-1)}<span class="val ${over?'warn':''}" style="text-align:center">${v} / ${top}</span>${b(1)}</div>`}
+ const same=Object.keys(limits).every(k=>S.limit[k]===limits[k][3])
+ return sub('Limits',`<div style="display:grid;grid-template-rows:repeat(4,1fr);gap:10px">${Object.keys(limits).map(row).join('')}</div>`,'more',`<span class="sp">Now / printer.cfg</span><button class="b" style="min-height:44px" data-limits="reset" ${same?'disabled':''}>${I('refresh')}Reset</button>`)},
+notices(){
+ const row=(n,i)=>`<button class="row" style="min-height:76px" data-read="${i}"><span class="${n[0]?'warn':'bed'}" style="display:flex">${I(n[0]?'warning':'bell')}</span><span style="min-width:0;flex:1;display:grid;gap:2px"><span class="t cut">${n[2]||n[1]}</span><span class="cut">${n[2]?`${n[1]}, ${n[4]}`:esc(n[3])}</span></span><span class="mut" style="display:flex">${I('forward')}</span></button>`
+ const group=(title,w)=>{const own=S.notices.map((n,i)=>[n,i]).filter(x=>x[0][0]===w);return own.length?`<h3>${title}</h3><div class="card">${own.map(x=>row(...x)).join('')}</div>`:''}
+ return sub('Notices',S.notices.length?`<div class="set" data-keep="1">${group('Warnings',1)}${group('News',0)}</div>`:`<div class="card" style="display:grid;place-content:center;justify-items:center;gap:12px"><span class="ok">${I('check')}</span><div class="t">No notices</div></div>`)},
+noticeText(){const n=S.notices[S.read];return sub(n[0]?'Warning':'News',`<div style="display:grid;grid-template-rows:minmax(0,1fr) 60px;gap:10px"><div class="card p" style="overflow:auto;display:flex;flex-direction:column;gap:12px"><div class="fx t" style="font-size:20px"><span class="${n[0]?'warn':'bed'}" style="display:flex">${I(n[0]?'warning':'bell')}</span>${n[2]||n[1]}</div>${n[4]?`<div class="mut">${n[1]}, ${n[4]}</div>`:''}<div style="font-size:16px;overflow-wrap:anywhere">${esc(n[3])}</div>${n[5]?`<div style="margin-top:auto"><div class="mut">Read more</div><div class="t" style="overflow-wrap:anywhere">${n[5]}</div></div>`:''}</div>
+ ${n[0]?`<div class="card fx" style="padding:0 14px">Goes away when the cause is fixed and ${n[1]} has restarted.</div>`:`<button class="b" data-dismiss="1">${I('check')}Dismiss</button>`}</div>`,'notices')},
+prints(){
+ return sub(`History</span><span class="sp">${S.prints.length?'214 prints, 1086 h, 4.2 km of filament':''}`,S.prints.length?`<div class="card" style="overflow:auto" data-keep="1">${S.prints.map((p,i)=>`<button class="row" style="min-height:84px" data-print="${i}"><span class="thumb" style="width:64px;height:64px;background:var(--surface-canvas);border-radius:4px;flex:none">${p[6]?p[4]:`<span class="mut" style="display:flex">${I('folder')}</span>`}</span><span style="min-width:0;flex:1"><span class="t cut" style="display:block">${p[0]}</span><span>${p[2]}, ${p[3]}</span></span><span style="display:grid;justify-items:end;gap:2px">${outcome(p[1])}<span class="mut">${p[5]}</span></span><span class="mut" style="display:flex">${I('forward')}</span></button>`).join('')}</div>`:'<div class="card mut" style="display:grid;place-items:center">Nothing has been printed yet</div>')},
+print(){const p=S.prints[S.print];return `<div class="body" style="grid-template:minmax(0,1fr) 60px/280px minmax(0,1fr)">
+ <div class="card thumb p">${p[6]?p[4]:`<span class="mut">No picture</span>`}</div>
+ <div class="card p" style="display:flex;flex-direction:column;gap:10px"><div class="t" style="font-size:20px;overflow-wrap:anywhere">${p[0]}</div>
+ <div class="fx"><span class="mut">Result</span><span class="sp">${outcome(p[1])}</span></div>${[['Started',p[5]],['Print time',p[2]],['Filament',p[3]]].map(x=>`<div class="fx"><span class="mut">${x[0]}</span><span class="sp t">${x[1]}</span></div>`).join('')}
+ ${p[6]?'':`<div class="fx" style="margin-top:auto"><span class="warn" style="display:flex">${I('warning')}</span>The file has been deleted or changed</div>`}</div>
+ <div class="fx" style="grid-column:1/-1"><button class="b" style="flex:1;height:60px" data-go="prints">${I('back')}Back</button><button class="b" style="flex:1;height:60px" data-over="forget">${I('trash')}Remove</button><button class="b pri" style="flex:1.6;height:60px" data-over="again" ${p[6]?free():'disabled'}>${I('refresh')}Print again</button></div></div>`},
 settings(){
  const tg=(key,name,on,icon='',c='mut')=>`<button class="row" data-tg="${key}">${icon?`<span class="${c}" style="display:flex">${I(icon)}</span>`:''}<span class="t">${name}</span><span class="tog sp" role="switch" aria-checked="${on}"></span></button>`
  const ctl=(name,x)=>`<div class="row ctl"><span class="t">${name}</span><span class="sp">${x}</span></div>`
@@ -397,7 +469,9 @@ function job(){const pa=S.job==='paused';return `<div class="body" style="grid-t
 const build=()=>`<div style="position:absolute;inset:0;z-index:2;background:var(--surface-canvas);padding:24px;display:grid;grid-template-rows:62px 12px minmax(0,1fr);gap:12px"><div class="fx"><div><div style="font-size:20px;font-weight:600">Updating AlabasterScreen</div><div class="mut">This can take a few minutes.</div></div><div class="big sp">${pct}%</div></div><div class="bar" style="height:12px"><i style="width:${pct}%"></i></div><div class="card p sm mut" style="overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end">${Array.from({length:40},(_,i)=>`<div class="cut" style="flex:none;line-height:20px;${i===39?'color:var(--text-primary)':''}">Building C object _deps/lvgl-build/CMakeFiles/lvgl.dir/src/widgets/label/lv_label_${i+8}.c.o</div>`).join('')}</div></div>`
 const ask=(title,detail,label,icon,action,kind='pri')=>`<h2>${title}</h2><p class="mut">${detail}</p><div class="two"><button class="b" data-over="">Back</button><button class="b ${kind}" ${action}>${I(icon)}${label}</button></div>`
 const overlays={
-again:()=>ask('Start this print?','Voron_Design_Cube_v7','Print again','play','data-job="printing"'),
+measure:()=>ask(`Measure ${S.measure==='XY'?'both axes':`the ${S.measure} axis`}?`,'The toolhead shakes hard and loudly for a few minutes. Take everything off the bed. Only the emergency stop ends it early.','Measure','chartBars','data-shake="1"'),
+forget:()=>ask('Remove from the history?',`${S.prints[S.print][0]}. The file and the totals are kept.`,'Remove','trash','data-forgetprint="1"','crit'),
+again:()=>ask('Start this print?',S.scr==='print'?S.prints[S.print][0]:'Voron_Design_Cube_v7','Print again','play','data-job="printing"'),
 remove:()=>ask('Delete this file?',files[S.file||0][0].replace('.gcode',''),'Delete','trash','data-go="files"','crit'),
 preset:()=>ask(`Delete ${S.material}?`,`Hotend / Bed: ${S.presets[S.material].map(degrees).join(' / ')}`,'Delete','trash','data-gone="1"','crit'),
 update:()=>ask(`Update ${S.update}?`,S.update==='AlabasterScreen'?'This screen restarts and compiles the new version, which takes a few minutes.':'Moonraker installs the new version and restarts what uses it. If Klipper restarts, the heaters turn off.','Update','systemUpdate','data-install="1"'),
@@ -409,7 +483,7 @@ macro:()=>ask(`Run ${S.macro}?`,(printing()?'A print is in progress. ':'')+(S.ma
 cancel:()=>`<h2>Cancel this print?</h2><p class="mut">Voron_Design_Cube_v7 is 47% done. A cancelled print can't be resumed.</p><div class="two"><button class="b" data-over="">Keep printing</button><button class="b crit" data-job="idle">Cancel print</button></div>`,
 stop:()=>`<h2>Emergency stop?</h2><p class="mut">Heaters and motors shut off at once${printing()?', and this print is lost':''}. Klipper needs a firmware restart afterwards.</p><div class="two" style="grid-template-columns:1fr 1.6fr"><button class="b" style="min-height:84px" data-over="">Back</button><button class="b crit" style="min-height:84px;font-size:20px" data-go="fault">${I('emergency')}Stop now</button></div>`}
 const tabs=()=>[['home','overview','Home'],['heat','temperature','Heat'],['move','move','Move'],['filament','spool','Filament'],...(S.camera==='none'?[]:[['camera','camera','Camera']]),['more','more','More']]
-const parent={graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',updates:'more',system:'more',power:'more',network:'more',join:'more',console:'more',typing:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
+const parent={screws:'more',screwsPaper:'more',shaper:'more',shaperAxis:'more',limits:'more',notices:'more',noticeText:'more',prints:'more',print:'more',graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',updates:'more',system:'more',power:'more',network:'more',join:'more',console:'more',typing:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
 const five={PLA:[210,60],PETG:[240,80],ABS:[250,100],ASA:[255,100],TPU:[225,50]}
 const groups=[
 ['Home',[['Ready',{}],['Printing',{job:'printing'}],['Paused',{job:'paused'}],['Five presets',{presets:five,menu:true}],['Tune print',{scr:'tune',job:'printing'}],['Tune, Z inverted',{scr:'tune',job:'printing',invert:true}],['Print again',{overlay:'again'}],['Cancel print',{job:'printing',overlay:'cancel'}]]],
@@ -421,6 +495,11 @@ const groups=[
 ['More',[['More',{scr:'more'}],['Outputs',{scr:'outputs'}],['Macros',{scr:'macros'}],['Run a macro',{scr:'macros',job:'printing',overlay:'macro',macro:'Clean Nozzle'}]]],
 ['Bed mesh',[['2D',{scr:'mesh'}],['3D',{scr:'mesh',view:'3D'}],['Full screen',{scr:'meshFull',view:'3D'}],['Profiles',{scr:'profiles'}],['None loaded',{scr:'mesh',profile:''}]]],
 ['Z offset',[['Start',{scr:'zoffset'}],['Finding the bed',{scr:'zoffset',cal:'finding'}],['Paper test',{scr:'zoffset',cal:'paper',height:1.4}],['Unsaved result',{scr:'zoffset',unsaved:true}],['Z inverted',{scr:'zoffset',cal:'paper',height:1.4,invert:true}]]],
+['Bed screws',[['Not measured',{scr:'screws'}],['Measuring',{scr:'screws',cal:'probing'}],['Result',{scr:'screws',tilt:true}],['Paper, start',{scr:'screws',screws:'paper'}],['Paper, first screw',{scr:'screwsPaper',cal:'screws'}],['Paper, two accepted',{scr:'screwsPaper',cal:'screws',corner:3,right:2}],['Paper, done',{scr:'screwsPaper',level:true}],['Printing',{scr:'screws',job:'printing'}]]],
+['Input shaper',[['In use',{scr:'shaper'}],['Confirm',{scr:'shaper',measure:'XY',overlay:'measure'}],['Measuring',{scr:'shaper',cal:'shaking',shaking:'X',queue:['Y']}],['Calculating',{scr:'shaper',cal:'shaking',shaking:'X',queue:['Y'],sweep:0}],['Unsaved result',{scr:'shaper',unsaved:true,shaper:{X:['MZV',56.4],Y:['EI',42.2]},found:measured}],['Set by hand',{scr:'shaperAxis'}],['No accelerometer',{scr:'shaper',chip:false}],['Longest names',{scr:'shaper',unsaved:true,shaper:{X:['3HUMP_EI',118.4],Y:['2HUMP_EI',102.6]},found:{X:['',0,12.4,12300],Y:['',0,10.1,10900]}}],['Printing',{scr:'shaper',job:'printing'}]]],
+['Limits',[['As in printer.cfg',{scr:'limits'}],['Lowered, printing',{scr:'limits',job:'printing',limit:{velocity:200,accel:4500,corner:3.5,cruise:50}}],['Raised by a macro',{scr:'limits',limit:{velocity:350,accel:15000,corner:5,cruise:50}}]]],
+['Notices',[['Notices',{scr:'notices'}],['Warning',{scr:'noticeText',read:1}],['News',{scr:'noticeText',read:2}],['None',{scr:'notices',notices:[]}],['More, without notices',{scr:'more',notices:[]}]]],
+['History',[['History',{scr:'prints'}],['Finished',{scr:'print'}],['Failed',{scr:'print',print:1}],['File gone',{scr:'print',print:4}],['Remove',{scr:'print',print:3,overlay:'forget'}],['Print again',{scr:'print',overlay:'again'}],['Printing',{scr:'print',job:'printing'}],['Empty',{scr:'prints',prints:[]}]]],
 ['Updates',[['Updates',{scr:'updates'}],['Checking MountainVue',{scr:'updates',checking:1}],['Checking the rest',{scr:'updates',checking:0}],['Confirm',{scr:'updates',update:'Moonraker',overlay:'update'}],['Installing',{scr:'updates',installing:'AlabasterScreen'}],['Printing',{scr:'updates',job:'printing'}]]],
 ['System',[['System',{scr:'system'}],['Low voltage',{scr:'system',lowPower:true}],['Printing',{scr:'system',job:'printing'}],['Shut down',{scr:'system',restart:'Shut down host',overlay:'restart'}]]],
 ['Network',[['Wi-Fi',{scr:'network'}],['Cable',{scr:'network',wired:true,net:''}],['Saved network',{scr:'network',ssid:'Hytta',overlay:'saved'}],['Password',{scr:'join',ssid:'Verksted 5G',pass:'benk og h'}],['Wrong password',{scr:'join',ssid:'Verksted 5G',pass:'benk og hammer',wrong:true}],['Symbols',{scr:'join',ssid:'Verksted 5G',pass:'benk&',kb:'sym'}],['Connecting',{scr:'network',net:'',joining:'Verksted 5G',job:'printing'}],['Not connected',{scr:'network',net:''}],['Moonraker out of reach',{scr:'connecting',lost:true,reach:true}],['No NetworkManager',{scr:'network',wired:true,net:'',manager:false}]]],
@@ -434,7 +513,7 @@ const scrolled={}
 function draw(){
  const old=dev.querySelector('[data-keep]');if(old)scrolled.at=old.scrollTop
  const cur=S.scr==='pad'?(S.material?'more':'heat'):parent[S.scr]||S.scr,fault=S.scr==='fault'||S.down
- const chip=S.lost?['var(--ito-orange)',S.scr==='connecting'?'Connecting to Moonraker':'Moonraker is restarting']:S.cal==='paper'?['var(--ito-orange)','Calibrating Z offset']:fault?['var(--ito-vermillion)','Klipper has shut down']:S.job==='printing'?['var(--ito-sky-blue)',S.scr==='home'?'Printing':`Printing ${pct}%, 1h 42m left`]:S.job==='paused'?['var(--ito-orange)','Paused']:['var(--ito-bluish-green)','Ready']
+ const chip=S.lost?['var(--ito-orange)',S.scr==='connecting'?'Connecting to Moonraker':'Moonraker is restarting']:S.cal==='paper'?['var(--ito-orange)','Calibrating Z offset']:S.cal==='screws'?['var(--ito-orange)','Adjusting bed screws']:S.cal==='shaking'?['var(--ito-orange)','Measuring vibrations']:fault?['var(--ito-vermillion)','Klipper has shut down']:S.job==='printing'?['var(--ito-sky-blue)',S.scr==='home'?'Printing':`Printing ${pct}%, 1h 42m left`]:S.job==='paused'?['var(--ito-orange)','Paused']:['var(--ito-bluish-green)','Ready']
  dev.style.width=dims[dim][0]+'px';dev.style.height=dims[dim][1]+'px'
  dev.innerHTML=`<div class="rail"><nav>${tabs().map(t=>`<button data-go="${t[0]}" aria-current="${cur===t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</nav></div>
  <div class="head"><b>FrankenForge</b><span class="chip" style="--c:${chip[0]}"><i></i>${chip[1]}</span><time>14:50</time><button class="stop" data-over="stop" ${S.lost?'disabled style="opacity:.5"':''}>${I('emergency')}STOP</button></div>${S.scr==='meshFull'?meshFull():S.scr==='graphFull'?graphFull():S.scr==='build'?build():screens[S.scr]()}${S.notice?`<div class="notice"><span class="warn" style="display:flex">${I('warning')}</span>${S.notice}</div>`:''}${S.overlay?`<div class="scrim"><div class="card dlg" role="dialog">${overlays[S.overlay]()}</div></div>`:''}`
@@ -448,6 +527,7 @@ const heated=()=>{S.tgt=printing()?{Hotend:245,Bed:100}:{Hotend:0,Bed:0}}
 function go(i){clearTimeout(timer);dev.querySelector('[data-keep]')?.removeAttribute('data-keep');scrolled.at=0;picked=i;S=structuredClone({...fresh(),...states[i][1]});heated();draw()}
 document.addEventListener('scroll',e=>{if(e.target.dataset?.end)newest.style.display=e.target.scrollHeight-e.target.scrollTop-e.target.clientHeight>40?'flex':'none'},true)
 const relay=(n,to)=>{S.turning=n;timer=setTimeout(()=>{S.turning='';S.relays[n]=to;if(n==='Printer')S.down=to==='off';draw()},900)}
+const shake=()=>{const x=S.shaking=S.queue.shift();S.sweep=62;timer=setTimeout(()=>{S.sweep=0;draw();timer=setTimeout(()=>{S.found[x]=measured[x];S.shaper[x]=measured[x].slice(0,2);if(S.queue.length)shake();else{S.cal=null;S.shaking='';S.unsaved=true}draw()},900)},1500)}
 const joinNow=()=>{S.joining=S.ssid;S.net='';S.scr='network';S.overlay=null;timer=setTimeout(()=>{S.net=S.joining;S.joining='';if(!S.known.includes(S.net))S.known.push(S.net);draw()},1500)}
 const type=c=>{const k=S.scr==='join'?'pass':'line';S[k]=c===null?S[k].slice(0,-1):S[k]+c;S.wrong=false}
 document.addEventListener('click',e=>{const b=e.target.closest('button')
@@ -507,6 +587,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(d.flip)dev.style.rotate=dev.style.rotate?'':'180deg'
  if(d.tg){const line=d.tg.split(':')[1];if(line)S.lines=S.lines.includes(line)?S.lines.filter(x=>x!==line):[...S.lines,line];else S[d.tg]=!S[d.tg]}
  if(d.paper)S.height=+(S.height+(d.paper==='closer'?-paperStep():+S.paper)).toFixed(2)
+ if(d.tilt){S.cal='probing';timer=setTimeout(()=>{S.cal=null;S.tilt=true;draw()},1500)}
+ if(d.screw==='start'){S.cal='screws';S.corner=S.right=0;S.level=false}
+ if(d.screw==='cancel')S.cal=null
+ if(d.screw==='accept'||d.screw==='adjusted'){S.right=d.screw==='accept'?S.right+1:0;S.corner=(S.corner+1)%corners.length;if(S.right===corners.length){S.cal=null;S.level=true;S.scr='screwsPaper'}}
+ if(d.axis){S.axis=d.axis;S.scr='shaperAxis'}
+ if(d.shape||d.hz){const own=S.shaper[S.axis];if(d.shape)own[0]=d.shape;else own[1]=Math.max(20,Math.min(150,+(own[1]+d.hz*S.hz).toFixed(1)));delete S.found[S.axis]}
+ if(d.measure){S.measure=d.measure;S.overlay='measure'}
+ if(d.shake){S.overlay=null;S.cal='shaking';S.queue=[...S.measure];shake()}
+ if(d.limit){const top=d.limit==='cruise'?95:Math.max(limits[d.limit][3],S.limit[d.limit]);S.limit[d.limit]=Math.max(0,Math.min(top,S.limit[d.limit]+ +d.by))}
+ if(d.limits)for(const k in limits)S.limit[k]=limits[k][3]
+ if(d.read){S.read=+d.read;S.scr='noticeText'}
+ if(d.dismiss){S.notices.splice(S.read,1);S.scr='notices'}
+ if(d.print){S.print=+d.print;S.scr='print'}
+ if(d.forgetprint){S.prints.splice(S.print,1);S.overlay=null;S.scr='prints'}
  if(d.cal==='start'){S.cal='finding';S.height=6.4;timer=setTimeout(()=>{S.cal='paper';draw()},1500)}
  if(d.cal==='cancel')S.cal=null
  if(d.cal==='accept'){S.cal=null;S.unsaved=true}

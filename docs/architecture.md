@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 5 tiles under More have no design yet |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built, and Bed screws, Input shaper, Limits, Notices and History as proposals |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -184,6 +184,46 @@ can read a program's arguments.
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
 
+### Designed, not built yet
+
+**Bed screws** offers what the printer has: `[screws_tilt_adjust]` measures with
+the probe, `[bed_screws]` goes from screw to screw with a sheet of paper. With
+both, the page measures and has a button for paper; with neither, the tile is
+dimmed. Both home first when needed, and wait for a print or a pause to end. A
+screw within 6 minutes of a turn is shown as level, the limit Klipper's manual
+gives. While the paper round is active nothing else may move the printer, as in
+the paper test. Klipper reports it in `bed_screws`, not `manual_probe`, so the
+rules in `core/` have to read both, whichever client started it. `ABORT` leaves
+the nozzle on the bed, so Cancel lifts it afterwards.
+
+**Input shaper** measures with `SHAPER_CALIBRATE` when there is a
+`[resonance_tester]`, and sets an axis by hand with `SET_INPUT_SHAPER`. Klipper
+has no status object for the shaper: the page asks with a bare
+`SET_INPUT_SHAPER`, and reads progress and results from the console's lines.
+Measuring homes first when needed and always asks, because only the emergency
+stop ends it early. Its result is in use at once and kept by `SAVE_CONFIG`; one
+set by hand lasts until Klipper restarts. Everything on the page waits for a
+print, a pause or the paper test to end. The tile is dimmed on a printer with
+neither section.
+
+**Limits** changes velocity, acceleration, square corner velocity and minimum
+cruise ratio with `SET_VELOCITY_LIMIT`, also during a print, one command on its
+way at a time like Tune. The first three cannot be raised above `printer.cfg`
+from the screen. A value a macro or the print has raised further is shown as it
+is and can only be lowered. Reset returns to `printer.cfg`, as a restart does.
+
+**Notices** gathers Klipper's `configfile.warnings`, Moonraker's `warnings` and
+`failed_components` from `server.info`, and Moonraker's announcements. Its tile
+shows how many there are. A warning goes away with its cause; an announcement
+can be dismissed, which Moonraker remembers for every client.
+
+**History** lists Moonraker's jobs, 50 at a time as the list is scrolled, with
+the totals above it. The job being printed is left out. Every outcome but
+completed and cancelled is shown as failed. Print again asks first, waits like
+any other start, and is disabled when Moonraker says the file no longer exists,
+which it also does when the file has changed. Removing a job asks first and
+keeps the file and the totals.
+
 ## The Linux target
 
 One thread runs everything: the socket, the session, LVGL and the touch panel.
@@ -271,4 +311,4 @@ converted by `tools/gen_touch_icons.mjs`.
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
    mesh, Z offset, Updates, System, Power, Console, Network and Settings. **Done; to be validated on a real printer.**
-4. The other tiles under More, which have no design yet.
+4. Bed screws, Input shaper, Limits, Notices and History. **Designed, not built.**
