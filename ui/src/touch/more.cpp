@@ -111,7 +111,10 @@ void Screen::mesh() {
     card(plot, loaded && live_ ? std::optional(Command{Action::ShowPage, static_cast<int>(Page::MeshFullscreen)})
                                : std::nullopt);
     const Rect side{plot.right() + kGap, area.y, 230, area.h};
-    const Rect facts{side.x, side.y, side.w, side.h - 2 * (56 + kGap)};
+    const bool homed = all_homed(s_);
+    const int calibrate_y = side.bottom() - 56;
+    const int profiles_y = calibrate_y - (homed ? 1 : 2) * (56 + kGap);
+    const Rect facts{side.x, side.y, side.w, profiles_y - kGap - side.y};
     card(facts);
 
     if (loaded) {
@@ -131,12 +134,12 @@ void Screen::mesh() {
     } else {
         message(plot, t_(Text::NoMesh));
     }
-    button({side.x, side.bottom() - 56 - kGap - 56, side.w, 56},
+    button({side.x, profiles_y, side.w, 56},
            {t_(Text::Profiles), {Action::ShowPage, static_cast<int>(Page::MeshProfiles)}, nullptr, ButtonKind::Neutral,
             !s_.mesh->profiles.empty()});
-    button({side.x, side.bottom() - 56, side.w, 56},
-           {t_(Text::Calibrate), {Action::CalibrateMesh}, nullptr, ButtonKind::Primary,
-            live_ && !has_active_job(s_) && !moving()});
+    if (!homed) button({side.x, calibrate_y - kGap - 56, side.w, 56}, home_all());
+    button({side.x, calibrate_y, side.w, 56},
+           {t_(Text::Calibrate), {Action::CalibrateMesh}, nullptr, ButtonKind::Primary, may_calibrate()});
 }
 
 bool Screen::mesh_loaded() const { return s_.mesh && !s_.mesh->profile.empty() && !s_.mesh->points.empty(); }

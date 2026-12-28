@@ -252,6 +252,10 @@ private:
     bool moving() const;
     /** Nothing that a calibration or a print would disturb. */
     bool is_idle() const { return live_ && is_free(s_) && !moving(); }
+    bool may_calibrate() const { return is_idle() && can_calibrate(s_); }
+    ButtonSpec home_all() const;
+    /** A button that starts a calibration, next to one for homing until the axes are homed. */
+    void calibration_button(const Rect& r, const ButtonSpec& spec);
 
     // ---- Files: files.cpp ----
     void files();

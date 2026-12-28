@@ -43,9 +43,15 @@ void Screen::input_shaper() {
         p_.icon(foot.x + kInset, foot.y + 18, icon_warning_24, kCautionText);
         p_.text(foot.x + kInset + 34, foot.y + 30, t_(Text::MeasuringCannotStop), kBody, at_most(foot.w - 2 * kInset - 34));
     } else if (s_.shaper.can_measure) {
-        const std::vector<Rect> actions = buttons(foot.x, foot.y, foot.w, foot.h, {1, 1, 1});
+        const bool homed = all_homed(s_);
+        std::vector<Rect> actions = buttons(foot.x, foot.y, foot.w, foot.h,
+                                            homed ? std::vector<double>{1, 1, 1} : std::vector<double>{1.6, 1, 1, 1.2});
+        if (!homed) {
+            button(actions.front(), home_all());
+            actions.erase(actions.begin());
+        }
         const auto measure = [&](std::size_t place, const std::string& label, ShaperAxes axes, ButtonKind kind) {
-            button(actions[place], {label, {Action::AskMeasureShaper, static_cast<int>(axes)}, nullptr, kind, is_idle()});
+            button(actions[place], {label, {Action::AskMeasureShaper, static_cast<int>(axes)}, nullptr, kind, may_calibrate()});
         };
         measure(0, format(t_(Text::MeasureAxis), {{"axis", "X"}}), ShaperAxes::X, ButtonKind::Neutral);
         measure(1, format(t_(Text::MeasureAxis), {{"axis", "Y"}}), ShaperAxes::Y, ButtonKind::Neutral);

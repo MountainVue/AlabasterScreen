@@ -138,7 +138,13 @@ TEST_CASE("outputs and macros come from the printer's objects") {
     REQUIRE(state.macros.size() == 2);
     CHECK(state.macros[1].name == "PARK_FRONT");
     CHECK(state.macros[1].label == "Park Front");
-    CHECK(state.has_load_macro);
+    CHECK(state.load_macro == "LOAD_FILAMENT");
+    CHECK(state.unload_macro.empty());
+    apply_objects(state, {"gcode_macro UNLOAD_FILAMENT", "gcode_macro filament_unload", "gcode_macro Filament_Load"});
+    CHECK(state.load_macro == "FILAMENT_LOAD");
+    CHECK(state.unload_macro == "UNLOAD_FILAMENT");
+    apply_objects(state, {"heater_fan hotend_fan", "output_pin Beeper", "fan", "neopixel bar", "gcode_macro Park_Front",
+                          "gcode_macro LOAD_FILAMENT"});
 
     JsonDocument doc;
     deserializeJson(doc, R"({"output_pin beeper":{"pwm":true,"scale":2},"neopixel bar":{"color_order":["GRBW"]},

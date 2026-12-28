@@ -181,7 +181,8 @@ void apply_objects(PrinterState& state, const std::vector<std::string>& objects)
     state.fan_speed.reset();
     state.outputs.clear();
     state.macros.clear();
-    state.has_load_macro = state.has_unload_macro = false;
+    state.load_macro.clear();
+    state.unload_macro.clear();
     state.mesh.reset();
     state.screw_tilt.reset();
     state.screw_round.reset();
@@ -193,8 +194,10 @@ void apply_objects(PrinterState& state, const std::vector<std::string>& objects)
         if (starts_with(object, kMacro)) {
             std::string name = object.substr(kMacro.size());
             for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            state.has_load_macro |= name == "LOAD_FILAMENT";
-            state.has_unload_macro |= name == "UNLOAD_FILAMENT";
+            if (name == "LOAD_FILAMENT" || (name == "FILAMENT_LOAD" && state.load_macro.empty())) state.load_macro = name;
+            if (name == "UNLOAD_FILAMENT" || (name == "FILAMENT_UNLOAD" && state.unload_macro.empty())) {
+                state.unload_macro = name;
+            }
             if (is_user_macro(name)) state.macros.push_back({name, display_label(object), {}});
         } else if (const auto kind = output_kind(object); kind && object.find(" _") == std::string::npos) {
             Output output;
@@ -501,6 +504,8 @@ bool is_calibrating(const PrinterState& state) {
 bool is_free(const PrinterState& state) {
     return state.job != JobState::Unknown && !has_active_job(state) && !is_calibrating(state);
 }
+
+bool can_calibrate(const PrinterState& state) { return is_free(state) && all_homed(state); }
 
 bool can_jog(const PrinterState& state, Axis axis) {
     return state.job != JobState::Printing && state.job != JobState::Unknown && !is_calibrating(state) &&

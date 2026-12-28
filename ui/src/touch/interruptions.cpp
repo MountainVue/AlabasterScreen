@@ -52,7 +52,7 @@ void Screen::dialog() {
     }
     case Overlay::ConfirmMeasureShaper: {
         const ShaperAxes axes = view_.choices.measure_axes;
-        if (!s_.shaper.can_measure || !is_idle()) return;
+        if (!s_.shaper.can_measure || !may_calibrate()) return;
         title = axes == ShaperAxes::Both ? std::string(t_(Text::MeasureBothTitle))
                                          : format(t_(Text::MeasureAxisTitle), {{"axis", axes == ShaperAxes::X ? "X" : "Y"}});
         detail = t_(Text::MeasureDetail);

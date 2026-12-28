@@ -87,7 +87,11 @@ void Screen::bed_screws() {
     const Rect side{plate.right() + kGap, area.y, kSide, area.h};
     int bottom = side.bottom() - kSideButton;
     button({side.x, bottom, side.w, kSideButton}, {t_(measured ? Text::MeasureAgain : Text::Measure), {Action::MeasureScrews},
-                                                 nullptr, ButtonKind::Primary, is_idle()});
+                                                 nullptr, ButtonKind::Primary, may_calibrate()});
+    if (!all_homed(s_)) {
+        bottom -= kGap + kSideButton;
+        button({side.x, bottom, side.w, kSideButton}, home_all());
+    }
     if (s_.screw_round) {
         bottom -= kGap + kSideButton;
         button({side.x, bottom, side.w, kSideButton},
@@ -126,7 +130,7 @@ void Screen::bed_screws_paper() {
     } else {
         numbered_steps(guide, {t_(Text::PaperClean), t_(Text::ScrewsStart), t_(Text::ScrewsTurn)});
     }
-    button(start, {t_(Text::StartCalibration), {Action::StartScrews}, &icon_play_24, ButtonKind::Primary, is_idle()});
+    calibration_button(start, {t_(Text::StartCalibration), {Action::StartScrews}, &icon_play_24, ButtonKind::Primary, may_calibrate()});
 }
 
 void Screen::screw_round(const Rect& area) {

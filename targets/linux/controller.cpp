@@ -539,10 +539,10 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::LoadFilament:
-        if (!calibrating && can_extrude(state) && state.has_load_macro) session_.run_macro("LOAD_FILAMENT", track(action));
+        if (!calibrating && can_extrude(state) && !state.load_macro.empty()) session_.run_macro(state.load_macro, track(action));
         break;
     case Action::UnloadFilament:
-        if (!calibrating && can_extrude(state) && state.has_unload_macro) session_.run_macro("UNLOAD_FILAMENT", track(action));
+        if (!calibrating && can_extrude(state) && !state.unload_macro.empty()) session_.run_macro(state.unload_macro, track(action));
         break;
     case Action::Extrude:
     case Action::Retract: {
@@ -626,7 +626,7 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::CalibrateMesh:
-        if (!active && !calibrating) session_.calibrate_mesh(track(action));
+        if (idle && can_calibrate(state)) session_.calibrate_mesh(track(action));
         break;
     case Action::LoadMesh:
         if (active || calibrating || !state.mesh) break;
@@ -638,7 +638,7 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::StartZCalibration:
-        if (active || calibrating || moving || state.z_calibration.command.empty()) break;
+        if (!idle || !can_calibrate(state) || state.z_calibration.command.empty()) break;
         session_.start_z_calibration(track(action));
         break;
     case Action::MovePaperTest:
@@ -658,10 +658,10 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::MeasureScrews:
-        if (idle && state.screw_tilt) session_.measure_screws(track(action));
+        if (idle && can_calibrate(state) && state.screw_tilt) session_.measure_screws(track(action));
         break;
     case Action::StartScrews:
-        if (idle && state.screw_round) session_.start_screw_round(track(action));
+        if (idle && can_calibrate(state) && state.screw_round) session_.start_screw_round(track(action));
         break;
     case Action::AcceptScrew:
     case Action::AdjustedScrew:
@@ -672,7 +672,7 @@ void Controller::command(ui::Action action, int argument) {
         break;
 
     case Action::ConfirmMeasureShaper:
-        if (idle && state.shaper.can_measure) session_.measure_shaper(navigation_.choices.measure_axes, track(action));
+        if (idle && can_calibrate(state) && state.shaper.can_measure) session_.measure_shaper(navigation_.choices.measure_axes, track(action));
         break;
     case Action::ChooseShaper: {
         if (!idle || !state.shaper.present || is_pending(action) || place >= kShaperTypes.size()) break;
@@ -781,9 +781,9 @@ void Controller::drop_stale_dialogs() {
         (navigation_.overlay == ui::Overlay::ConfirmUpdate && !can_install_updates(session_.state())) ||
         (navigation_.overlay == ui::Overlay::ConfirmRestart &&
          !can_restart(session_.state(), navigation_.choices.restart)) ||
-        ((navigation_.overlay == ui::Overlay::ConfirmStart || navigation_.overlay == ui::Overlay::ConfirmRepeatPastPrint ||
-          navigation_.overlay == ui::Overlay::ConfirmMeasureShaper) &&
-         !is_free(session_.state()))) {
+        ((navigation_.overlay == ui::Overlay::ConfirmStart || navigation_.overlay == ui::Overlay::ConfirmRepeatPastPrint) &&
+         !is_free(session_.state())) ||
+        (navigation_.overlay == ui::Overlay::ConfirmMeasureShaper && !can_calibrate(session_.state()))) {
         navigation_.overlay = ui::Overlay::None;
     }
     if (navigation_.page == ui::Page::Tune && session_.availability() == Availability::Ready && !active) {

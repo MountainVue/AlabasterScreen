@@ -155,17 +155,21 @@ void Screen::filament() {
     }
     const int status_y = body_.bottom() - 52;
     const int lengths_y = status_y - kGap - kSegments;
-    const int row = (lengths_y - kGap - top - kGap) / 2;
-    const std::vector<Rect> upper = cells(body_.x, top, body_.w, row, {1, 1});
-    const std::vector<Rect> lower = cells(body_.x, lengths_y - kGap - row, body_.w, row, {1, 1});
-
     const bool hot = hot_enough(s_);
     const bool ready = live_ && can_extrude(s_) && !moving();
     const std::string length = std::to_string(kExtrudeLengths[view_.choices.extrude_length]);
-    button(upper[0], {t_(Text::LoadFilament), {Action::LoadFilament}, &icon_down_24, ButtonKind::Neutral,
-                      ready && s_.has_load_macro});
-    button(upper[1], {t_(Text::UnloadFilament), {Action::UnloadFilament}, &icon_up_24, ButtonKind::Neutral,
-                      ready && s_.has_unload_macro});
+    std::vector<ButtonSpec> macros;
+    if (!s_.load_macro.empty()) {
+        macros.push_back({t_(Text::LoadFilament), {Action::LoadFilament}, &icon_down_24, ButtonKind::Neutral, ready});
+    }
+    if (!s_.unload_macro.empty()) {
+        macros.push_back({t_(Text::UnloadFilament), {Action::UnloadFilament}, &icon_up_24, ButtonKind::Neutral, ready});
+    }
+    const int room = lengths_y - kGap - top;
+    const int row = macros.empty() ? room : (room - kGap) / 2;
+    const std::vector<Rect> upper = cells(body_.x, top, body_.w, row, std::vector<double>(macros.size(), 1));
+    for (std::size_t i = 0; i < macros.size(); ++i) button(upper[i], macros[i]);
+    const std::vector<Rect> lower = cells(body_.x, lengths_y - kGap - row, body_.w, row, {1, 1});
     button(lower[0], {format(t_(Text::ExtrudeLength), {{"length", length}}), {Action::Extrude}, &icon_add_24,
                       ButtonKind::Neutral, ready});
     button(lower[1], {format(t_(Text::RetractLength), {{"length", length}}), {Action::Retract}, &icon_minus_24,

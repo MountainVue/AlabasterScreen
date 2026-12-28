@@ -473,8 +473,8 @@
       "nb": "Rengjør dysen og fjern alt fra byggeplaten."
     },
     "paperStart": {
-      "en": "Press Start. The printer homes if it needs to and moves over the bed.",
-      "nb": "Trykk Start. Skriveren nullstiller ved behov og går over byggeplaten."
+      "en": "Press Start. The printer moves over the bed.",
+      "nb": "Trykk Start. Skriveren går over byggeplaten."
     },
     "paperLower": {
       "en": "Lower the nozzle until a sheet of paper just drags, then accept.",
@@ -489,8 +489,8 @@
       "nb": "Start"
     },
     "findingBed": {
-      "en": "Homing and finding the bed",
-      "nb": "Nullstiller og finner byggeplaten"
+      "en": "Finding the bed",
+      "nb": "Finner byggeplaten"
     },
     "nozzleHeight": {
       "en": "Nozzle height",
@@ -989,20 +989,20 @@
       "nb": "Mål på nytt"
     },
     "probingScrews": {
-      "en": "Homing and measuring at each screw",
-      "nb": "Nullstiller og måler ved hver skrue"
+      "en": "Measuring at each screw",
+      "nb": "Måler ved hver skrue"
     },
     "screwsStart": {
-      "en": "Press Start. The printer homes if it needs to and lowers the nozzle at each screw.",
-      "nb": "Trykk Start. Skriveren nullstiller ved behov og senker dysen ved hver skrue."
+      "en": "Press Start. The printer lowers the nozzle at each screw.",
+      "nb": "Trykk Start. Skriveren senker dysen ved hver skrue."
     },
     "screwsTurn": {
       "en": "Turn the screw until a sheet of paper just drags.",
       "nb": "Drei skruen til et papirark så vidt tar imot."
     },
     "startingScrews": {
-      "en": "Homing and moving to the first screw",
-      "nb": "Nullstiller og går til den første skruen"
+      "en": "Moving to the first screw",
+      "nb": "Går til den første skruen"
     },
     "everyScrewAccepted": {
       "en": "Every screw is accepted",

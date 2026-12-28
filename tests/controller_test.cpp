@@ -128,14 +128,33 @@ TEST_CASE("cancelling asks first, and only the answer reaches the printer") {
     app.controller.on_action(Action::Cancel, 0);
     app.controller.tick(app.now);
     CHECK(app.profile.view.overlay == ui::Overlay::ConfirmCancel);
-    CHECK_FALSE(app.sent("printer.print.cancel"));
+    CHECK(app.script().empty());
     app.controller.on_action(Action::ConfirmCancel, 0);
     app.controller.tick(app.now);
-    CHECK(app.sent("printer.print.cancel"));
+    CHECK(app.script() == "CANCEL_PRINT\nTURN_OFF_HEATERS");
     CHECK(app.profile.view.is_pending(Action::ConfirmCancel));
-    app.transport.respond("printer.print.cancel", "\"ok\"");
+    app.transport.respond("printer.gcode.script", "\"ok\"");
     app.controller.tick(app.now);
     CHECK(app.profile.view.pending.empty());
+}
+
+TEST_CASE("starting, pausing, resuming and cancelling pass over the macros that replaced them") {
+    App app;
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_ready"})");
+    app.transport.respond("printer.objects.list", R"({"objects":["gcode_macro PAUSE"]})");
+    app.transport.respond("printer.objects.query", R"({"status":{"configfile":{"settings":{
+        "gcode_macro pause":{"rename_existing":"PAUSE_BASE"},"gcode_macro resume":{"rename_existing":"RESUME_BASE"},
+        "gcode_macro cancel_print":{"rename_existing":"CANCEL_PRINT_BASE"},
+        "gcode_macro sdcard_print_file":{"rename_existing":"SDCARD_PRINT_FILE_BASE"}}}}})");
+    app.subscribed(kPrinting);
+    app.controller.on_action(Action::Pause, 0);
+    CHECK(app.script() == "PAUSE_BASE");
+    app.controller.on_action(Action::Resume, 0);
+    CHECK(app.script() == "RESUME_BASE");
+    app.controller.on_action(Action::ConfirmCancel, 0);
+    CHECK(app.script() == "CANCEL_PRINT_BASE\nTURN_OFF_HEATERS");
+    app.session.start("dir/a part.gcode", nullptr);
+    CHECK(app.script() == "SDCARD_PRINT_FILE_BASE FILENAME=\"dir/a part.gcode\"");
 }
 
 TEST_CASE("an unanswered question does not come back for another print") {
@@ -352,10 +371,12 @@ TEST_CASE("homing, extruding and the mesh send Klipper's own commands") {
     CHECK(app.script() == "G28 X Y\nM400");
     app.controller.on_action(Action::Retract, 0);
     CHECK(app.script().find("M83\nG1 E-25 F300\n") != std::string::npos);
-    app.controller.on_action(Action::CalibrateMesh, 0);
-    CHECK(app.script() == "G28\nBED_MESH_CALIBRATE");
     app.controller.on_action(Action::LoadMesh, 0);
     CHECK(app.script() == "BED_MESH_PROFILE LOAD=\"cold\"");
+    App homed;
+    homed.equipped("standby");
+    homed.controller.on_action(Action::CalibrateMesh, 0);
+    CHECK(homed.script() == "BED_MESH_CALIBRATE");
 }
 
 TEST_CASE("quick presses on a dial add up, and only the last value follows the first") {
@@ -519,11 +540,11 @@ void status(App& app, const std::string& json) {
 
 } // namespace
 
-TEST_CASE("the paper test homes, moves over the bed and starts Klipper's calibration") {
+TEST_CASE("the paper test moves over the bed and starts Klipper's calibration") {
     App app;
-    app.equipped("standby", "");
+    app.equipped("standby");
     app.controller.on_action(Action::StartZCalibration, 0);
-    CHECK(app.script() == "G28\nSAVE_GCODE_STATE NAME=_alabaster_screen_move\nG90\nG1 Z10 F600\nG1 X150 Y150 F6000\n"
+    CHECK(app.script() == "SAVE_GCODE_STATE NAME=_alabaster_screen_move\nG90\nG1 Z10 F600\nG1 X150 Y150 F6000\n"
                           "RESTORE_GCODE_STATE NAME=_alabaster_screen_move\nPROBE_CALIBRATE");
     app.controller.on_action(Action::StartZCalibration, 0);
     app.controller.on_action(Action::HomeAxes, 0);
@@ -1160,11 +1181,35 @@ TEST_CASE("a print or a move refuses every calibration") {
     CHECK(moving.transport.sent.empty());
 }
 
-TEST_CASE("the screws are measured after homing, only when that is needed") {
+TEST_CASE("no calibration starts until every axis is homed") {
+    for (const char* homed : {"", "xy", "z"}) {
+        App app;
+        calibratable(app, "standby", homed);
+        for (Action action : {Action::MeasureScrews, Action::StartScrews, Action::ConfirmMeasureShaper,
+                              Action::CalibrateMesh, Action::StartZCalibration}) {
+            app.controller.on_action(action, 0);
+        }
+        CHECK(app.transport.sent.empty());
+        app.controller.on_action(Action::HomeAxes, static_cast<int>(ui::HomeAxes::All));
+        CHECK(app.script() == "G28\nM400");
+    }
+}
+
+TEST_CASE("Load and Unload run the printer's own macro, whichever name it has") {
     App app;
-    calibratable(app, "standby", "");
-    app.controller.on_action(Action::MeasureScrews, 0);
-    CHECK(app.script() == "G28\nSCREWS_TILT_CALCULATE");
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_ready"})");
+    app.transport.respond("printer.objects.list", R"({"objects":["gcode_macro FILAMENT_LOAD"]})");
+    app.transport.respond("printer.objects.query", R"({"status":{"configfile":{"settings":{}}}})");
+    app.transport.respond("printer.objects.subscribe", R"({"status":{"webhooks":{"state":"ready"},
+        "print_stats":{"state":"standby"},"extruder":{"temperature":240,"target":240}}})");
+    app.transport.sent.clear();
+    app.controller.on_action(Action::UnloadFilament, 0);
+    CHECK(app.script().empty());
+    app.controller.on_action(Action::LoadFilament, 0);
+    CHECK(app.script() == "FILAMENT_LOAD");
+}
+
+TEST_CASE("the screws are measured, and the result is read before the page shows it") {
     App homed;
     calibratable(homed);
     homed.controller.on_action(Action::MeasureScrews, 0);

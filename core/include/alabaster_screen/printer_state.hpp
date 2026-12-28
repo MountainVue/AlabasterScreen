@@ -188,8 +188,9 @@ struct PrinterState {
 
     std::vector<Output> outputs;
     std::vector<Macro> macros;
-    bool has_load_macro = false;
-    bool has_unload_macro = false;
+    /** The macros behind Load and Unload on Filament; empty on a printer without one. */
+    std::string load_macro;
+    std::string unload_macro;
     std::optional<BedMesh> mesh; // absent on a printer without a `[bed_mesh]`
 
     /** Spoolman is set up and answering. */
@@ -254,6 +255,9 @@ bool is_calibrating(const PrinterState& state);
 
 /** No print, not even a paused one, and no calibration. */
 bool is_free(const PrinterState& state);
+
+/** Every calibration moves all three axes, so they must be homed first. */
+bool can_calibrate(const PrinterState& state);
 
 /** A paused print may be jogged, to reach the nozzle; a running one may not. */
 bool can_jog(const PrinterState& state, Axis axis);

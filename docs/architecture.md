@@ -105,6 +105,9 @@ and when its command is sent:
 - Nothing moves or extrudes from the screen while printing. Homing, motors off
   and changing the mesh also wait while a print is paused.
 - An axis moves only when homed, within its travel, and Z not below 0.
+- Calibrating the mesh, the Z offset, the bed screws and the input shaper needs
+  all three axes homed. The screen never homes on its own: until they are, the
+  button that starts one is disabled and Home all stands next to it.
 - Extruding needs the printer's `min_extrude_temp`, or 170° where that is 0.
 - While the nozzle is calibrated against a sheet of paper nothing else moves the
   printer, one step is sent at a time, and below 1 mm a step down is at most
@@ -115,8 +118,15 @@ and when its command is sent:
 
 G-code from the screen uses Klipper's built-in commands. Where a macro has
 replaced one with `rename_existing`, `Session` calls the renamed original. The
-exceptions are the macros the user runs from Macros, Load and Unload on
-Filament, and pause, resume and cancel, which Moonraker runs.
+exceptions are the macros the user runs from Macros, and Load and Unload on
+Filament. Load runs `LOAD_FILAMENT` or `FILAMENT_LOAD`, Unload `UNLOAD_FILAMENT`
+or `FILAMENT_UNLOAD`, and a button without a macro is hidden. Klipper cannot say
+whether a macro needs homing, so none of these wait for it.
+
+Pause, resume and cancel are Klipper's `PAUSE`, `RESUME` and `CANCEL_PRINT`, sent
+as G-code because Moonraker's methods for them run the macros. Klipper's own
+neither park the toolhead nor turn anything off, so cancelling also sends
+`TURN_OFF_HEATERS`.
 
 Home and Heat have room for three presets. With more, the third button opens a
 list of the rest.
@@ -209,7 +219,7 @@ can read a program's arguments.
 **Bed screws** offers what the printer has: `[screws_tilt_adjust]` measures with
 the probe, `[bed_screws]` goes from screw to screw with a sheet of paper. With
 both, the page measures and has a button for paper; with neither, the tile is
-dimmed. Both home first when needed, and wait for a print or a pause to end. A
+dimmed. Both need homed axes, and wait for a print or a pause to end. A
 screw within 6 minutes of a turn is shown as level, the limit Klipper's manual
 gives. While the paper round is active nothing else may move the printer, as in
 the paper test. Klipper reports it in `bed_screws`, not `manual_probe`, and
@@ -220,7 +230,7 @@ answers its commands before the nozzle has arrived, so each is followed by
 `[resonance_tester]`, and sets an axis by hand with `SET_INPUT_SHAPER`. Klipper
 has no status object for the shaper: the page asks with a bare
 `SET_INPUT_SHAPER`, and reads progress and results from the console's lines.
-Measuring homes first when needed and always asks, because only the emergency
+Measuring needs homed axes and always asks, because only the emergency
 stop ends it early. Its result is in use at once and kept by `SAVE_CONFIG`; one
 set by hand lasts until Klipper restarts. Everything on the page waits for a
 print, a pause or a calibration to end. The tile is dimmed on a printer with

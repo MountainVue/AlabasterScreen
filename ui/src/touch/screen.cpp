@@ -143,6 +143,17 @@ Rect Screen::subpage(const std::string& title) {
     return below_title();
 }
 
+ButtonSpec Screen::home_all() const {
+    return {t_(Text::HomeAll), {Action::HomeAxes, static_cast<int>(HomeAxes::All)}, &icon_home_24, ButtonKind::Primary, is_idle()};
+}
+
+void Screen::calibration_button(const Rect& r, const ButtonSpec& spec) {
+    if (all_homed(s_)) return button(r, spec);
+    const std::vector<Rect> places = buttons(r.x, r.y, r.w, r.h, {1, 1});
+    button(places[0], home_all());
+    button(places[1], spec);
+}
+
 void Screen::rows(const Rect& area, const std::string& key, std::size_t count, int row_height,
                   const std::function<std::optional<Command>(std::size_t)>& command,
                   const std::function<void(const Rect&, std::size_t)>& row) {

@@ -259,6 +259,53 @@ TEST_CASE("moving follows the homed axes, and homing waits until no print is loa
     CHECK(tap_all().empty());
 }
 
+TEST_CASE("a calibration waits for homing, and its page offers it") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.state.mesh.emplace();
+    screen.state.screw_tilt.emplace();
+    screen.state.shaper.present = screen.state.shaper.can_measure = true;
+    screen.state.z_calibration.command = "PROBE_CALIBRATE";
+    const std::pair<Action, int> home{Action::HomeAxes, 0};
+    const auto taps = [&](Page page, bool homed, std::initializer_list<lv_point_t> points) {
+        screen.view.page = page;
+        screen.state.motion.homed = {true, true, homed};
+        screen.taps.clear();
+        screen.show();
+        for (const lv_point_t& p : points) screen.tap(p.x, p.y);
+        return screen.taps;
+    };
+    constexpr lv_point_t kLeft{200, 440}, kRight{700, 440}, kSideUpper{680, 374};
+    CHECK(taps(Page::BedMesh, false, {kSideUpper, kRight}) == Taps{home});
+    CHECK(taps(Page::BedMesh, true, {kRight}) == Taps{{Action::CalibrateMesh, 0}});
+    CHECK(taps(Page::BedScrews, false, {kSideUpper, kRight}) == Taps{home});
+    CHECK(taps(Page::BedScrews, true, {kRight}) == Taps{{Action::MeasureScrews, 0}});
+    CHECK(taps(Page::ZOffset, false, {kLeft, kRight}) == Taps{home});
+    CHECK(taps(Page::ZOffset, true, {kLeft}) == Taps{{Action::StartZCalibration, 0}});
+    CHECK(taps(Page::InputShaper, false, {kLeft, kRight}) == Taps{home});
+    CHECK(taps(Page::InputShaper, true, {kRight}) == Taps{{Action::AskMeasureShaper, static_cast<int>(ShaperAxes::Both)}});
+}
+
+TEST_CASE("Load and Unload are shown only with a macro behind them") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    screen.state.extruder.present = true;
+    screen.state.extruder.temperature = 240;
+    screen.view.page = Page::Filament;
+    const auto taps = [&] {
+        screen.taps.clear();
+        screen.show();
+        screen.tap(200, 110);
+        screen.tap(650, 110);
+        return screen.taps;
+    };
+    CHECK(taps() == Taps{{Action::Extrude, 0}, {Action::Retract, 0}});
+    screen.state.unload_macro = "FILAMENT_UNLOAD";
+    CHECK(taps() == Taps{{Action::UnloadFilament, 0}, {Action::UnloadFilament, 0}});
+    screen.state.load_macro = "LOAD_FILAMENT";
+    CHECK(taps() == Taps{{Action::LoadFilament, 0}, {Action::UnloadFilament, 0}});
+}
+
 TEST_CASE("Back leads to the page before, and the side bar starts over") {
     Navigation navigation;
     const auto show = [&](Page page) { navigate(navigation, Action::ShowPage, static_cast<int>(page)); };
@@ -977,6 +1024,7 @@ TEST_CASE("the result of the last print can be closed") {
 
 TEST_CASE("the bed screws' answers take a tap only in a round, and cancelling always does") {
     Screen screen;
+    screen.state.motion.homed = {true, true, true};
     screen.state.job = JobState::Standby;
     screen.state.screw_round.emplace();
     screen.state.screw_round->screws = {{"A", 0, 0}, {"B", 10, 0}};
@@ -1001,6 +1049,7 @@ TEST_CASE("the bed screws' answers take a tap only in a round, and cancelling al
 
 TEST_CASE("vibrations cannot be measured during a print, nor twice at once") {
     Screen screen;
+    screen.state.motion.homed = {true, true, true};
     screen.state.shaper.present = screen.state.shaper.can_measure = true;
     screen.view.page = Page::InputShaper;
     screen.show();

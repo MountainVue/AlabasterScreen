@@ -360,14 +360,20 @@ void Session::gcode(const std::string& script, CommandResult done) {
     command("printer.gcode.script", params, std::move(done));
 }
 
-void Session::pause(CommandResult done) { command("printer.print.pause", std::move(done)); }
-void Session::resume(CommandResult done) { command("printer.print.resume", std::move(done)); }
-void Session::cancel(CommandResult done) { command("printer.print.cancel", std::move(done)); }
+// Moonraker's own methods for these three run the macros that replaced them.
+void Session::pause(CommandResult done) { gcode("PAUSE", std::move(done)); }
+void Session::resume(CommandResult done) { gcode("RESUME", std::move(done)); }
+// Klipper's own CANCEL_PRINT leaves the heaters on.
+void Session::cancel(CommandResult done) { gcode("CANCEL_PRINT\nTURN_OFF_HEATERS", std::move(done)); }
 void Session::firmware_restart(CommandResult done) { command("printer.firmware_restart", std::move(done)); }
 void Session::restart_klipper(CommandResult done) { command("printer.restart", std::move(done)); }
 void Session::emergency_stop(CommandResult done) { command("printer.emergency_stop", std::move(done)); }
 
 void Session::start(const std::string& filename, CommandResult done) {
+    if (state_.renamed_commands.count("SDCARD_PRINT_FILE") > 0) {
+        gcode("SDCARD_PRINT_FILE FILENAME=\"" + filename + "\"", std::move(done));
+        return;
+    }
     JsonDocument params;
     params["filename"] = filename;
     command("printer.print.start", params, std::move(done));
@@ -486,7 +492,7 @@ void Session::run_macro(const std::string& name, CommandResult done) {
 }
 
 void Session::calibrate_mesh(CommandResult done) {
-    gcode(all_homed(state_) ? "BED_MESH_CALIBRATE" : "G28\nBED_MESH_CALIBRATE", std::move(done));
+    gcode("BED_MESH_CALIBRATE", std::move(done));
 }
 
 void Session::load_mesh(const std::string& profile, CommandResult done) {
@@ -499,15 +505,13 @@ void Session::start_z_calibration(CommandResult done) {
     constexpr double kTravelHeight = 10;
     const ZCalibration& calibration = state_.z_calibration;
     const Motion& motion = state_.motion;
-    const bool homed = all_homed(state_);
-    std::string script = homed ? "" : "G28\n";
     std::array<double, 2> over_bed{};
     for (std::size_t i = 0; i < 2; ++i) {
         over_bed[i] = calibration.over_bed ? (*calibration.over_bed)[i]
                                            : (motion.minimum[i].value_or(0) + motion.maximum[i].value_or(0)) / 2;
     }
-    script += "SAVE_GCODE_STATE NAME=_alabaster_screen_move\nG90\n";
-    if (!homed || motion.position[2] < kTravelHeight) script += "G1 Z" + number(kTravelHeight) + " F600\n";
+    std::string script = "SAVE_GCODE_STATE NAME=_alabaster_screen_move\nG90\n";
+    if (motion.position[2] < kTravelHeight) script += "G1 Z" + number(kTravelHeight) + " F600\n";
     script += "G1 X" + number(over_bed[0]) + " Y" + number(over_bed[1]) +
               " F6000\nRESTORE_GCODE_STATE NAME=_alabaster_screen_move\n";
     gcode(script + calibration.command, [this, connection = connection_, done = std::move(done)](const RpcError* error) {
@@ -542,8 +546,8 @@ void Session::end_z_calibration(bool accept, CommandResult done) {
     });
 }
 
-void Session::run_homed(const std::string& script, const char* object, CommandResult done) {
-    gcode((all_homed(state_) ? "" : "G28\n") + script,
+void Session::run_then_reread(const std::string& script, const char* object, CommandResult done) {
+    gcode(script,
           [this, object, connection = connection_, done = std::move(done)](const RpcError* error) {
               if (error != nullptr || connection != connection_) {
                   if (done) done(error);
@@ -554,11 +558,11 @@ void Session::run_homed(const std::string& script, const char* object, CommandRe
 }
 
 void Session::measure_screws(CommandResult done) {
-    run_homed("SCREWS_TILT_CALCULATE", "screws_tilt_adjust", std::move(done));
+    run_then_reread("SCREWS_TILT_CALCULATE", "screws_tilt_adjust", std::move(done));
 }
 
 void Session::start_screw_round(CommandResult done) {
-    run_homed("BED_SCREWS_ADJUST\nM400", "bed_screws", std::move(done));
+    run_then_reread("BED_SCREWS_ADJUST\nM400", "bed_screws", std::move(done));
 }
 
 void Session::accept_screw(bool adjusted, CommandResult done) {
@@ -594,7 +598,7 @@ void Session::measure_shaper(ShaperAxes axes, CommandResult done) {
     begin_measuring(state_.shaper, axes);
     changed();
     const char* axis = axes == ShaperAxes::X ? " AXIS=X" : axes == ShaperAxes::Y ? " AXIS=Y" : "";
-    gcode((all_homed(state_) ? "" : "G28\n") + std::string("SHAPER_CALIBRATE") + axis,
+    gcode(std::string("SHAPER_CALIBRATE") + axis,
           [this, done = std::move(done)](const RpcError* error) {
               end_measuring(state_.shaper);
               if (done) done(error);

@@ -34,8 +34,8 @@ void Screen::z_offset() {
         numbered_steps(guide, {t_(Text::PaperClean), t_(Text::PaperStart),
                                t_(view_.invert_z ? Text::PaperRaise : Text::PaperLower)});
     }
-    button(start, {t_(Text::StartCalibration), {Action::StartZCalibration}, &icon_play_24,
-                   s_.config_pending ? ButtonKind::Neutral : ButtonKind::Primary, is_idle()});
+    calibration_button(start, {t_(Text::StartCalibration), {Action::StartZCalibration}, &icon_play_24,
+                               s_.config_pending ? ButtonKind::Neutral : ButtonKind::Primary, may_calibrate()});
 }
 
 Rect Screen::unsaved_results(const Rect& area) {

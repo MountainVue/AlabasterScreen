@@ -92,6 +92,7 @@ public:
 
     void pause(CommandResult done);
     void resume(CommandResult done);
+    /** Turns the heaters off as well. */
     void cancel(CommandResult done);
     void start(const std::string& filename, CommandResult done);
     void firmware_restart(CommandResult done);
@@ -119,20 +120,20 @@ public:
     void set_output(const Output& output, double value, CommandResult done);
     /** The only way to a macro: the user picked it. */
     void run_macro(const std::string& name, CommandResult done);
-    /** Homes first when needed. */
+    /** This and every other calibration need `can_calibrate`. */
     void calibrate_mesh(CommandResult done);
     void load_mesh(const std::string& profile, CommandResult done);
     void clear_mesh(CommandResult done);
 
-    /** Homes when needed, moves over the bed and starts the paper test. */
+    /** Moves over the bed and starts the paper test. */
     void start_z_calibration(CommandResult done);
     /** One press of the paper test, see `paper_distance`. Answered once `state()` has the new height. */
     void move_paper_test(double step, bool closer, CommandResult done);
     /** Ends the paper test, keeping its result or not, and lifts the nozzle off the paper. */
     void end_z_calibration(bool accept, CommandResult done);
-    /** Homes when needed and probes the bed at every screw. Answered once `state()` has the result. */
+    /** Probes the bed at every screw. Answered once `state()` has the result. */
     void measure_screws(CommandResult done);
-    /** Homes when needed and lowers the nozzle at the first screw. */
+    /** Lowers the nozzle at the first screw. */
     void start_screw_round(CommandResult done);
     /** Goes on to the next screw. `adjusted`: this one was turned, so all of them are checked again. */
     void accept_screw(bool adjusted, CommandResult done);
@@ -141,7 +142,7 @@ public:
 
     /** Asks for the input shaper's values, which Klipper answers on the console. */
     void fetch_shaper();
-    /** Homes when needed and shakes the toolhead for minutes. Nothing but an emergency stop ends it early. */
+    /** Shakes the toolhead for minutes. Nothing but an emergency stop ends it early. */
     void measure_shaper(ShaperAxes axes, CommandResult done);
     void set_shaper_type(Axis axis, const std::string& type, CommandResult done);
     void set_shaper_frequency(Axis axis, double frequency, CommandResult done);
@@ -220,7 +221,7 @@ private:
     void fetch_announcements();
     void fetch_history();
     void collect_notices();
-    void run_homed(const std::string& script, const char* object, CommandResult done);
+    void run_then_reread(const std::string& script, const char* object, CommandResult done);
     void set_shaper(Axis axis, const std::string& setting, const std::string& value, CommandResult done);
     void fetch_metadata_if_needed();
     void apply(JsonObjectConst status);
