@@ -406,6 +406,7 @@ std::optional<LastJob> parse_last_job(JsonObjectConst job) {
     const std::string_view status = job["status"] | "";
     if (status.empty() || status == "in_progress") return std::nullopt;
     LastJob result;
+    result.id = job["job_id"] | "";
     result.filename = job["filename"] | "";
     result.outcome = status == "completed"   ? JobState::Complete
                      : status == "cancelled" ? JobState::Cancelled

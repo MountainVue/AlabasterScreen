@@ -14,6 +14,9 @@ namespace alabaster_screen {
 namespace {
 
 constexpr std::size_t kRecentFiles = 3;
+/** Where Moonraker's database keeps what must outlive this app. */
+constexpr const char* kDatabase = "alabaster_screen";
+constexpr const char* kClosedResult = "closed_result";
 
 /** Without trailing zeros, and never in the exponent form Klipper cannot read. */
 std::string number(double value) {
@@ -137,6 +140,7 @@ void Session::discover_and_subscribe() {
         fetch_limits();
         fetch_temperature_store();
         fetch_last_job();
+        fetch_closed_result();
         fetch_spoolman();
         fetch_recent_files();
         if (browsing_) fetch_folder();
@@ -197,6 +201,38 @@ void Session::fetch_last_job() {
                       changed();
                   }
               });
+}
+
+void Session::fetch_closed_result() {
+    const std::uint32_t connection = connection_;
+    JsonDocument params;
+    params["namespace"] = kDatabase;
+    params["key"] = kClosedResult;
+    rpc_.call("server.database.get_item", params.as<JsonVariantConst>(),
+              [this, connection](JsonVariantConst result, const RpcError* error) {
+                  if (connection != connection_) return;
+                  // Moonraker answers with an error until something has been saved.
+                  if (error == nullptr) closed_result_ = result["value"] | "";
+                  if (!closed_result_) closed_result_ = "";
+                  changed();
+              });
+}
+
+bool Session::has_open_result() const {
+    if (!closed_result_ || has_active_job(state_)) return false;
+    const std::optional<LastJob> job = finished_job(state_);
+    return job && !job->id.empty() && job->id != *closed_result_;
+}
+
+void Session::close_result() {
+    if (!has_open_result()) return;
+    closed_result_ = finished_job(state_)->id;
+    JsonDocument params;
+    params["namespace"] = kDatabase;
+    params["key"] = kClosedResult;
+    params["value"] = *closed_result_;
+    rpc_.call("server.database.post_item", params.as<JsonVariantConst>(), [](JsonVariantConst, const RpcError*) {});
+    changed();
 }
 
 void Session::sample_temperatures() {

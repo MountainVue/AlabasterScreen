@@ -305,6 +305,9 @@ int main(int argc, char** argv) {
         view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
         view.clock = fixture["clock"] | "";
         view.date = fixture["date"] | "";
+        view.open_result = fixture["open_result"] | false;
+        view.last_job_time = fixture["last_job_time"] | "";
+        view.last_job_today = fixture["last_job_today"] | false;
         view.page = parse_page(fixture["page"] | "home");
         if (fixture["keypad"].is<JsonObjectConst>()) {
             const std::string heater = fixture["keypad"]["heater"] | "extruder";

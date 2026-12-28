@@ -979,3 +979,41 @@ TEST_CASE("the clock's time is saved before it counts") {
     CHECK(parse_config("[main]\nclock_after: 0\n").clock_minutes == 0);
     CHECK(parse_config("[main]\nclock_after: -1\n").warnings.size() == 1);
 }
+
+TEST_CASE("the result of a print stays on Home until it is closed, also after a restart") {
+    App app;
+    app.subscribed(R"({"state":"complete","filename":"a.gcode"})");
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_history_changed","params":[{"action":"finished","job":
+        {"job_id":"00001A","filename":"a.gcode","status":"completed",
+         "metadata":{"thumbnails":[{"width":300,"relative_path":".thumbs/a.png"}]}}}]})");
+    app.controller.tick(app.now);
+    CHECK_FALSE(app.profile.view.open_result);
+
+    SUBCASE("closed on this screen") {
+        app.transport.receive(R"({"jsonrpc":"2.0","id":)" +
+                              std::to_string(app.transport.last("server.database.get_item")["id"].as<unsigned>()) +
+                              R"(,"error":{"code":404,"message":"Key not found"}})");
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.open_result);
+        CHECK(app.fetched == std::vector<std::string>{".thumbs/a.png"});
+        app.controller.on_action(Action::CloseResult, 0);
+        app.controller.tick(app.now);
+        CHECK_FALSE(app.profile.view.open_result);
+        CHECK(app.transport.last("server.database.post_item")["params"]["value"] == "00001A");
+        CHECK_FALSE(app.sent("printer.gcode.script"));
+
+        app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_history_changed","params":[{"action":"finished",
+            "job":{"job_id":"00001B","filename":"a.gcode","status":"completed"}}]})");
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.open_result);
+        app.transport.receive(
+            R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":"printing"}},1]})");
+        app.controller.tick(app.now);
+        CHECK_FALSE(app.profile.view.open_result);
+    }
+    SUBCASE("closed before the restart") {
+        app.transport.respond("server.database.get_item", R"({"value":"00001A"})");
+        app.controller.tick(app.now);
+        CHECK_FALSE(app.profile.view.open_result);
+    }
+}

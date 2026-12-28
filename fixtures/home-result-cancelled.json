@@ -1,0 +1,122 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300
+    },
+    "heater_bed": {
+      "max_temp": 120
+    }
+  },
+  "thumbnail": "cube.png",
+  "last_job": {
+    "filename": "Toolhead_cover_with_a_very_long_name_that_does_not_fit_v12.gcode",
+    "status": "cancelled",
+    "print_duration": 2460,
+    "filament_used": 3600,
+    "end_time": 1798378440,
+    "metadata": {
+      "estimated_time": 11640,
+      "filament_total": 16800,
+      "filament_weight_total": 42,
+      "filament_type": "ABS",
+      "layer_count": 212
+    }
+  },
+  "last_job_time": "14:34",
+  "last_job_today": true,
+  "recent": {
+    "files": [
+      {
+        "filename": "Voron_Design_Cube_v7.gcode",
+        "modified": 900,
+        "when": "Today 11:20",
+        "estimated_time": 11640,
+        "filament_weight_total": 42,
+        "filament_type": "ABS",
+        "filament_total": 16800,
+        "layer_height": 0.2,
+        "first_layer_extr_temp": 245,
+        "first_layer_bed_temp": 100,
+        "thumbnails": [
+          {
+            "width": 300,
+            "relative_path": ".thumbs/a.png"
+          }
+        ]
+      },
+      {
+        "filename": "Skirt_front_left_x2.gcode",
+        "modified": 800,
+        "when": "Yesterday",
+        "estimated_time": 20880,
+        "filament_weight_total": 96,
+        "filament_type": "ABS",
+        "filament_total": 38400,
+        "layer_height": 0.2,
+        "first_layer_extr_temp": 245,
+        "first_layer_bed_temp": 100,
+        "thumbnails": [
+          {
+            "width": 300,
+            "relative_path": ".thumbs/a.png"
+          }
+        ]
+      },
+      {
+        "filename": "Bearing_spacer_608_x12.gcode",
+        "modified": 700,
+        "when": "Yesterday",
+        "estimated_time": 2280,
+        "filament_weight_total": 9,
+        "filament_type": "PETG",
+        "filament_total": 3600,
+        "layer_height": 0.2,
+        "first_layer_extr_temp": 245,
+        "first_layer_bed_temp": 100,
+        "thumbnails": [
+          {
+            "width": 300,
+            "relative_path": ".thumbs/a.png"
+          }
+        ]
+      }
+    ]
+  },
+  "open_result": true
+}

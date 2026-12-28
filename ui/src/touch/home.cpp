@@ -101,6 +101,50 @@ void Screen::job() {
     button(actions[2], {t_(Text::Cancel), {Action::Cancel}, &icon_close_24, ButtonKind::Danger, live_});
 }
 
+std::string Screen::outcome_line(const LastJob& last) const {
+    std::string line = t_(last.outcome == JobState::Complete    ? Text::LastPrintFinished
+                          : last.outcome == JobState::Cancelled ? Text::LastPrintCancelled
+                                                                : Text::LastPrintFailed);
+    // Without an end time this is the job that finished a moment ago.
+    if (last.end_time && !view_.last_job_time.empty()) {
+        line += " " + (view_.last_job_today ? format(t_(Text::TodayAt), {{"time", view_.last_job_time}})
+                                            : view_.last_job_time);
+    }
+    return line;
+}
+
+std::string Screen::usage_line(const LastJob& last) const {
+    const std::string time = format_duration(t_, last.print_duration);
+    std::string amount;
+    if (const auto grams = filament_grams(last.metadata, last.filament_used)) {
+        amount = std::to_string(std::lround(*grams)) + " g";
+    } else if (last.filament_used > 0) {
+        amount = std::to_string(std::lround(last.filament_used / 1000)) + " m";
+    }
+    if (amount.empty()) return format(t_(Text::Took), {{"time", time}});
+    if (!last.metadata.filament_type.empty()) amount += " " + last.metadata.filament_type;
+    return format(t_(Text::TookAndUsed), {{"time", time}, {"amount", amount}});
+}
+
+void Screen::result(const Rect& area, const LastJob& last) {
+    card(area);
+    const int picture_width = 172 + extra_picture_width(area.h, 236);
+    picture({area.x + kInset, area.y + kInset, picture_width, area.h - 2 * kInset}, std::nullopt);
+    const int x = area.x + kInset + picture_width + 20;
+    const int room = area.right() - kInset - x;
+    const bool completed = last.outcome == JobState::Complete;
+    const bool failed = last.outcome == JobState::Error;
+    p_.icon(x, area.y + 15, completed ? icon_check_24 : failed ? icon_warning_24 : icon_stop_24,
+            completed ? kGreen : failed ? kDangerText : kOrange);
+    p_.text(x + 31, area.y + 27, outcome_line(last), kBody, at_most(room - 31));
+    p_.text(x, area.y + 63, display_name(last.filename), kValue, at_most(room));
+    p_.text(x, area.y + 99, usage_line(last), kBody, at_most(room));
+    const std::vector<Rect> actions = buttons(x, area.bottom() - kInset - 56, room, 56, {1.2, 1});
+    button(actions[0], {t_(Text::PrintAgain), {Action::PrintAgain}, &icon_refresh_24, ButtonKind::Neutral,
+                        live_ && !moving()});
+    button(actions[1], {t_(Text::Close), {Action::CloseResult}, &icon_close_24, ButtonKind::Neutral, live_});
+}
+
 void Screen::idle() {
     std::vector<Reading> shown = readings();
     if (shown.size() > 3) shown.resize(3);
@@ -110,7 +154,9 @@ void Screen::idle() {
 
     const int presets_y = body_.bottom() - 56;
     const Rect main{body_.x, body_.y + 92 + kGap, body_.w, presets_y - kGap - (body_.y + 92 + kGap)};
-    if (view_.recent_files && !view_.recent_files->empty()) {
+    if (const std::optional<LastJob> last = finished_job(s_); view_.open_result && last) {
+        result(main, *last);
+    } else if (view_.recent_files && !view_.recent_files->empty()) {
         recent_files(main, *view_.recent_files);
     } else {
         card(main);

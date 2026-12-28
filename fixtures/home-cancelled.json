@@ -54,5 +54,6 @@
     "filament_type": "ABS",
     "layer_count": 212
   },
-  "finish_clock": "16:32"
+  "finish_clock": "16:32",
+  "open_result": true
 }

@@ -54,6 +54,8 @@ struct FileMetadata {
 
 /** The most recent finished job in Moonraker's history. */
 struct LastJob {
+    /** Moonraker's name for it; empty until the history has it. */
+    std::string id;
     std::string filename;
     JobState outcome = JobState::Unknown;
     double print_duration = 0;

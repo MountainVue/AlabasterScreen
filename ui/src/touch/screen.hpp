@@ -205,6 +205,9 @@ private:
     static int extra_picture_width(int height, int mockup_height);
     void picture(const Rect& area, std::optional<double> printed);
     void job();
+    std::string outcome_line(const LastJob& last) const;
+    std::string usage_line(const LastJob& last) const;
+    void result(const Rect& area, const LastJob& last);
     void idle();
     void recent_files(const Rect& area, const std::vector<GcodeFile>& files);
 

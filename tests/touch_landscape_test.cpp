@@ -923,3 +923,23 @@ TEST_CASE("Settings offers the time before the clock") {
     screen.tap(480, 408);
     CHECK(screen.taps == Taps{{Action::ChooseClockMinutes, 1}});
 }
+
+TEST_CASE("the result of the last print can be closed") {
+    Screen screen;
+    screen.state.job = JobState::Standby;
+    LastJob job;
+    job.id = "1";
+    job.filename = "a.gcode";
+    job.outcome = JobState::Complete;
+    screen.state.last_job = job;
+    screen.view.open_result = true;
+    screen.show();
+    screen.tap(400, 360);
+    screen.tap(700, 360);
+    CHECK(screen.taps == Taps{{Action::PrintAgain, 0}, {Action::CloseResult, 0}});
+    screen.taps.clear();
+    screen.press(400, 360);
+    screen.drag(700, 360);
+    screen.release();
+    CHECK(screen.taps.empty());
+}

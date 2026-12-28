@@ -134,6 +134,11 @@ Home without a print offers the three newest files, from `server.files.list`,
 which covers every folder and is read again when Moonraker says the files have
 changed. A file opened from there leads back to Home, not to Files.
 
+When a print has finished, failed or been cancelled, its result takes the place
+of those files until it is closed or another print starts. The id of the job
+closed last is kept in Moonraker's database, under `alabaster_screen`, so a
+closed result stays closed after a restart and an unseen one is shown again.
+
 The clock is a page that opens by itself, after the minutes set in Settings
 without a touch anywhere on the screen, and only when nothing goes on: no print
 or pause, no paper test, no update, and a connection that is current. A print

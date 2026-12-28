@@ -61,10 +61,15 @@ struct ScreenView {
     /** See `Navigation::typing`. */
     std::optional<Typing> typing;
     std::string clock; // empty when no wall clock is known
+    /** See `Session::has_open_result`. */
+    bool open_result = false;
+    /** When `state->last_job` ended: a clock time if that was today, else a date. */
+    std::string last_job_time;
+    bool last_job_today = false;
     /** Today, for the clock: "Monday 28 December". */
     std::string date;
     const TemperatureHistory* temperatures = nullptr;
-    /** The slicer's picture of the file being printed, or whose details are open; or null. */
+    /** The slicer's picture of the file being printed, just printed, or whose details are open; or null. */
     const Thumbnail* thumbnail = nullptr;
     /** None: no camera is configured. */
     std::optional<CameraView> camera;

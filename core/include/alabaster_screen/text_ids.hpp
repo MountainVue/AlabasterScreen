@@ -290,6 +290,7 @@ enum class Text : std::uint16_t {
     WrongPasswordFor,
     ForgetFailed,
     NetworkNotAllowed,
+    Close,
     AllFiles,
     ClockAfter,
     LongDate,

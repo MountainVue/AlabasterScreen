@@ -465,6 +465,7 @@ void Controller::command(ui::Action action, int argument) {
     case Action::ConfirmStart:
         if (const auto job = finished_job(state); job && !active && !calibrating) session_.start(job->filename, track(action));
         break;
+    case Action::CloseResult: session_.close_result(); break;
     case Action::Preset:
         if (place < presets_.size() && state.job != JobState::Printing) {
             session_.set_targets(presets_[place].extruder, presets_[place].bed, track(action, argument));
@@ -856,6 +857,8 @@ void Controller::update_thumbnail() {
         if (state.metadata && !state.metadata->thumbnail.empty()) {
             path = beside(state.filename, state.metadata->thumbnail);
         }
+    } else if (session_.has_open_result() && !state.last_job->metadata.thumbnail.empty()) {
+        path = beside(state.last_job->filename, state.last_job->metadata.thumbnail);
     }
 
     if (thumbnail_download_.valid()) {
@@ -941,6 +944,12 @@ void Controller::show(std::time_t now) {
         view.finish_clock = local_time(now + static_cast<std::time_t>(*left), "%H:%M");
     }
     view.date = long_date(strings_, now);
+    view.open_result = session_.has_open_result();
+    if (state.last_job && state.last_job->end_time) {
+        const auto ended = static_cast<std::time_t>(*state.last_job->end_time);
+        view.last_job_today = same_day(ended, now);
+        view.last_job_time = local_time(ended, view.last_job_today ? "%H:%M" : date_format(strings_));
+    }
     view.temperatures = &session_.temperatures();
     view.thumbnail = thumbnail_.empty() ? nullptr : &thumbnail_;
     if (session_.camera()) view.camera = camera_;

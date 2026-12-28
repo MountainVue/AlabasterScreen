@@ -908,6 +908,10 @@
       "en": "This screen may not change the network. Run scripts/install.sh again.",
       "nb": "Skjermen har ikke lov til å endre nettverket. Kjør scripts/install.sh på nytt."
     },
+    "close": {
+      "en": "Close",
+      "nb": "Lukk"
+    },
     "allFiles": {
       "en": "All files",
       "nb": "Alle filer"

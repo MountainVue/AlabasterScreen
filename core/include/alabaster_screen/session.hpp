@@ -53,6 +53,9 @@ public:
     Availability availability() const { return availability_; }
     /** The folder last asked for with `browse`. */
     const Folder& folder() const { return folder_; }
+    /** The last print has ended and nobody has closed its result yet, on this screen or before a restart. */
+    bool has_open_result() const;
+    void close_result();
     /** The newest files in `gcodes` and the folders below it; none until Moonraker has answered. */
     const std::optional<std::vector<GcodeFile>>& recent_files() const { return recent_files_; }
     /** Spoolman's spools, once `fetch_spools` has been answered. */
@@ -181,6 +184,7 @@ private:
     void fetch_limits();
     void fetch_temperature_store();
     void fetch_last_job();
+    void fetch_closed_result();
     void fetch_metadata_if_needed();
     void apply(JsonObjectConst status);
     void apply_updates(JsonVariantConst status);
@@ -205,6 +209,8 @@ private:
     Folder folder_;
     bool browsing_ = false;
     std::optional<std::vector<GcodeFile>> recent_files_;
+    /** The id of the job whose result was closed last; none until Moonraker has answered. */
+    std::optional<std::string> closed_result_;
     std::vector<Spool> spools_;
     std::optional<Webcam> camera_;
     Updates updates_;

@@ -16,6 +16,8 @@ enum class Action {
     ConfirmCancel,
     PrintAgain,
     ConfirmStart,
+    /** Takes the result of the last print off Home. */
+    CloseResult,
     Back,
     Preset,
     Cooldown,
