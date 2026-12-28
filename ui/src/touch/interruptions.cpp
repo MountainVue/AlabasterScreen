@@ -118,6 +118,26 @@ void Screen::dialog() {
         confirm = {t_(Text::TurnOff), {Action::ConfirmPowerOff}, &icon_power_24, ButtonKind::Critical};
         break;
     }
+    case Overlay::ConfirmTargets: {
+        if (!live_ || !has_active_job(s_)) return;
+        const Targets targets = targets_of(view_.choices.heating, *view_.presets);
+        const auto describe = [&](const Heater& heater, Text name, const std::optional<int>& target) {
+            if (!heater.present || !target) return;
+            if (!detail.empty()) detail += " ";
+            detail += format(t_(Text::ChangeTargetDetail), {{"heater", t_(name)},
+                                                            {"from", std::to_string(std::lround(heater.target))},
+                                                            {"to", std::to_string(*target)}});
+        };
+        describe(s_.extruder, Text::Hotend, targets.extruder);
+        describe(s_.bed, Text::Bed, targets.bed);
+        if (targets.extruder && *targets.extruder < extrude_floor(s_)) {
+            detail += " " + format(t_(Text::TargetTooCold), {{"limit", std::to_string(std::lround(extrude_floor(s_)))}});
+        }
+        title = t_(Text::ChangeTargetTitle);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::ChangeTarget), {Action::ConfirmTargets}, nullptr, ButtonKind::Critical};
+        break;
+    }
     case Overlay::ConfirmJoin:
         title = format(t_(Text::JoinTitle), {{"name", view_.choices.network}});
         detail = t_(Text::JoinDetail);

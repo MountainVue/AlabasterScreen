@@ -369,6 +369,11 @@ enum class Text : std::uint16_t {
     RemovePrintDetail,
     NoHistory,
     LoadingHistory,
+    ChangeTargetTitle,
+    ChangeTargetDetail,
+    TargetTooCold,
+    ChangeTarget,
+    ConfirmTemperature,
     Count,
 };
 

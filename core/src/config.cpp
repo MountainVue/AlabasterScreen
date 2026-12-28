@@ -147,6 +147,8 @@ Config parse_config(std::string_view text) {
                 config.screen = value.empty() ? "auto" : lower(value);
             } else if (key == "startup_animation") {
                 boolean([&](bool v) { config.startup_animation = v; });
+            } else if (key == "confirm_temperature") {
+                boolean([&](bool v) { config.confirm_temperature = v; });
             } else if (key == "clock_after") {
                 between(0, 1440, config.clock_minutes);
             } else if (key == "update_check_days") {

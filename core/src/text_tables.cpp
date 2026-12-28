@@ -367,6 +367,11 @@ const char* const kText_en[] = {
     "{name}. The file and the totals are kept.",
     "Nothing has been printed yet",
     "Getting the history from Moonraker",
+    "Change the temperature?",
+    "{heater} from {from}° to {to}°.",
+    "Below {limit}° the printer cannot extrude.",
+    "Change",
+    "Ask before large temperature changes in a print",
 };
 
 const char* const kText_nb[] = {
@@ -733,6 +738,11 @@ const char* const kText_nb[] = {
     "{name}. Filen og totalene beholdes.",
     "Ingenting er skrevet ut ennå",
     "Henter historikken fra Moonraker",
+    "Endre temperaturen?",
+    "{heater} fra {from}° til {to}°.",
+    "Under {limit}° kan ikke skriveren ekstrudere.",
+    "Endre",
+    "Spør før store temperaturendringer under utskrift",
 };
 
 const LanguageTable kLanguages[] = {

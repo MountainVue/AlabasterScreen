@@ -27,6 +27,8 @@ struct Settings {
     int rotation = 0;
     bool invert_z = false;
     bool startup_animation = true;
+    /** See `Config::confirm_temperature`. */
+    bool confirm_temperature = true;
     /** See `Config::clock_minutes`. */
     int clock_minutes = 0;
     /** See `Config::update_check_days`. */
@@ -110,6 +112,8 @@ private:
     void update_network();
     void report_join(JoinResult result);
     void drop_stale_dialogs();
+    bool may_change_targets(const ui::Command& change) const;
+    void change_targets(const ui::Command& change, bool confirmed);
     void leave_missing_page();
     void set_limit(Limit limit, double value);
     void update_thumbnail();

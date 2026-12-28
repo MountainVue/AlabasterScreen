@@ -519,6 +519,21 @@ bool can_extrude(const PrinterState& state) {
            hot_enough(state);
 }
 
+bool can_set_targets(const PrinterState& state, const Targets& targets) {
+    return state.job != JobState::Printing || (targets.extruder != 0 && targets.bed != 0);
+}
+
+bool should_confirm_targets(const PrinterState& state, const Targets& targets) {
+    constexpr double kLargeChange = 30;
+    if (!has_active_job(state)) return false;
+    const auto large = [](const Heater& heater, const std::optional<int>& target) {
+        return target && std::abs(*target - heater.target) > kLargeChange;
+    };
+    const bool too_cold = targets.extruder && *targets.extruder < state.extruder.target &&
+                          *targets.extruder < extrude_floor(state);
+    return too_cold || large(state.extruder, targets.extruder) || large(state.bed, targets.bed);
+}
+
 double progress(const PrinterState& state) {
     if (state.metadata && state.metadata->gcode_start_byte && state.metadata->gcode_end_byte) {
         const auto start = *state.metadata->gcode_start_byte;

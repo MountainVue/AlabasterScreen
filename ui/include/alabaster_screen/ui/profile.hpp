@@ -77,6 +77,8 @@ struct ScreenView {
     /** See `Config::invert_z`. */
     bool invert_z = false;
     bool startup_animation = true;
+    /** See `Config::confirm_temperature`. */
+    bool confirm_temperature = true;
     /** See `Config::clock_minutes`. */
     int clock_minutes = 0;
     /** See `Config::update_check_days`. */

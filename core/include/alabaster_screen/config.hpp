@@ -44,6 +44,8 @@ struct Config {
     /** For a printer whose bed moves: the up arrow on Move raises the bed, which is Z-. */
     bool invert_z = false;
     bool startup_animation = true;
+    /** Ask before a change of temperature that `should_confirm_targets`. */
+    bool confirm_temperature = true;
     /** Minutes without a touch before an idle printer's screen turns into a clock. 0: never. */
     int clock_minutes = 10;
     /** Days between looking for a new version of AlabasterScreen. 0: never. */

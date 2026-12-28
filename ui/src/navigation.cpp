@@ -79,6 +79,19 @@ void go_back(Navigation& navigation) {
     navigation.history.pop_back();
 }
 
+Targets targets_of(const Command& command, const std::vector<Preset>& presets) {
+    const auto place = static_cast<std::size_t>(command.argument);
+    switch (command.action) {
+    case Action::Preset:
+        if (place >= presets.size()) return {};
+        return {presets[place].extruder, presets[place].bed};
+    case Action::Cooldown: return {0, 0};
+    case Action::SetExtruderTarget: return {command.argument, std::nullopt};
+    case Action::SetBedTarget: return {std::nullopt, command.argument};
+    default: return {};
+    }
+}
+
 Page page_under_clock(const Navigation& navigation) {
     if (navigation.page != Page::Clock) return navigation.page;
     return navigation.history.empty() ? Page::Home : navigation.history.back();
@@ -214,6 +227,7 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::ShowNewest: ++navigation.choices.newest; return true;
     case Action::ForgetNetwork:
     case Action::ConfirmPowerOff:
+    case Action::ConfirmTargets:
     case Action::ConfirmMeasureShaper:
     case Action::ConfirmRestart:
     case Action::ConfirmUpdate:

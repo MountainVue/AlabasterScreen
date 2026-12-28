@@ -80,6 +80,11 @@ void Screen::settings() {
     p_.text(invert.x + kInset, invert.y + invert.h / 2, t_(Text::InvertZ), kTitle);
     toggle(invert.right() - 71, invert.y + invert.h / 2, view_.invert_z);
 
+    group(t_(Text::Temperature), kSwitchRow);
+    const Rect ask = row(kSwitchRow, Command{Action::ToggleConfirmTemperature});
+    p_.text(ask.x + kInset, ask.y + ask.h / 2, t_(Text::ConfirmTemperature), kTitle, at_most(ask.w - kInset - 71 - kGap));
+    toggle(ask.right() - 71, ask.y + ask.h / 2, view_.confirm_temperature);
+
     const std::vector<Preset>& presets = *view_.presets;
     group(t_(Text::MaterialPresets), static_cast<int>(presets.size()) * kControlRow + kSwitchRow);
     for (std::size_t i = 0; i < presets.size(); ++i) {

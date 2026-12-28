@@ -1,8 +1,10 @@
 #pragma once
 
+#include "alabaster_screen/config.hpp"
 #include "alabaster_screen/files.hpp"
 #include "alabaster_screen/host.hpp"
 #include "alabaster_screen/input_shaper.hpp"
+#include "alabaster_screen/printer_state.hpp"
 
 #include <array>
 #include <optional>
@@ -37,6 +39,7 @@ enum class Action {
     /** Argument: degrees, 0 to turn the heater off. */
     SetExtruderTarget,
     SetBedTarget,
+    ConfirmTargets,
 
     /** Argument: 2 x `Axis`, plus 1 to move forward. */
     Jog,
@@ -147,6 +150,7 @@ enum class Action {
     OpenClock,
     CloseClock,
     ToggleInvertZ,
+    ToggleConfirmTemperature,
     /** Opens the keypad. Argument: 2 x the place of the preset, plus its `HeaterId`. */
     EditPreset,
     /** Argument: degrees, or -1 to leave the heater alone. */
@@ -214,7 +218,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmRepeatPastPrint, ConfirmRemovePastPrint, ConfirmMeasureShaper, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmJoin, SavedNetwork, Languages, Presets };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmRepeatPastPrint, ConfirmRemovePastPrint, ConfirmMeasureShaper, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmTargets, ConfirmJoin, SavedNetwork, Languages, Presets };
 
 enum class Page {
     Home,
@@ -333,6 +337,8 @@ struct Choices {
     Restart restart = Restart::Klipper;
     /** The power device a dialog asks about. */
     std::string power_device;
+    /** The tap whose new targets a dialog asks about. */
+    Command heating{Action::Cooldown};
     /** The Wi-Fi network a dialog or the keyboard is about. */
     std::string network;
     /** The axis whose shaper is open: 0 for X, 1 for Y. */
@@ -360,6 +366,9 @@ struct Navigation {
     std::optional<Typing> typing;
     Choices choices;
 };
+
+/** The targets a tap on a preset, Cooldown or the keypad's Set asks for. */
+Targets targets_of(const Command& command, const std::vector<Preset>& presets);
 
 /** Shows a page that Back leaves for the one shown now. */
 void open_page(Navigation& navigation, Page page);

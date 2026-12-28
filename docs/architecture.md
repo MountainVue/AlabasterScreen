@@ -109,6 +109,10 @@ and when its command is sent:
   all three axes homed. The screen never homes on its own: until they are, the
   button that starts one is disabled and Home all stands next to it.
 - Extruding needs the printer's `min_extrude_temp`, or 170° where that is 0.
+- No heater is turned off from the screen while printing. Pause first.
+- During a print, also a paused one, a change of a target by more than 30°, or
+  one that leaves the hotend too cold to extrude, asks first. Settings can turn
+  the question off, but not the rule above.
 - While the nozzle is calibrated against a sheet of paper nothing else moves the
   printer, one step is sent at a time, and below 1 mm a step down is at most
   0.1 mm.

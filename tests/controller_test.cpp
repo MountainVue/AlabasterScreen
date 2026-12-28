@@ -664,6 +664,66 @@ TEST_CASE("presets and cooldown wait while printing") {
     CHECK(app.transport.sent.empty());
 }
 
+TEST_CASE("no heater is turned off while printing, but a paused print allows it") {
+    App app;
+    app.equipped("printing");
+    app.controller.on_action(Action::SetExtruderTarget, 0);
+    app.controller.on_action(Action::SetBedTarget, 0);
+    app.controller.on_action(Action::ConfirmTargets, 0);
+    app.controller.tick(app.now);
+    CHECK(app.transport.sent.empty());
+    CHECK(app.profile.view.overlay == ui::Overlay::None);
+
+    status(app, R"({"print_stats":{"state":"paused"}})");
+    app.controller.on_action(Action::Cooldown, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmTargets);
+    CHECK(app.transport.sent.empty());
+    app.controller.on_action(Action::ConfirmTargets, 0);
+    CHECK(app.script() == "TURN_OFF_HEATERS");
+}
+
+TEST_CASE("a large change of temperature in a print asks first, unless Settings says not to") {
+    App app;
+    app.equipped("printing");
+    app.controller.on_action(Action::SetExtruderTarget, 210);
+    CHECK(app.script() == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210");
+
+    app.transport.sent.clear();
+    app.controller.on_action(Action::SetExtruderTarget, 209);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmTargets);
+    CHECK(app.transport.sent.empty());
+    app.controller.on_action(Action::Back, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::None);
+    CHECK(app.transport.sent.empty());
+
+    app.controller.on_action(Action::SetExtruderTarget, 209);
+    app.controller.on_action(Action::ConfirmTargets, 0);
+    CHECK(app.script() == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=209");
+
+    app.transport.sent.clear();
+    app.controller.on_action(Action::ToggleConfirmTemperature, 0);
+    CHECK_FALSE(parse_config(app.file).confirm_temperature);
+    app.controller.on_action(Action::SetExtruderTarget, 150);
+    CHECK(app.script() == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=150");
+    app.transport.sent.clear();
+    app.controller.on_action(Action::SetExtruderTarget, 0);
+    CHECK(app.transport.sent.empty());
+}
+
+TEST_CASE("a question about cooling a paused print goes away when it resumes") {
+    App app;
+    app.equipped("paused");
+    app.controller.on_action(Action::Cooldown, 0);
+    status(app, R"({"print_stats":{"state":"printing"}})");
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::None);
+    app.controller.on_action(Action::ConfirmTargets, 0);
+    CHECK(app.transport.sent.empty());
+}
+
 TEST_CASE("Back keeps a preset's temperature, and no temperature leaves the heater out") {
     App app;
     app.equipped("standby");

@@ -1223,6 +1223,26 @@
     "loadingHistory": {
       "en": "Getting the history from Moonraker",
       "nb": "Henter historikken fra Moonraker"
+    },
+    "changeTargetTitle": {
+      "en": "Change the temperature?",
+      "nb": "Endre temperaturen?"
+    },
+    "changeTargetDetail": {
+      "en": "{heater} from {from}° to {to}°.",
+      "nb": "{heater} fra {from}° til {to}°."
+    },
+    "targetTooCold": {
+      "en": "Below {limit}° the printer cannot extrude.",
+      "nb": "Under {limit}° kan ikke skriveren ekstrudere."
+    },
+    "changeTarget": {
+      "en": "Change",
+      "nb": "Endre"
+    },
+    "confirmTemperature": {
+      "en": "Ask before large temperature changes in a print",
+      "nb": "Spør før store temperaturendringer under utskrift"
     }
   }
 }

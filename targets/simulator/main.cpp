@@ -366,6 +366,10 @@ int main(int argc, char** argv) {
             }
         }
         view.startup_animation = fixture["startup_animation"] | true;
+        view.confirm_temperature = fixture["confirm_temperature"] | true;
+        if (fixture["hotend_target"].is<int>()) {
+            view.choices.heating = {ui::Action::SetExtruderTarget, fixture["hotend_target"].as<int>()};
+        }
         view.clock_minutes = fixture["clock_minutes"] | 10;
         view.update_check_days = fixture["update_check_days"] | 1;
         view.update_install_minutes = fixture["update_install_minutes"] | 0;
@@ -434,6 +438,7 @@ int main(int argc, char** argv) {
                        : overlay == "confirm_update" ? ui::Overlay::ConfirmUpdate
                        : overlay == "confirm_restart" ? ui::Overlay::ConfirmRestart
                        : overlay == "confirm_power_off" ? ui::Overlay::ConfirmPowerOff
+                       : overlay == "confirm_targets" ? ui::Overlay::ConfirmTargets
                        : overlay == "confirm_join"  ? ui::Overlay::ConfirmJoin
                        : overlay == "saved_network" ? ui::Overlay::SavedNetwork
                        : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro

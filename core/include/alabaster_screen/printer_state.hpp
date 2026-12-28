@@ -278,6 +278,21 @@ double extrude_floor(const PrinterState& state);
 bool hot_enough(const PrinterState& state);
 bool can_extrude(const PrinterState& state);
 
+/** New targets for the heaters, 0 for off. A missing one leaves that heater alone. */
+struct Targets {
+    std::optional<int> extruder;
+    std::optional<int> bed;
+};
+
+/** A heater is not turned off under a running print. */
+bool can_set_targets(const PrinterState& state, const Targets& targets);
+
+/**
+ * The change could ruin the print under way, even a paused one: it is more than
+ * 30 degrees, or lowers the hotend to where it cannot extrude.
+ */
+bool should_confirm_targets(const PrinterState& state, const Targets& targets);
+
 /** Fraction of the G-code done, bracketed by the slicer's byte range when known. */
 double progress(const PrinterState& state);
 

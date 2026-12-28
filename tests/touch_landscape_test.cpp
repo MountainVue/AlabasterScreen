@@ -565,6 +565,22 @@ TEST_CASE("the keypad refuses a target above the heater's limit") {
     CHECK(screen.taps == Taps{{Action::SetBedTarget, 120}});
 }
 
+TEST_CASE("the keypad cannot turn a heater off while printing") {
+    constexpr lv_point_t kTurnOff{250, 374};
+    Screen screen;
+    screen.view.page = Page::Heat;
+    screen.view.keypad = Keypad{HeaterId::Extruder, "0", {}};
+    screen.show();
+    screen.tap(kTurnOff.x, kTurnOff.y);
+    screen.tap(kSetKey.x, kSetKey.y);
+    CHECK(screen.taps.empty());
+    screen.state.job = JobState::Paused;
+    screen.show();
+    screen.tap(kTurnOff.x, kTurnOff.y);
+    screen.tap(kSetKey.x, kSetKey.y);
+    CHECK(screen.taps == Taps{{Action::SetExtruderTarget, 0}, {Action::SetExtruderTarget, 0}});
+}
+
 TEST_CASE("the keypad opens on the target the heater has") {
     Screen screen;
     screen.view.page = Page::Heat;

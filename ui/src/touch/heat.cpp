@@ -180,9 +180,11 @@ void Screen::keypad(const Keypad& pad) {
         p_.paragraph(x, info.y + 172, room, kBodyLine, 3, detail, kBody, muted());
     }
     const Action set = preset ? Action::SetPresetTarget : bed ? Action::SetBedTarget : Action::SetExtruderTarget;
-    const bool usable = preset || live_;
+    const auto usable = [&](int target) {
+        return preset || (live_ && can_set_targets(s_, targets_of({set, target}, *view_.presets)));
+    };
     const int back_y = info.bottom() - kInset - 56;
-    button({x, back_y - kGap - 56, room, 56}, {t_(preset ? Text::NoTemperature : Text::TurnOff), {set, preset ? -1 : 0}, nullptr, ButtonKind::Neutral, usable});
+    button({x, back_y - kGap - 56, room, 56}, {t_(preset ? Text::NoTemperature : Text::TurnOff), {set, preset ? -1 : 0}, nullptr, ButtonKind::Neutral, usable(0)});
     button({x, back_y, room, 56}, {t_(Text::Back), {Action::Back}, &icon_back_24});
 
     const double row_step = (body_.h + kGap) / 4.0;
@@ -201,7 +203,7 @@ void Screen::keypad(const Keypad& pad) {
                 digit(key, 0);
             } else {
                 button(key, {t_(Text::Set), {set, value}, nullptr, ButtonKind::Primary,
-                             usable && !pad.digits.empty() && !too_high});
+                             usable(value) && !pad.digits.empty() && !too_high});
             }
         }
     }

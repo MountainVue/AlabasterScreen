@@ -240,6 +240,14 @@ bool Controller::change_setting(ui::Action action, int argument) {
         if (saved) settings_.startup_animation = enabled;
         break;
     }
+    case ui::Action::ToggleConfirmTemperature: {
+        const bool enabled = !settings_.confirm_temperature;
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "confirm_temperature", enabled ? "true" : "false");
+        });
+        if (saved) settings_.confirm_temperature = enabled;
+        break;
+    }
     case ui::Action::ChooseClockMinutes: {
         if (place >= ui::kClockMinutes.size()) return true;
         const int minutes = ui::kClockMinutes[place];
@@ -571,15 +579,10 @@ void Controller::command(ui::Action action, int argument) {
         break;
     case Action::DismissNotice: session_.dismiss_notice(navigation_.choices.notice, track(action)); break;
     case Action::Preset:
-        if (place < presets_.size() && state.job != JobState::Printing) {
-            session_.set_targets(presets_[place].extruder, presets_[place].bed, track(action, argument));
-        }
-        break;
     case Action::Cooldown:
-        if (state.job != JobState::Printing) session_.cooldown(track(action));
-        break;
-    case Action::SetExtruderTarget: session_.set_targets(argument, std::nullopt, track(action)); break;
-    case Action::SetBedTarget: session_.set_targets(std::nullopt, argument, track(action)); break;
+    case Action::SetExtruderTarget:
+    case Action::SetBedTarget: change_targets({action, argument}, false); break;
+    case Action::ConfirmTargets: change_targets(navigation_.choices.heating, true); break;
     case Action::FirmwareRestart: session_.firmware_restart(track(action)); break;
     case Action::RestartKlipper: session_.restart_klipper(track(action)); break;
     case Action::ConfirmEmergencyStop: session_.emergency_stop(track(action)); break;
@@ -833,12 +836,35 @@ void Controller::set_limit(Limit limit, double value) {
     turn(ui::limit_key(limit), std::move(next));
 }
 
+bool Controller::may_change_targets(const ui::Command& change) const {
+    const PrinterState& state = session_.state();
+    const bool typed = change.action == ui::Action::SetExtruderTarget || change.action == ui::Action::SetBedTarget;
+    return (typed || state.job != JobState::Printing) && can_set_targets(state, ui::targets_of(change, presets_));
+}
+
+void Controller::change_targets(const ui::Command& change, bool confirmed) {
+    if (!may_change_targets(change)) return;
+    const Targets targets = ui::targets_of(change, presets_);
+    if (!confirmed && settings_.confirm_temperature && should_confirm_targets(session_.state(), targets)) {
+        navigation_.choices.heating = change;
+        navigation_.overlay = ui::Overlay::ConfirmTargets;
+        return;
+    }
+    if (change.action == ui::Action::Cooldown) {
+        session_.cooldown(track(change.action));
+    } else {
+        session_.set_targets(targets.extruder, targets.bed, track(change.action, change.argument));
+    }
+}
+
 /** A question nobody answered in time must not come back later about something else. */
 void Controller::drop_stale_dialogs() {
     const bool active = has_active_job(session_.state());
     if ((session_.availability() != Availability::Ready && !ui::works_without_klipper(navigation_.page)) ||
         (navigation_.overlay == ui::Overlay::ConfirmEmergencyStop && session_.availability() != Availability::Ready) ||
         (navigation_.overlay == ui::Overlay::ConfirmCancel && !active) ||
+        (navigation_.overlay == ui::Overlay::ConfirmTargets &&
+         (!active || !may_change_targets(navigation_.choices.heating))) ||
         (navigation_.overlay == ui::Overlay::Presets && session_.state().job == JobState::Printing) ||
         (navigation_.overlay == ui::Overlay::ConfirmUpdate && !can_install_updates(session_.state())) ||
         (navigation_.overlay == ui::Overlay::ConfirmRestart &&
@@ -1173,6 +1199,7 @@ void Controller::show(std::time_t now) {
     view.choices = navigation_.choices;
     view.invert_z = settings_.invert_z;
     view.startup_animation = settings_.startup_animation;
+    view.confirm_temperature = settings_.confirm_temperature;
     view.clock_minutes = settings_.clock_minutes;
     view.update_check_days = settings_.update_check_days;
     view.update_install_minutes = settings_.update_install_minutes;
