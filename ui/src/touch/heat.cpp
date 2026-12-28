@@ -158,7 +158,8 @@ void Screen::keypad(const Keypad& pad) {
     const int value = shown.value_or(0);
     int end = x;
     if (!preset) {
-        end += p_.text(x, info.y + 90, std::to_string(std::lround(heater.temperature)) + "/", kHero, muted());
+        const long degrees_now = bed ? std::lround(heater.temperature) : reached_degrees(heater);
+        end += p_.text(x, info.y + 90, std::to_string(degrees_now) + "/", kHero, muted());
     }
     if (shown) {
         end += p_.text(end, info.y + 83, std::to_string(value), kEntry);

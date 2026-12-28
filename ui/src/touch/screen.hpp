@@ -111,6 +111,9 @@ inline std::vector<Rect> buttons(int x, int y, int width, int height, const std:
 
 inline std::string degrees(double value) { return std::to_string(std::lround(value)) + "°"; }
 
+/** The whole degrees the hotend has reached. Rounded up, it would seem to be at its target while still heating. */
+inline int reached_degrees(const Heater& extruder) { return static_cast<int>(std::floor(extruder.temperature)); }
+
 inline std::string display_name(const std::string& filename) {
     const auto slash = filename.find_last_of('/');
     std::string name = slash == std::string::npos ? filename : filename.substr(slash + 1);

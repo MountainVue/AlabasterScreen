@@ -182,7 +182,7 @@ void Screen::filament() {
              Action::ChooseExtrudeLength);
 
     const int middle = status_y + 26;
-    const std::string temperature = std::to_string(std::lround(s_.extruder.temperature));
+    const std::string temperature = std::to_string(reached_degrees(s_.extruder));
     if (hot) {
         p_.icon(body_.x, middle - 12, icon_nozzle_heat_24, kOrange);
         p_.text(body_.x + 34, middle, format(t_(Text::ReadyToExtrude), {{"temperature", temperature}}), kBody,

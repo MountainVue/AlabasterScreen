@@ -192,7 +192,7 @@ std::vector<Reading> Screen::readings() const {
     std::vector<Reading> result;
     if (s_.extruder.present) {
         result.push_back({"extruder", t_(Text::Hotend), &icon_nozzle_heat_20, &icon_nozzle_heat_24, kOrange,
-                          s_.extruder.temperature, s_.extruder.target, HeaterId::Extruder});
+                          static_cast<double>(reached_degrees(s_.extruder)), s_.extruder.target, HeaterId::Extruder});
     }
     if (s_.bed.present) {
         result.push_back({"heater_bed", t_(Text::Bed), &icon_heating_square_20, &icon_heating_square_24, kSkyBlue,

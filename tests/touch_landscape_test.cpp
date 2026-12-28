@@ -490,6 +490,27 @@ TEST_CASE("an updated screen looks exactly like one drawn from scratch") {
     CHECK(fresh.pixels() == after);
 }
 
+TEST_CASE("the hotend shows a degree only once it has reached it") {
+    const auto check = [](Page page, std::optional<Keypad> keypad) {
+        CAPTURE(static_cast<int>(page));
+        const auto at = [&](double temperature) {
+            Screen screen;
+            screen.state.job = JobState::Standby;
+            screen.state.extruder.temperature = temperature;
+            screen.view.page = page;
+            screen.view.keypad = keypad;
+            return screen.pixels();
+        };
+        const auto below = at(244);
+        const bool rounded_down = at(244.9) == below;
+        const bool changed = at(245) != below;
+        CHECK(rounded_down);
+        CHECK(changed);
+    };
+    for (Page page : {Page::Home, Page::Heat, Page::GraphFullscreen, Page::Filament, Page::Clock}) check(page, {});
+    check(Page::Heat, Keypad{HeaterId::Extruder, "", {}});
+}
+
 TEST_CASE("a dialog covers the screen behind it") {
     Screen screen;
     screen.show();
