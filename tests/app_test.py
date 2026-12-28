@@ -134,7 +134,7 @@ class FakeMoonraker:
 
 def run(port, seconds, extra=""):
     with tempfile.TemporaryDirectory() as folder:
-        config = pathlib.Path(folder) / "AlabasterScreen.conf"
+        config = pathlib.Path(folder) / ".AlabasterScreen.conf"
         config.write_text(f"[main]\nlanguage: en\n[printer Test]\nmoonraker_port: {port}\n{extra}")
         image = pathlib.Path(folder) / "screen.png"
         result = subprocess.run(

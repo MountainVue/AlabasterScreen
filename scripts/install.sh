@@ -37,7 +37,8 @@ done
 
 moonraker_conf="$data/config/moonraker.conf"
 allowed_services="$data/moonraker.asvc"
-config="$data/config/AlabasterScreen.conf"
+config="$data/config/.AlabasterScreen.conf"
+visible_config="$data/config/AlabasterScreen.conf"
 
 [ "$(id -u)" -ne 0 ] || fail "Run this as the user that runs Klipper, without sudo. It asks for sudo when needed."
 [ -f "$moonraker_conf" ] || fail "No moonraker.conf in $data/config. Name the right folder with --data."
@@ -119,6 +120,7 @@ fi
 step "Building. This takes a few minutes the first time"
 "$root/scripts/launch.sh" --build-only </dev/null
 
+if [ ! -e "$config" ] && [ -e "$visible_config" ]; then mv "$visible_config" "$config"; fi
 if [ ! -f "$config" ]; then
     step "Writing $config"
     language=en

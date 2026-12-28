@@ -19,7 +19,7 @@ namespace alabaster_screen::app {
 
 /** What the Settings page changes outside the controller. */
 struct Settings {
-    /** Rewrites AlabasterScreen.conf with what `edit` makes of it. False when that failed or `edit` gave nothing. */
+    /** Rewrites .AlabasterScreen.conf with what `edit` makes of it. False when that failed or `edit` gave nothing. */
     using Edit = std::function<std::optional<std::string>(const std::string& text)>;
     std::function<bool(const Edit& edit)> save;
     std::function<void(const std::string& code)> use_language;

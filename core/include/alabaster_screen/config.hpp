@@ -60,7 +60,7 @@ struct Config {
 std::vector<Preset> default_presets();
 
 /**
- * Parses AlabasterScreen.conf. Same shape as KlipperScreen.conf: `[main]`,
+ * Parses .AlabasterScreen.conf. Same shape as KlipperScreen.conf: `[main]`,
  * named `[printer <name>]` sections, `key: value` or `key = value`, and `#` or
  * `;` comments. Never throws; anything it cannot use becomes a warning.
  */

@@ -106,8 +106,9 @@ add, change and delete, what the graph on Heat draws: its lines, time span and s
 heater power, and whether the bed mesh is shown in 2D or 3D. They take effect at
 once.
 
-They are saved in `AlabasterScreen.conf` in `printer_data/config`, where you can
-also rotate by 90°. Restart AlabasterScreen after a change there.
+They are saved in `.AlabasterScreen.conf` in `printer_data/config`, where you can
+also rotate by 90°. It is a hidden file: turn on hidden files in Alabaster,
+Mainsail or Fluidd to see it. Restart AlabasterScreen after a change there.
 
 If the screen stays dark, see why with `journalctl -u AlabasterScreen -n 50`.
 

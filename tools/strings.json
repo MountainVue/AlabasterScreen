@@ -233,8 +233,8 @@
       "nb": "{heater} ikke satt"
     },
     "couldNotSave": {
-      "en": "Could not save to AlabasterScreen.conf",
-      "nb": "Kunne ikke lagre i AlabasterScreen.conf"
+      "en": "Could not save to .AlabasterScreen.conf",
+      "nb": "Kunne ikke lagre i .AlabasterScreen.conf"
     },
     "temperatureLimit": {
       "en": "Limit {limit}°",
@@ -705,8 +705,8 @@
       "nb": "Skjermen og nettgrensesnittet mister kontakten med skriveren i noen sekunder."
     },
     "restartScreenDetail": {
-      "en": "The screen goes dark for a few seconds and reads AlabasterScreen.conf again.",
-      "nb": "Skjermen blir mørk i noen sekunder og leser AlabasterScreen.conf på nytt."
+      "en": "The screen goes dark for a few seconds and reads .AlabasterScreen.conf again.",
+      "nb": "Skjermen blir mørk i noen sekunder og leser .AlabasterScreen.conf på nytt."
     },
     "rebootHostDetail": {
       "en": "The computer that runs Klipper restarts, which takes a minute or two. The heaters turn off.",

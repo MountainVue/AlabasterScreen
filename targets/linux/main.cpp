@@ -1,6 +1,6 @@
 // AlabasterScreen for a touchscreen on a Linux host.
 //
-//   alabaster-screen [--config AlabasterScreen.conf]
+//   alabaster-screen [--config .AlabasterScreen.conf]
 //   alabaster-screen --config ... --screenshot out.png [--size 800x480] [--seconds 5]
 //
 //   alabaster-screen --config ... --build-log /dev/fd/3

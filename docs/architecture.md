@@ -208,7 +208,7 @@ installed. Choosing a Wi-Fi network needs NetworkManager and permission to use i
 which `install.sh` grants; without NetworkManager the page shows only the
 address. Networks that need a user name are listed but cannot be chosen. A password
 is shown while it is typed, handed to NetworkManager, and never logged or written
-to `AlabasterScreen.conf`. `targets/linux/network.cpp` runs `nmcli` on another
+to `.AlabasterScreen.conf`. `targets/linux/network.cpp` runs `nmcli` on another
 thread and hands it the password on standard input, since anyone on the computer
 can read a program's arguments.
 
@@ -274,7 +274,7 @@ picture, and NetworkManager happen on other threads.
 
 ## Configuration
 
-`AlabasterScreen.conf` has KlipperScreen.conf's shape: `[main]`,
+`.AlabasterScreen.conf` has KlipperScreen.conf's shape: `[main]`,
 `[printer <name>]` sections with `moonraker_host`, `moonraker_port` and
 `moonraker_api_key`, plus `[preset <name>]` sections with `extruder` and
 `heater_bed`, and `[graph]` for the graph on Heat. A preset missing a temperature leaves that heater alone; a file
@@ -291,7 +291,9 @@ fits, and so no way back.
 
 The file lives in `printer_data/config`, where KlipperScreen's does, so it can
 be edited from Alabaster's Configuration page, and an update, which only
-replaces the checkout, leaves it alone.
+replaces the checkout, leaves it alone. The dot in its name hides it there until
+hidden files are shown. It used to be visible, and services installed then still
+name the old file, so `scripts/launch.sh` renames it and passes on the new name.
 
 ## Installation and updates
 

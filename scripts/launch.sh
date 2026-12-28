@@ -59,9 +59,24 @@ compile_on_screen() {
     return "$result"
 }
 
+# Services installed before the configuration was a hidden file still name the
+# visible one, and an update cannot change them.
+hide_config() {
+    local visible="$1" hidden
+    hidden="$(dirname "$visible")/.AlabasterScreen.conf"
+    if [ -e "$visible" ] && [ ! -e "$hidden" ]; then mv "$visible" "$hidden" || true; fi
+    if [ -e "$hidden" ]; then config="$hidden"; else config="$visible"; fi
+}
+
 build() {
     if [ -t 0 ]; then compile_on_screen "$@"; else compile; fi
 }
+
+if [ "${1:-}" = "--config" ] && [ "$(basename "${2:-}")" = AlabasterScreen.conf ]; then
+    hide_config "$2"
+    shift 2
+    set -- --config "$config" "$@"
+fi
 
 revision="$(git -C "$root" rev-parse HEAD)"
 if [ ! -x "$program" ] || [ "$(cat "$installed/revision" 2>/dev/null)" != "$revision" ]; then
