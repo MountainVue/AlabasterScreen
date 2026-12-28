@@ -109,6 +109,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .list{position:absolute;right:14px;top:108px;width:240px;background:var(--surface-soft);border:1px solid var(--border-subtle);border-radius:4px;z-index:1}
 .list button{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;padding:0 14px;font-size:16px;font-weight:600}
 .notice{position:absolute;left:96px;right:12px;top:64px;min-height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--surface-soft);border:1px solid var(--status-caution-text);border-radius:8px;z-index:1}
+.log{overflow:auto;padding:8px 14px;user-select:none}
+.log>*{display:grid;grid-template-columns:54px 28px minmax(0,1fr);width:100%;padding:5px 0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.log button{min-height:44px;align-items:center;font-weight:600;color:var(--action-primary)}
+.dev .log svg{width:18px;height:18px;margin-top:2px}
+.keys{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:8px}
+.keys>div{display:flex;gap:6px}
+.keys .b{flex:1 1 0;padding:0;min-height:0;font-size:20px}
+.sig{display:flex;align-items:flex-end;gap:3px;width:24px;height:20px;flex:none}
+.sig i{flex:1;background:var(--text-muted);opacity:.35;border-radius:1px}
+.sig i.on{background:var(--text-primary);opacity:1}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:1230px){.plan{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -166,16 +176,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 <symbol id="i-zMovesNozzle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g> <path d="M5 3h8v5l-4 4-4-4z" /> <path d="M3 20h14" /> <path d="M20 4v10" /> <path d="m17.5 6.5 2.5-2.5 2.5 2.5" /> <path d="m17.5 11.5 2.5 2.5 2.5-2.5" /> </g></symbol>
 </defs></svg>
 <div class="plan">
-<header><h1>AlabasterScreen touch layout</h1><p>The screens as the app draws them. Tap the screen to use it, or jump to a state from the list. Nothing here talks to a printer.</p><p>Everything that opens is built. Dimmed under More and still to be designed: bed screws, input shaper, console, power, network, limits, notices and history.</p></header>
+<header><h1>AlabasterScreen touch layout</h1><p>The screens as the app draws them. Tap the screen to use it, or jump to a state from the list. Nothing here talks to a printer.</p><p>Everything that opens is built, except Console, Power and Network, which are proposals. Dimmed under More and still to be designed: bed screws, input shaper, limits, notices and history.</p></header>
 <div class="bezel"><div class="dev" id="dev"></div></div>
 <aside><div class="sizes" id="sizes"></div><div class="pick" id="pick"></div></aside>
 </div>
 <script>
 const I=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`
+const esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`)
+/* Time, kind (> sent, ! error, blank reply), text. */
+const said=[['14:31','','Klipper state: Ready'],['14:34','','Done printing file'],['14:41','>','QUERY_ENDSTOPS'],['14:41','','x:open y:open z:open'],['14:46','>','PROBE_ACCURACY'],['14:46','!','Must home before probe'],['14:47','>','G28'],['14:48','>','PROBE_ACCURACY SAMPLES=5'],['14:48','','probe at 175.000,175.000 is z=-0.002500'],['14:48','','probe at 175.000,175.000 is z=-0.001250'],['14:48','','probe accuracy results: maximum 0.000000, minimum -0.002500, range 0.002500, average -0.001250, median -0.001250, standard deviation 0.000884']]
+/* Name, bars out of four, what it asks for. */
+const nets=[['Verksted',4,'password'],['Verksted 5G',3,'password'],['Hytta',2,'password'],['Gjest',2,''],['eduroam',1,'user']]
 const fresh=()=>({scr:'home',camera:'on',job:'idle',overlay:null,step:'10',fil:'25',speed:100,flow:100,fan:40,beep:50,z:-0.035,heat:'Hotend',material:null,pad:'',view:'2D',
  tgt:{Hotend:0,Bed:0},homed:true,lost:false,notice:'',spool:0,order:'Newest first',macro:'',profile:'default',
  checking:null,installing:'',update:'',restart:'',lowPower:false,cal:null,height:6.4,paper:'1',unsaved:false,
  lang:'English',langOpen:false,menu:false,adding:false,name:'',invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
+ kb:'abc',line:'',pass:'',wrong:false,net:'Verksted',known:['Verksted','Hytta'],ssid:'',joining:'',scanning:false,wired:false,manager:true,
+ dev:'',relays:{Printer:'on','Chamber Light':'on','Air Filter':'off','Dry Box':'off'},turning:'',down:false,reach:false,log:[...said],
  presets:{PLA:[210,60],PETG:[240,80],ABS:[250,100]}})
 let S=fresh()
 const pct=47
@@ -272,7 +289,7 @@ file(){const f=files[S.file||0];return `<div class="body" style="grid-template:m
  ${[['Print time',f[1]],['Filament',f[2]],['Temperatures','245° / 100°'],['Layer height','0.2 mm']].map(x=>`<div class="fx"><span class="mut">${x[0]}</span><span class="sp t">${x[1]}</span></div>`).join('')}
  <div class="fx sm" style="margin-top:auto"><span class="ok" style="display:flex">${I('check')}</span>Loaded spool has enough: 640 g of ABS+</div></div>
  <div class="fx" style="grid-column:1/-1"><button class="b" style="flex:1;height:60px" data-go="files">${I('back')}Back</button><button class="b" style="flex:1;height:60px" data-over="remove">${I('trash')}Delete</button><button class="b pri" style="flex:2;height:60px" data-job="printing" ${free()}>${I('play')}Print</button></div></div>`},
-more(){const g=[['Files','folder','files'],['Outputs','fan','outputs'],['Macros','function','macros'],['Bed mesh','mesh','mesh'],['Z offset','probe','zoffset'],['Bed screws','adjust'],['Input shaper','chartBars'],['Console','console'],['Power','power'],['Network','lan'],['Updates','systemUpdate','updates'],['System','machine','system'],['Limits','speed'],['Notices','bell'],['History','history'],['Settings','settings','settings']]
+more(){const g=[['Files','folder','files'],['Outputs','fan','outputs'],['Macros','function','macros'],['Bed mesh','mesh','mesh'],['Z offset','probe','zoffset'],['Bed screws','adjust'],['Input shaper','chartBars'],['Console','console','console'],['Power','power','power'],['Network','lan','network'],['Updates','systemUpdate','updates'],['System','machine','system'],['Limits','speed'],['Notices','bell'],['History','history'],['Settings','settings','settings']]
  return `<div class="body" style="grid-template:repeat(4,1fr)/repeat(4,1fr)">${g.map(x=>`<button class="b" style="flex-direction:column;gap:7px;background:var(--surface-raised);border-radius:8px" ${x[2]?`data-go="${x[2]}"`:'disabled'}><span style="display:flex;color:var(--action-primary)">${I(x[1])}</span>${x[0]}</button>`).join('')}</div>`},
 outputs(){const sl=(n,k,ic)=>`<div class="row" style="min-height:84px">${I(ic)}<span class="t" style="width:130px">${n}</span><button class="b" style="width:60px" data-adj="${k}" data-by="-10" aria-label="Less">${I('minus')}</button><div class="bar" style="flex:1"><i style="width:${S[k]}%"></i></div><button class="b" style="width:60px" data-adj="${k}" data-by="10" aria-label="More">${I('add')}</button><span class="val" style="width:64px;text-align:right">${S[k]}%</span></div>`
  const tg=(n,ic,on)=>`<div class="row">${I(ic)}<span class="t">${n}</span><button class="tog sp" role="switch" aria-label="${n}" aria-checked="${on}"></button></div>`
@@ -315,12 +332,33 @@ name(){const taken=Object.keys(S.presets).some(n=>n.toLowerCase()===S.name.trim(
  ${['1234567890+','QWERTYUIOPÅ','ASDFGHJKLØÆ'].map(k=>`<div class="fx" style="align-items:stretch">${[...k].map(key).join('')}</div>`).join('')}
  <div class="fx" style="align-items:stretch">${[...'ZXCVBNM-'].map(key).join('')}<button class="b" style="flex:2.5 1 0;min-height:0" data-key="del" ${S.name?'':'disabled'}>Del</button></div>
  <div class="fx" style="align-items:stretch"><button class="b" style="flex:2;min-height:0" data-key=" ">Space</button><button class="b pri" style="flex:1;min-height:0" data-key="save" ${S.name.trim()&&!taken?'':'disabled'}>Save</button></div></div>`,'settings')},
-connecting(){return `<div class="body"><div class="card" style="display:grid;place-content:center;justify-items:center;gap:12px;text-align:center"><span class="mut">${I('refresh')}</span><div class="t" style="font-size:20px">Connecting to Moonraker</div><p class="mut">localhost:7125</p></div></div>`},
+power(){
+ const row=([n,st])=>{const locked=n==='Printer'&&S.job==='printing',bad=st==='error',busy=S.turning===n,note=bad?'Not responding':locked?'Locked while printing':''
+  return `<button class="row" style="min-height:76px" data-relay="${n}" ${locked||bad||S.turning?'disabled':''}><span class="${st==='on'?'bed':'mut'}" style="display:flex">${I('power')}</span><span style="display:grid;gap:2px"><span class="t">${n}</span>${note?`<span class="${bad?'warn':'mut'} fx" style="gap:6px">${note}</span>`:''}</span><span class="sp val" style="${busy?'color:var(--action-primary)':''}">${busy?(st==='on'?'Turning off':'Turning on'):bad?'?':st==='on'?'On':'Off'}</span><span class="tog" role="switch" aria-checked="${st==='on'}" style="${locked||bad?'opacity:.5':''}"></span></button>`}
+ return sub('Power',`<div style="min-height:0"><div class="card" style="overflow:auto;max-height:100%">${Object.entries(S.relays).map(row).join('')}</div></div>`)},
+network(){
+ const on=S.wired||S.net,fact=(k,v)=>`<div><div class="mut">${k}</div><div class="t cut">${v}</div></div>`,bars=n=>`<span class="sig">${[1,2,3,4].map(i=>`<i class="${i<=n?'on':''}" style="height:${i*25}%"></i>`).join('')}</span>`
+ const here=`<div class="card p" style="display:flex;flex-direction:column;justify-content:space-between"><div><div class="fx" style="margin-bottom:8px"><span class="${on?'ok':S.joining?'mut':'warn'}" style="display:flex">${I(on?'check':S.joining?'refresh':'warning')}</span><span class="t">${on?'Connected':S.joining?'Connecting':'Not connected'}</span></div>${on?`<div class="val">${S.wired?'192.168.1.40':'192.168.1.42'}</div>`:'<div>The printer still works from this screen.</div>'}</div>
+ ${S.wired?fact('Connection','Cable'):''}${S.net?fact('Wi-Fi',S.net):''}${fact('Computer','frankenforge')}</div>`
+ const row=([n,b,need])=>{const mine=S.net===n,go=S.joining===n,no=need==='user',saved=S.known.includes(n)
+  return `<button class="row" style="min-height:68px" data-net="${n}" ${no||S.joining?'disabled':''}>${bars(b)}<span style="display:grid;min-width:0"><span class="t cut ${no?'mut':''}">${n}</span>${no?'<span class="mut">Needs a user name, not supported</span>':saved&&!mine?'<span class="mut">Saved</span>':!need?'<span class="mut">Open, no password</span>':''}</span><span class="sp fx">${go?'<span style="font-weight:600;color:var(--action-primary)">Connecting</span>':mine?`<span class="ok" style="display:flex">${I('check')}</span>`:need&&!saved?`<span class="mut" style="display:flex">${I('lock')}</span>`:''}</span></button>`}
+ const list=S.manager?`<div class="card" style="overflow:auto" data-keep="1">${[...nets].sort((a,b)=>(b[0]===S.net)-(a[0]===S.net)).map(row).join('')}</div>`:'<div class="card p" style="display:grid;place-content:center;text-align:center;gap:8px"><div class="t">Wi-Fi is set up outside this screen</div><div class="mut">Choosing a network here needs NetworkManager on this computer.</div></div>'
+ return sub('Network',`<div style="display:grid;grid-template:minmax(0,1fr)/240px minmax(0,1fr);gap:10px">${here}${list}</div>`,'more',S.manager?`<button class="b sp" style="min-height:44px" data-scan="1" ${S.scanning||S.joining?'disabled':''}>${I('refresh')}${S.scanning?'Searching':'Search'}</button>`:'')},
+join(){const n=S.pass.length,ok=n>=8&&n<=63
+ return sub(`Password for ${S.ssid}`,typed(S.pass,'Password',S.wrong?'Wrong password':n&&!ok?'At least 8 characters':'',S.wrong,'Connect',ok&&!S.wrong),'network')},
+console(){
+ const wait=S.cal?'Sending waits until the calibration is done':printing()?'Sending waits until the print is done':''
+ const line=([at,kind,text])=>{const c=`<span class="mut" style="font-weight:500">${at}</span><span class="${kind==='!'?'warn':''}">${kind==='!'?I('warning'):kind}</span><span class="${kind==='!'?'warn':''}">${esc(text)}</span>`;return kind==='>'&&!wait?`<button data-again="${esc(text)}">${c}</button>`:`<div>${c}</div>`}
+ return sub('Console',`<div style="display:grid;grid-template-rows:minmax(0,1fr) 56px;gap:10px;position:relative"><div class="card log" data-end="1">${S.log.length?S.log.map(line).join(''):'<div class="mut" style="display:block">Nothing from the printer yet.</div>'}</div>
+ <button class="b" id="newest" style="position:absolute;right:12px;bottom:78px;min-height:48px;display:none" data-newest="1">${I('down')}Newest</button>
+ ${wait?`<div class="fx card" style="padding:0 14px"><span class="mut" style="display:flex">${I('lock')}</span>${wait}</div>`:`<button class="b" style="justify-content:flex-start;background:var(--surface-canvas)" data-type="1"><span class="mut">Send G-code</span><span class="mut sp" style="display:flex">${I('edit')}</span></button>`}</div>`)},
+typing(){return sub('Send G-code',typed(S.line,'G-code','',false,'Send',S.line.trim()),'console')},
+connecting(){return `<div class="body"><div class="card" style="display:grid;place-content:center;justify-items:center;gap:12px;text-align:center"><span class="mut">${I('refresh')}</span><div class="t" style="font-size:20px">Connecting to Moonraker</div><p class="mut">${S.reach?'192.168.1.42:7125':'localhost:7125'}</p>${S.reach?`<button class="b" style="padding:0 28px;margin-top:6px" data-go="network">${I('lan')}Network</button>`:''}</div></div>`},
 tune(){const z=S.invert?-1:1,turn=(n,k,by)=>`<button class="b" data-adj="${k}" data-by="${by}" aria-label="${n} ${by>0?'up':'down'}" ${k==='z'?'style="gap:6px;padding:0;font-size:20px"':''}>${k==='z'?I(by*z>0?'up':'down')+(by>0?'+':'−'):I(by>0?'add':'minus')}</button>`
  const r=(n,ic,k,by,fmt)=>`<div class="card" style="display:grid;grid-template-columns:minmax(0,1fr) 72px 124px 72px;gap:8px;align-items:center;padding:0 12px"><span class="fx t">${I(ic)}${n}</span>${turn(n,k,-by)}<span class="val" style="text-align:center">${fmt(S[k])}</span>${turn(n,k,by)}</div>`
  return sub('Tune print',`<div style="display:grid;grid-template-rows:repeat(4,1fr);gap:10px">${r('Speed','speed','speed',5,v=>v+'%')}${r('Flow','spool','flow',1,v=>v+'%')}${r('Part fan','fan','fan',5,v=>v+'%')}${r('Z offset',S.invert?'zMovesBed':'zMovesNozzle','z',.005*z,v=>(v<0?'−':'+')+Math.abs(v).toFixed(3))}</div>`,'home',`<button class="b sp" style="min-height:44px" data-note="Z offset noted. Run SAVE_CONFIG after the print to keep it." ${S.z?'':'disabled'}>${I('save')}Save Z offset</button>`)},
 fault(){return `<div class="body" style="grid-template:minmax(0,1fr) 60px/minmax(0,1fr)"><div class="card p" style="border-color:var(--status-danger-border);display:flex;flex-direction:column;gap:12px;padding:22px"><div class="fx" style="color:var(--status-danger-text)">${I('warning')}<span style="font-size:22px;font-weight:600">Klipper has shut down</span></div><div class="t" style="line-height:1.5">MCU 'mcu' shutdown: Heater extruder not heating at expected rate</div><p class="mut">Check the hotend heater and thermistor wiring before restarting. Heaters and motors are off.</p><div class="sm mut" style="margin-top:auto">Stopped at 14:32 during Voron_Design_Cube_v7, 47% done</div></div>
- <div class="fx"><button class="b" style="flex:1;height:60px" disabled>${I('console')}Open log</button><button class="b" style="flex:1;height:60px" data-job="idle">Restart Klipper</button><button class="b pri" style="flex:1.3;height:60px" data-job="idle">${I('refresh')}Firmware restart</button></div></div>`}
+ <div class="fx">${S.reach?`<button class="b" style="flex:1;height:60px" data-go="power">${I('power')}Power</button>`:`<button class="b" style="flex:1;height:60px" disabled>${I('console')}Open log</button>`}<button class="b" style="flex:1;height:60px" data-job="idle">Restart Klipper</button><button class="b pri" style="flex:1.3;height:60px" data-job="idle">${I('refresh')}Firmware restart</button></div></div>`}
 }
 const meshPoints=[[.04,.02,.0,-.02,-.03],[.05,.03,.01,-.01,-.02],[.06,.03,.0,.0,-.02],[.08,.05,.02,.01,.0],[.11,.07,.04,.02,.01]]
 const meshColor=x=>`color-mix(in srgb,var(--mesh-${x<0?'low':'high'}) ${Math.min(100,Math.abs(x)*900)}%,var(--mesh-middle))`
@@ -335,6 +373,13 @@ function meshSurface(){const n=meshPoints.length-1,rows=[...meshPoints].reverse(
  for(let r=n-1;r>=0;r--)for(let c=0;c<n;c++){const v=[[c,r],[c+1,r],[c+1,r+1],[c,r+1]].map(q=>[...q,rows[q[1]][q[0]]]);out+=poly(v.map(q=>at(...q)),`fill:${meshColor(v.reduce((t,q)=>t+q[2],0)/4)};stroke:#0007`)}
  return `<svg viewBox="-220 -190 440 380" style="width:100%;height:100%">${out}</svg>`}
 function sub(title,inner,back='more',extra=''){return `<div class="body" style="grid-template:44px minmax(0,1fr)/minmax(0,1fr)"><div class="fx"><button class="b" style="min-height:44px" data-go="${back}">${I('back')}Back</button><span class="t" style="margin-left:6px">${title}</span>${extra}</div>${inner}</div>`}
+/* One keyboard for G-code and passwords: every printable ASCII character, in two sets of keys. */
+function typed(text,hint,note,bad,label,ready){
+ const sym=S.kb==='sym',up=S.kb==='ABC',key=c=>`<button class="b" data-ch="${esc(c)}">${esc(c)}</button>`,act=(k,l,w,x='')=>`<button class="b" style="flex-grow:${w};font-size:16px" data-kb="${k}" ${x}>${l}</button>`
+ const rows=(sym?['1234567890','!"#$%&\'()*','+,/:;<>?@\\','[]^`{|}~']:['1234567890','qwertyuiop','asdfghjkl_','zxcvbnm']).map(r=>[...(up?r.toUpperCase():r)].map(key))
+ rows[3]=[...(sym?[]:[act('shift',I('up')+'Shift',1.6,`aria-pressed="${up}"`).replace('class="b"',`class="b ${up?'pri':''}"`)]),...rows[3],act('del','Del',sym?2:1.6,text?'':'disabled')]
+ rows.push([act(sym?'abc':'sym',sym?'ABC':'#+?',1.6),key('='),act('space','Space',3.4),key('-'),key('.'),act('go',label,2.2,ready?'':'disabled').replace('class="b"','class="b pri"')])
+ return `<div style="display:grid;grid-template-rows:52px minmax(0,1fr);gap:10px"><div class="card fx" style="padding:0 14px;${bad?'border-color:var(--status-caution-text)':''}"><span class="val" style="min-width:0;overflow:hidden;display:flex;justify-content:flex-end"><span style="white-space:pre">${text?esc(text):`<span class="t mut">${hint}</span>`}</span></span><span style="width:2px;height:26px;background:var(--action-primary);flex:none;margin-left:-6px"></span>${note?`<span class="sp ${bad?'t warn':'mut'}" style="white-space:nowrap">${note}</span>`:''}</div><div class="keys">${rows.map(r=>`<div>${r.join('')}</div>`).join('')}</div></div>`}
 function blocked(t,d){return `<div class="body"><div class="card" style="display:grid;place-content:center;justify-items:center;gap:12px;text-align:center"><span class="mut">${I('lock')}</span><div class="t" style="font-size:20px">${t}</div><p class="mut">${d}</p><button class="b" style="padding:0 28px;margin-top:6px" data-job="paused">${I('pause')}Pause print</button></div></div>`}
 function tile(h){return `<button class="card tile" ${h[0]!=='Chamber'?`data-pad="${h[0]}"`:'data-go="heat"'} ${S.lost?'style="pointer-events:none"':''}><span class="fx"><span class="${h[2]}" style="display:flex">${I(h[1])}</span>${h[0]}</span>${temp(h)}</button>`}
 function idle(){const f=files[0];return `<div class="body" style="grid-template:92px minmax(0,1fr) 56px/repeat(3,minmax(0,1fr))">
@@ -357,11 +402,14 @@ remove:()=>ask('Delete this file?',files[S.file||0][0].replace('.gcode',''),'Del
 preset:()=>ask(`Delete ${S.material}?`,`Hotend / Bed: ${S.presets[S.material].map(degrees).join(' / ')}`,'Delete','trash','data-gone="1"','crit'),
 update:()=>ask(`Update ${S.update}?`,S.update==='AlabasterScreen'?'This screen restarts and compiles the new version, which takes a few minutes.':'Moonraker installs the new version and restarts what uses it. If Klipper restarts, the heaters turn off.','Update','systemUpdate','data-install="1"'),
 restart:()=>{const off=S.restart==='Shut down host';return ask(`${S.restart}?`,restarts.find(r=>r[0]===S.restart)[1],off?'Shut down':'Restart',off?'power':'refresh','data-over=""',off?'crit':'pri')},
+relay:()=>ask(`Turn off ${S.dev}?`,(printing()?'A print is in progress, and is lost if this powers the printer.':heating()?'The heaters are on. If this powers the printer, the fan that cools the hotend stops too.':'Everything connected to it loses power.'),'Turn off','power','data-cut="1"','crit'),
+join:()=>ask(`Connect to ${S.ssid}?`,`The web interface cannot be reached until the change is done.${printing()?' The print goes on.':''}`,'Connect','lan','data-joinnow="1"'),
+saved:()=>`<h2>${S.ssid}</h2><p class="mut">The password is saved. ${S.net===S.ssid?(S.wired?'Forgetting it disconnects the Wi-Fi. The cable stays connected.':'Forgetting it disconnects the printer from the network, and the web interface with it.'):'Connecting takes the web interface away until the change is done.'}</p><div style="display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px"><button class="b" data-over="">Back</button><button class="b dan" data-forget="1">${I('trash')}Forget</button>${S.net===S.ssid?'':`<button class="b pri" data-joinnow="1">Connect</button>`}</div>`,
 macro:()=>ask(`Run ${S.macro}?`,(printing()?'A print is in progress. ':'')+(S.macro==='Clean Nozzle'?'Brush the nozzle on the pad behind the bed. TEMP= hotend temperature.':S.macro.toUpperCase().replaceAll(' ','_')),'Run','play','data-over=""'),
 cancel:()=>`<h2>Cancel this print?</h2><p class="mut">Voron_Design_Cube_v7 is 47% done. A cancelled print can't be resumed.</p><div class="two"><button class="b" data-over="">Keep printing</button><button class="b crit" data-job="idle">Cancel print</button></div>`,
 stop:()=>`<h2>Emergency stop?</h2><p class="mut">Heaters and motors shut off at once${printing()?', and this print is lost':''}. Klipper needs a firmware restart afterwards.</p><div class="two" style="grid-template-columns:1fr 1.6fr"><button class="b" style="min-height:84px" data-over="">Back</button><button class="b crit" style="min-height:84px;font-size:20px" data-go="fault">${I('emergency')}Stop now</button></div>`}
 const tabs=()=>[['home','overview','Home'],['heat','temperature','Heat'],['move','move','Move'],['filament','spool','Filament'],...(S.camera==='none'?[]:[['camera','camera','Camera']]),['more','more','More']]
-const parent={graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',updates:'more',system:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
+const parent={graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',updates:'more',system:'more',power:'more',network:'more',join:'more',console:'more',typing:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
 const five={PLA:[210,60],PETG:[240,80],ABS:[250,100],ASA:[255,100],TPU:[225,50]}
 const groups=[
 ['Home',[['Ready',{}],['Printing',{job:'printing'}],['Paused',{job:'paused'}],['Five presets',{presets:five,menu:true}],['Tune print',{scr:'tune',job:'printing'}],['Tune, Z inverted',{scr:'tune',job:'printing',invert:true}],['Print again',{overlay:'again'}],['Cancel print',{job:'printing',overlay:'cancel'}]]],
@@ -375,6 +423,9 @@ const groups=[
 ['Z offset',[['Start',{scr:'zoffset'}],['Finding the bed',{scr:'zoffset',cal:'finding'}],['Paper test',{scr:'zoffset',cal:'paper',height:1.4}],['Unsaved result',{scr:'zoffset',unsaved:true}],['Z inverted',{scr:'zoffset',cal:'paper',height:1.4,invert:true}]]],
 ['Updates',[['Updates',{scr:'updates'}],['Checking MountainVue',{scr:'updates',checking:1}],['Checking the rest',{scr:'updates',checking:0}],['Confirm',{scr:'updates',update:'Moonraker',overlay:'update'}],['Installing',{scr:'updates',installing:'AlabasterScreen'}],['Printing',{scr:'updates',job:'printing'}]]],
 ['System',[['System',{scr:'system'}],['Low voltage',{scr:'system',lowPower:true}],['Printing',{scr:'system',job:'printing'}],['Shut down',{scr:'system',restart:'Shut down host',overlay:'restart'}]]],
+['Network (proposal)',[['Wi-Fi',{scr:'network'}],['Cable',{scr:'network',wired:true,net:''}],['Saved network',{scr:'network',ssid:'Hytta',overlay:'saved'}],['Password',{scr:'join',ssid:'Verksted 5G',pass:'benk og h'}],['Wrong password',{scr:'join',ssid:'Verksted 5G',pass:'benk og hammer',wrong:true}],['Symbols',{scr:'join',ssid:'Verksted 5G',pass:'benk&',kb:'sym'}],['Connecting',{scr:'network',net:'',joining:'Verksted 5G',job:'printing'}],['Not connected',{scr:'network',net:''}],['Moonraker out of reach',{scr:'connecting',lost:true,reach:true}],['No NetworkManager',{scr:'network',wired:true,net:'',manager:false}]]],
+['Power (proposal)',[['Devices',{scr:'power'}],['Turn off',{scr:'power',dev:'Printer',overlay:'relay'}],['Printing',{scr:'power',job:'printing'}],['Turn off, printing',{scr:'power',job:'printing',dev:'Chamber Light',overlay:'relay'}],['Turning on',{scr:'power',turning:'Air Filter'}],['Not responding',{scr:'power',relays:{Printer:'on','Chamber Light':'on','Air Filter':'error','Dry Box':'off'}}],['Klipper shut down',{scr:'fault',reach:true}],['Printer off',{scr:'power',down:true,relays:{Printer:'off','Chamber Light':'off','Air Filter':'off','Dry Box':'off'}}]]],
+['Console (proposal)',[['Ready',{scr:'console'}],['Type a command',{scr:'typing',line:'PROBE_ACCURACY SAMPLES=5',kb:'ABC'}],['Printing',{scr:'console',job:'printing'}],['Empty',{scr:'console',log:[]}]]],
 ['Settings',[['Settings',{scr:'settings'}],['Language list',{scr:'settings',langOpen:true}],['Preset temperature',{scr:'pad',material:'PETG'}],['Add preset',{scr:'name',name:'ASA'}],['Name taken',{scr:'name',name:'PETG'}],['Delete preset',{scr:'settings',material:'PETG',overlay:'preset'}]]],
 ['Interruptions',[['Emergency stop',{job:'printing',overlay:'stop'}],['Klipper shut down',{scr:'fault'}],['Command failed',{notice:'Must home axis first'}],['Connecting',{scr:'connecting',lost:true}],['Moonraker restarting',{job:'printing',lost:true}],['Updating the app',{scr:'build'}]]]]
 const states=groups.flatMap(g=>g[1])
@@ -382,7 +433,7 @@ const dims=[[800,480],[1024,600],[1024,768]];let dim=0,picked=0,timer=0
 const scrolled={}
 function draw(){
  const old=dev.querySelector('[data-keep]');if(old)scrolled.at=old.scrollTop
- const cur=S.scr==='pad'?(S.material?'more':'heat'):parent[S.scr]||S.scr,fault=S.scr==='fault'
+ const cur=S.scr==='pad'?(S.material?'more':'heat'):parent[S.scr]||S.scr,fault=S.scr==='fault'||S.down
  const chip=S.lost?['var(--ito-orange)',S.scr==='connecting'?'Connecting to Moonraker':'Moonraker is restarting']:S.cal==='paper'?['var(--ito-orange)','Calibrating Z offset']:fault?['var(--ito-vermillion)','Klipper has shut down']:S.job==='printing'?['var(--ito-sky-blue)',S.scr==='home'?'Printing':`Printing ${pct}%, 1h 42m left`]:S.job==='paused'?['var(--ito-orange)','Paused']:['var(--ito-bluish-green)','Ready']
  dev.style.width=dims[dim][0]+'px';dev.style.height=dims[dim][1]+'px'
  dev.innerHTML=`<div class="rail"><nav>${tabs().map(t=>`<button data-go="${t[0]}" aria-current="${cur===t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</nav></div>
@@ -390,10 +441,15 @@ function draw(){
  sizes.innerHTML=dims.map((d,i)=>`<button data-dim="${i}" aria-pressed="${i===dim}">${d[0]}×${d[1]}</button>`).join('')
  let n=0
  pick.innerHTML=groups.map(g=>`<section><h2>${g[0]}</h2><div>${g[1].map(s=>{const i=n++;return `<button data-state="${i}" aria-current="${i===picked}">${s[0]}</button>`}).join('')}</div></section>`).join('')
+ const end=dev.querySelector('[data-end]');if(end)end.scrollTop=end.scrollHeight
  const keep=dev.querySelector('[data-keep]');if(keep)keep.scrollTop=scrolled.at||0
 }
 const heated=()=>{S.tgt=printing()?{Hotend:245,Bed:100}:{Hotend:0,Bed:0}}
 function go(i){clearTimeout(timer);dev.querySelector('[data-keep]')?.removeAttribute('data-keep');scrolled.at=0;picked=i;S=structuredClone({...fresh(),...states[i][1]});heated();draw()}
+document.addEventListener('scroll',e=>{if(e.target.dataset?.end)newest.style.display=e.target.scrollHeight-e.target.scrollTop-e.target.clientHeight>40?'flex':'none'},true)
+const relay=(n,to)=>{S.turning=n;timer=setTimeout(()=>{S.turning='';S.relays[n]=to;if(n==='Printer')S.down=to==='off';draw()},900)}
+const joinNow=()=>{S.joining=S.ssid;S.net='';S.scr='network';S.overlay=null;timer=setTimeout(()=>{S.net=S.joining;S.joining='';if(!S.known.includes(S.net))S.known.push(S.net);draw()},1500)}
+const type=c=>{const k=S.scr==='join'?'pass':'line';S[k]=c===null?S[k].slice(0,-1):S[k]+c;S.wrong=false}
 document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(S.langOpen&&dev.contains(e.target)&&!b?.dataset.lang){S.langOpen=false;return draw()}
  if(S.menu&&dev.contains(e.target)&&b?.dataset.preset===undefined){S.menu=false;return draw()}
@@ -432,6 +488,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(d.update){S.update=d.update;S.overlay='update'}
  if(d.restart){S.restart=d.restart;S.overlay='restart'}
  if(d.install){S.installing=S.update;S.overlay=null}
+ if(d.relay){if(S.relays[d.relay]==='on'){S.dev=d.relay;S.overlay='relay'}else relay(d.relay,'on')}
+ if(d.cut){S.overlay=null;relay(S.dev,'off')}
+ if(d.scan){S.scanning=true;timer=setTimeout(()=>{S.scanning=false;draw()},1500)}
+ if(d.net){S.ssid=d.net;S.pass='';S.wrong=false;S.kb='abc';if(S.known.includes(d.net))S.overlay='saved';else if(nets.find(n=>n[0]===d.net)[2])S.scr='join';else S.overlay='join'}
+ if(d.joinnow)joinNow()
+ if(d.forget){S.known=S.known.filter(n=>n!==S.ssid);if(S.net===S.ssid)S.net='';S.overlay=null}
+ if(d.type||d.again){S.line=d.again||'';S.kb='ABC';S.scr='typing'}
+ if(d.ch)type(d.ch)
+ if(d.kb==='space')type(' ')
+ else if(d.kb==='del')type(null)
+ else if(d.kb==='shift')S.kb=S.kb==='ABC'?'abc':'ABC'
+ else if(d.kb==='sym')S.kb='sym'
+ else if(d.kb==='abc')S.kb=S.scr==='typing'?'ABC':'abc'
+ else if(d.kb==='go'){if(S.scr==='join')joinNow();else{S.log.push(['14:50','>',S.line.trim()]);S.scr='console'}}
+ if(d.newest)return dev.querySelector('[data-end]').scrollTo(0,1e6)
  if(d.lang){S.langOpen=d.lang==='open';if(!S.langOpen)S.lang=d.lang}
  if(d.flip)dev.style.rotate=dev.style.rotate?'':'180deg'
  if(d.tg){const line=d.tg.split(':')[1];if(line)S.lines=S.lines.includes(line)?S.lines.filter(x=>x!==line):[...S.lines,line];else S[d.tg]=!S[d.tg]}

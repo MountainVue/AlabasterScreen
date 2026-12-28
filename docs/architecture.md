@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 8 tiles under More have no design yet |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built, and Console, Power and Network as proposals; 5 tiles under More have no design yet |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -158,6 +158,31 @@ paper test or a move to end, and none starts while an update is being installed.
 
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
+
+### Designed, not built yet
+
+**Console** shows Moonraker's `server.gcode_store`, then follows
+`notify_gcode_response`. Temperature reports are left out. The log stays at its
+newest line until it is scrolled up. Tapping a sent command puts it in the input
+line and does not send it. A typed command goes out as typed, so the rules in
+`core/` cannot judge what it moves; sending therefore waits for a print, a pause,
+the paper test or an update to end, and reading does not.
+
+**Power** lists Moonraker's `machine.device_power.devices` and follows
+`notify_power_changed`. Moonraker does not say what a device feeds, so turning one
+off always asks, and the question says when a print is running or a heater is on.
+Turning on does not ask. A device with `locked_while_printing` is locked during a
+print. Klipper reports a fault while its boards have no power, so the fault page
+needs a way to Power, and Power must open over a fault. Without devices, the tile
+under More is dimmed.
+
+**Network** is about the computer the screen is connected to, not Moonraker's, so
+it also has to open while Moonraker cannot be reached. The address needs nothing
+installed. Choosing a Wi-Fi network needs NetworkManager and permission to use it,
+which `install.sh` would have to grant; without them the page shows only the
+address. Networks that need a user name are listed but cannot be chosen. A password
+is shown while it is typed, handed to NetworkManager, and never logged or written
+to `AlabasterScreen.conf`.
 
 ## The Linux target
 
@@ -245,4 +270,5 @@ converted by `tools/gen_touch_icons.mjs`.
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
    mesh, Z offset, Updates, System and Settings. **Done; to be validated on a real printer.**
-4. The other tiles under More, which have no design yet.
+4. Console, Power and Network. **Designed, not built.**
+5. The other tiles under More, which have no design yet.
