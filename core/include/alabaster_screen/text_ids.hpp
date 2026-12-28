@@ -186,6 +186,8 @@ enum class Text : std::uint16_t {
     MeshView,
     WithoutMesh,
     Camera,
+    LoadingCamera,
+    CameraUnavailable,
     Updates,
     Limits,
     Notices,

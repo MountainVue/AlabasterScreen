@@ -540,6 +540,14 @@
       "en": "Camera",
       "nb": "Kamera"
     },
+    "loadingCamera": {
+      "en": "Getting the picture",
+      "nb": "Henter bildet"
+    },
+    "cameraUnavailable": {
+      "en": "No picture from the camera",
+      "nb": "Får ikke bilde fra kameraet"
+    },
     "updates": {
       "en": "Updates",
       "nb": "Oppdateringer"

@@ -38,6 +38,7 @@ void Screen::page() {
     case Page::Move: return move();
     case Page::Filament: return filament();
     case Page::Files: return files();
+    case Page::Camera: return camera();
     case Page::More: return more();
     case Page::Tune: return tune();
     case Page::Spools: return spools();
@@ -196,15 +197,16 @@ void Screen::rail() {
         Text label;
         const lv_image_dsc_t& icon;
     };
-    const Entry entries[] = {
+    std::vector<Entry> entries{
         {Page::Home, Text::Home, icon_overview_24},     {Page::Heat, Text::Heat, icon_temperature_24},
         {Page::Move, Text::Move, icon_move_24},         {Page::Filament, Text::Filament, icon_spool_24},
-        {Page::Files, Text::Files, icon_folder_24},     {Page::More, Text::More, icon_more_24},
     };
+    if (view_.camera) entries.push_back({Page::Camera, Text::Camera, icon_camera_24});
+    entries.push_back({Page::More, Text::More, icon_more_24});
     p_.box({0, 0, kRail, height_}, {kSurfaceRaised});
     p_.box({kRail - 1, 0, 1, height_}, {kWhite, kSubtleBorder});
-    const double step = (height_ - 12 + 2) / static_cast<double>(std::size(entries));
-    for (std::size_t i = 0; i < std::size(entries); ++i) {
+    const double step = (height_ - 12 + 2) / static_cast<double>(entries.size());
+    for (std::size_t i = 0; i < entries.size(); ++i) {
         const Entry& entry = entries[i];
         const int top = round(6 + step * static_cast<double>(i));
         const Rect r{6, top, kRail - 13, round(6 + step * static_cast<double>(i + 1)) - 2 - top};

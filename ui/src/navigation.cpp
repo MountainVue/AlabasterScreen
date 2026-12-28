@@ -27,6 +27,7 @@ Page parent(Page page) {
     case Page::Spools: return Page::Filament;
     case Page::FileDetails:
     case Page::Folders: return Page::Files;
+    case Page::Files:
     case Page::Outputs:
     case Page::Macros:
     case Page::Settings:

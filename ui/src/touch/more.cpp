@@ -53,6 +53,7 @@ void Screen::more() {
         std::optional<Page> page; // none: not built yet
     };
     const Entry entries[] = {
+        {Text::Files, icon_folder_24, Page::Files},
         {Text::Outputs, icon_fan_24, Page::Outputs},
         {Text::Macros, icon_function_24, Page::Macros},
         {Text::BedMesh, icon_mesh_24, s_.mesh ? std::optional(Page::BedMesh) : std::nullopt},
@@ -60,7 +61,6 @@ void Screen::more() {
          s_.z_calibration.command.empty() ? std::nullopt : std::optional(Page::ZOffset)},
         {Text::BedScrews, icon_adjust_24, std::nullopt},
         {Text::InputShaper, icon_chart_bars_24, std::nullopt},
-        {Text::Camera, icon_camera_24, std::nullopt},
         {Text::Console, icon_console_24, std::nullopt},
         {Text::Power, icon_power_24, std::nullopt},
         {Text::Network, icon_lan_24, std::nullopt},

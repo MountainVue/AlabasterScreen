@@ -19,6 +19,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -75,7 +76,7 @@ std::optional<ui::Action> parse_action(const char* value) {
 ui::Page parse_page(const std::string& value) {
     const std::pair<const char*, ui::Page> pages[] = {
         {"heat", ui::Page::Heat},         {"move", ui::Page::Move},       {"filament", ui::Page::Filament},
-        {"files", ui::Page::Files},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
+        {"files", ui::Page::Files},       {"camera", ui::Page::Camera},       {"more", ui::Page::More},       {"tune", ui::Page::Tune},
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
         {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"z_offset", ui::Page::ZOffset},
@@ -109,9 +110,13 @@ TemperatureHistory parse_history(JsonObjectConst temperatures, JsonObjectConst p
     return history;
 }
 
-ui::Thumbnail read_thumbnail(const std::filesystem::path& path) {
+std::vector<char> read_file(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
-    const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
+ui::Thumbnail read_thumbnail(const std::filesystem::path& path) {
+    const std::vector<char> bytes = read_file(path);
     return ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
 }
 
@@ -266,6 +271,21 @@ int main(int argc, char** argv) {
         view.row_pictures = &row_pictures;
         view.availability = parse_availability(fixture["availability"]);
         view.printer_name = fixture["printer_name"] | "frankenforge";
+        if (fixture["camera"].is<JsonObjectConst>()) {
+            view.camera.emplace();
+            view.camera->failed = fixture["camera"]["failed"] | false;
+            if (fixture["camera"]["picture"].is<const char*>()) {
+                const auto bytes = read_file(path.parent_path() / fixture["camera"]["picture"].as<const char*>());
+                const ui::DisplayInfo room = profile->camera_size();
+                view.camera->picture = std::make_shared<const ui::Thumbnail>(
+                    ui::decode_jpeg(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size(), room.width,
+                                    room.height, {}));
+                if (view.camera->picture->empty()) {
+                    std::cerr << path << ": could not read the camera's picture\n";
+                    return 1;
+                }
+            }
+        }
         view.moonraker_address = fixture["moonraker_address"] | "frankenforge.local:7125";
         view.device_address = fixture["device_address"] | "";
         view.finish_clock = fixture["finish_clock"] | "";

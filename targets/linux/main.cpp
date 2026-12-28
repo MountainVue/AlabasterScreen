@@ -186,6 +186,16 @@ bool open_real_screen(const Config& config, Screen& screen) {
     return false;
 }
 
+std::shared_ptr<const ui::Thumbnail> fetch_snapshot(const PrinterEntry& printer, const Webcam& camera,
+                                                    ui::DisplayInfo room) {
+    const auto target = app::camera_target(printer, camera.snapshot_url);
+    const auto jpeg = target ? app::http_get(*target) : std::nullopt;
+    if (!jpeg) return nullptr;
+    auto picture = ui::decode_jpeg(reinterpret_cast<const std::uint8_t*>(jpeg->data()), jpeg->size(), room.width,
+                                   room.height, camera.orientation);
+    return picture.empty() ? nullptr : std::make_shared<const ui::Thumbnail>(std::move(picture));
+}
+
 /** False when the output cannot be read. */
 bool show_build(const std::string& path, ui::Profile& profile) {
     const int output = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -269,7 +279,10 @@ int main(int argc, char** argv) {
     app::Controller controller(
         session, printer, config.presets, strings, *profile,
         [&](const std::string& path) {
-            return std::async(std::launch::async, app::http_get, printer, app::gcode_url(path));
+            return std::async(std::launch::async, app::http_get, app::moonraker_target(printer, app::gcode_url(path)));
+        },
+        [&](const Webcam& camera, ui::DisplayInfo room) {
+            return std::async(std::launch::async, fetch_snapshot, printer, camera, room);
         },
         std::move(settings));
     profile->attach(lv_display_get_screen_active(screen.display), strings,

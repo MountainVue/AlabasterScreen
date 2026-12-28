@@ -1,5 +1,7 @@
 #pragma once
 
+#include "alabaster_screen/webcam.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -35,5 +37,13 @@ private:
     int content_bottom_ = 0;
     std::vector<std::uint8_t> pixels_;
 };
+
+/**
+ * A camera's picture, upright and resized to fit `max_width` x `max_height`.
+ * Empty when the data is not a baseline JPEG. Uses nothing of LVGL's shared
+ * state, so it can run on another thread.
+ */
+Thumbnail decode_jpeg(const std::uint8_t* data, std::size_t size, int max_width, int max_height,
+                      const Orientation& orientation);
 
 } // namespace alabaster_screen::ui

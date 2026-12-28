@@ -5,8 +5,8 @@ controls you reach for. The companion to
 [Alabaster](https://github.com/MountainVue/Alabaster), in its style, its
 language and its translations.
 
-> Early development. Home, Heat, Move, Filament, Files and Tune work, and under
-> More: outputs, macros, bed mesh, Z offset and settings. The other tiles under More are drawn but
+> Early development. Home, Heat, Move, Filament, Camera and Tune work, and under
+> More: files, outputs, macros, bed mesh, Z offset and settings. The other tiles under More are drawn but
 > not built yet.
 
 ## What you need
@@ -49,6 +49,13 @@ sudo systemctl enable --now KlipperScreen
 
 After an update the screen compiles the new version before it starts, which
 takes a few minutes. It shows how far it has come meanwhile.
+
+## Camera
+
+Camera is in the side bar when Moonraker has a camera configured and enabled. It
+shows the first one, with a new picture every second, from the camera's snapshot
+URL. The URL must be `http`, or a path on the printer such as
+`/webcam/?action=snapshot`, and give a JPEG.
 
 ## Settings
 

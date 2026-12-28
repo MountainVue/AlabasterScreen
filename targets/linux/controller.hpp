@@ -9,6 +9,7 @@
 #include <functional>
 #include <future>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -37,8 +38,12 @@ public:
     /** Starts fetching a file from the `gcodes` folder. */
     using Fetch = std::function<std::future<std::optional<std::string>>(const std::string& path)>;
 
+    /** Starts fetching a camera's picture, resized to fit `room`. Null when there is none to be had. */
+    using Snapshot =
+        std::function<std::future<std::shared_ptr<const ui::Thumbnail>>(const Webcam& camera, ui::DisplayInfo room)>;
+
     Controller(Session& session, const PrinterEntry& printer, std::vector<Preset> presets, const Strings& strings,
-               ui::Profile& profile, Fetch fetch, Settings settings);
+               ui::Profile& profile, Fetch fetch, Snapshot snapshot, Settings settings);
 
     void on_action(ui::Action action, int argument);
 
@@ -71,6 +76,8 @@ private:
     std::string describe_time(double time) const;
     const GcodeFile* chosen_file() const;
     void update_row_pictures();
+    /** A new picture every second, only while the Camera page is open. */
+    void update_camera();
     void drop_stale_dialogs();
     void update_thumbnail();
     std::optional<int> active_preset() const;
@@ -82,6 +89,7 @@ private:
     const Strings& strings_;
     ui::Profile& profile_;
     Fetch fetch_;
+    Snapshot snapshot_;
     Settings settings_;
 
     ui::Navigation navigation_;
@@ -99,6 +107,10 @@ private:
     std::map<std::string, ui::Thumbnail> row_pictures_;
     std::string row_key_;
     std::future<std::optional<std::string>> row_download_;
+
+    ui::CameraView camera_;
+    std::time_t camera_asked_ = 0;
+    std::future<std::shared_ptr<const ui::Thumbnail>> camera_download_;
 };
 
 } // namespace alabaster_screen::app

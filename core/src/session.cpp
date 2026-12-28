@@ -60,6 +60,7 @@ void Session::on_open() {
                   if (error != nullptr || connection != connection_) return;
                   reached_ = true;
                   query_server();
+                  fetch_webcams();
               });
 }
 
@@ -97,6 +98,15 @@ void Session::fetch_klippy_message() {
         if (error != nullptr || connection != connection_) return;
         if (result["hostname"].is<const char*>()) hostname_ = result["hostname"].as<const char*>();
         if (result["state_message"].is<const char*>()) state_.klippy_message = result["state_message"].as<const char*>();
+        changed();
+    });
+}
+
+void Session::fetch_webcams() {
+    const std::uint32_t connection = connection_;
+    rpc_.call("server.webcams.list", [this, connection](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr || connection != connection_) return;
+        camera_ = parse_webcam(result["webcams"]);
         changed();
     });
 }
@@ -205,6 +215,9 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
         fetch_active_spool(id.is<int>() ? std::optional<int>(id.as<int>()) : std::nullopt);
     } else if (method == "notify_spoolman_status_changed") {
         fetch_spoolman();
+    } else if (method == "notify_webcams_changed") {
+        camera_ = parse_webcam(params[0]["webcams"]);
+        changed();
     } else if (method == "notify_klippy_disconnected") {
         set_availability(Availability::KlipperStarting);
     }

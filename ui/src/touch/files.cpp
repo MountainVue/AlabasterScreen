@@ -39,10 +39,14 @@ void Screen::files() {
     const std::string count =
         folder.loaded ? format(t_(Text::FileCount), {{"count", std::to_string(folder.files.size())}}) : "";
     const int count_width = kSmall.width(count);
+    const ButtonSpec back{t_(Text::Back), {Action::Back}, &icon_back_24};
+    const Rect back_at{body_.x, body_.y, natural_width(back), 44};
+    button(back_at, back);
+    const int title_x = back_at.right() + 16;
     const std::string title = folder.path.empty() ? t_(Text::PrintFiles) : folder_name(folder.path);
     const int title_width =
-        p_.text(body_.x, body_.y + 22, title, kTitle, at_most(browse_at.x - body_.x - 2 * kGap - count_width));
-    p_.text(body_.x + title_width + kGap, body_.y + 22, count, kSmall, muted());
+        p_.text(title_x, body_.y + 22, title, kTitle, at_most(browse_at.x - title_x - 2 * kGap - count_width));
+    p_.text(title_x + title_width + kGap, body_.y + 22, count, kSmall, muted());
     button(browse_at, browse);
     button(order_at, order);
 

@@ -31,9 +31,10 @@ bool same_day(std::time_t a, std::time_t b) { return local_time(a, "%F") == loca
 } // namespace
 
 Controller::Controller(Session& session, const PrinterEntry& printer, std::vector<Preset> presets,
-                       const Strings& strings, ui::Profile& profile, Fetch fetch, Settings settings)
+                       const Strings& strings, ui::Profile& profile, Fetch fetch, Snapshot snapshot,
+                       Settings settings)
     : session_(session), printer_(printer), presets_(std::move(presets)), strings_(strings), profile_(profile),
-      fetch_(std::move(fetch)), settings_(std::move(settings)) {
+      fetch_(std::move(fetch)), snapshot_(std::move(snapshot)), settings_(std::move(settings)) {
     session_.set_change_handler([this] { dirty_ = true; });
 }
 
@@ -470,6 +471,7 @@ void Controller::drop_stale_dialogs() {
     if (navigation_.page == ui::Page::Tune && session_.availability() == Availability::Ready && !active) {
         navigation_.page = ui::Page::Home;
     }
+    if (navigation_.page == ui::Page::Camera && !session_.camera()) navigation_.page = ui::Page::Home;
     if (navigation_.page == ui::Page::FileDetails && session_.folder().loaded && chosen_file() == nullptr) {
         navigation_.page = ui::Page::Files;
         navigation_.overlay = ui::Overlay::None;
@@ -496,6 +498,23 @@ void Controller::update_row_pictures() {
         row_download_ = fetch_(beside(file->path, file->metadata.small_thumbnail));
         return;
     }
+}
+
+void Controller::update_camera() {
+    const bool open = navigation_.page == ui::Page::Camera;
+    if (!open) camera_ = {};
+    if (camera_download_.valid()) {
+        if (camera_download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        auto picture = camera_download_.get();
+        if (open) {
+            // An old picture must not pass for what the camera sees now.
+            camera_ = {picture, picture == nullptr};
+            dirty_ = true;
+        }
+    }
+    if (!open || !session_.camera() || camera_asked_ == now_) return;
+    camera_asked_ = now_;
+    camera_download_ = snapshot_(*session_.camera(), profile_.camera_size());
 }
 
 std::string Controller::describe_time(double time) const {
@@ -567,6 +586,7 @@ void Controller::tick(std::time_t now) {
     }
     update_thumbnail();
     update_row_pictures();
+    update_camera();
     drop_settled_turns();
     if (!dirty_) return;
     dirty_ = false;
@@ -598,6 +618,7 @@ void Controller::show(std::time_t now) {
     }
     view.temperatures = &session_.temperatures();
     view.thumbnail = thumbnail_.empty() ? nullptr : &thumbnail_;
+    if (session_.camera()) view.camera = camera_;
     view.pending = pending_;
     view.choices = navigation_.choices;
     view.invert_z = settings_.invert_z;

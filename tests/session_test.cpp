@@ -134,3 +134,23 @@ TEST_CASE("limits, the graph and the last job are fetched beside the subscriptio
     CHECK(session.state().last_job->filename == "b.gcode");
     CHECK(session.state().last_job->outcome == JobState::Cancelled);
 }
+
+TEST_CASE("the first enabled camera is known, and follows Moonraker's changes") {
+    FakeTransport transport;
+    Session session(transport, ClientIdentity{});
+    connect_ready(transport);
+    CHECK_FALSE(session.camera().has_value());
+    transport.respond("server.webcams.list", R"({"webcams":[{"name":"off","enabled":false,"snapshot_url":"/off"},
+        {"name":"bed","snapshot_url":"/webcam/?action=snapshot","flip_vertical":true,"rotation":90}]})");
+    REQUIRE(session.camera().has_value());
+    CHECK(session.camera()->snapshot_url == "/webcam/?action=snapshot");
+    CHECK(session.camera()->orientation.flip_vertical);
+    CHECK(session.camera()->orientation.degrees == 90);
+
+    transport.receive(R"({"jsonrpc":"2.0","method":"notify_webcams_changed",
+                          "params":[{"webcams":[{"name":"bed","stream_url":"/webcam/?action=stream"}]}]})");
+    REQUIRE(session.camera().has_value());
+    CHECK(session.camera()->snapshot_url == "/webcam/?action=snapshot");
+    transport.receive(R"({"jsonrpc":"2.0","method":"notify_webcams_changed","params":[{"webcams":[]}]})");
+    CHECK_FALSE(session.camera().has_value());
+}

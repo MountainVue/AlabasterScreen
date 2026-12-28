@@ -4,7 +4,10 @@
 #include <lvgl.h>
 
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -256,6 +259,68 @@ TEST_CASE("Back leads up one page") {
         navigate(navigation, Action::Back, 0);
         CHECK(navigation.page == page);
     }
+}
+
+TEST_CASE("the side bar has Camera only with a camera, and Files is under More") {
+    constexpr int kRailMiddle = 40;
+    Screen screen;
+    const auto rail = [&] {
+        screen.taps.clear();
+        screen.show();
+        for (int y = 10; y < kHeight; y += 20) screen.tap(kRailMiddle, y);
+        std::vector<int> pages;
+        for (const auto& [action, page] : screen.taps) {
+            CHECK(action == Action::ShowPage);
+            if (pages.empty() || pages.back() != page) pages.push_back(page);
+        }
+        return pages;
+    };
+    const auto pages = [](std::vector<Page> list) {
+        std::vector<int> numbers;
+        for (Page page : list) numbers.push_back(static_cast<int>(page));
+        return numbers;
+    };
+    CHECK(rail() == pages({Page::Home, Page::Heat, Page::Move, Page::Filament, Page::More}));
+    screen.view.camera.emplace();
+    CHECK(rail() == pages({Page::Home, Page::Heat, Page::Move, Page::Filament, Page::Camera, Page::More}));
+
+    screen.view.page = Page::More;
+    screen.taps.clear();
+    screen.show();
+    screen.tap(170, 110);
+    CHECK(screen.taps == Taps{{Action::ShowPage, static_cast<int>(Page::Files)}});
+    CHECK(parent(Page::Files) == Page::More);
+}
+
+TEST_CASE("a camera's picture is turned upright and fitted, and bad data gives none") {
+    std::ifstream file(FIXTURES "/camera.jpg", std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const auto decode = [&](std::size_t size, int width, int height, const Orientation& orientation) {
+        return decode_jpeg(reinterpret_cast<const std::uint8_t*>(bytes.data()), size, width, height, orientation);
+    };
+    const Thumbnail fitted = decode(bytes.size(), 684, 396, {});
+    CHECK(fitted.width() == 684);
+    CHECK(fitted.height() == 385);
+
+    const Thumbnail upright = decode(bytes.size(), 1280, 1280, {});
+    REQUIRE(upright.width() == 1280);
+    REQUIRE(upright.height() == 720);
+    const auto pixel = [](const Thumbnail& picture, int x, int y) {
+        const auto* p = &picture.pixels()[static_cast<std::size_t>(y * picture.width() + x) * 4];
+        return std::vector<std::uint8_t>(p, p + 4);
+    };
+    const int x = 730, y = 100;
+    const auto red = pixel(upright, x, y);
+    CHECK(red[2] > red[0] + 100);
+    CHECK(pixel(decode(bytes.size(), 1280, 1280, {true, false, 0}), 1279 - x, y) == red);
+    CHECK(pixel(decode(bytes.size(), 1280, 1280, {false, true, 0}), x, 719 - y) == red);
+    CHECK(pixel(decode(bytes.size(), 1280, 1280, {false, false, 180}), 1279 - x, 719 - y) == red);
+    CHECK(pixel(decode(bytes.size(), 1280, 1280, {false, false, 90}), 719 - y, x) == red);
+    CHECK(pixel(decode(bytes.size(), 1280, 1280, {false, false, 270}), y, 1279 - x) == red);
+
+    CHECK(decode(bytes.size() / 2, 684, 396, {}).empty());
+    CHECK(decode(10, 684, 396, {}).empty());
+    CHECK(decode(0, 684, 396, {}).empty());
 }
 
 TEST_CASE("the mesh opens over the whole screen, flat or in 3D") {

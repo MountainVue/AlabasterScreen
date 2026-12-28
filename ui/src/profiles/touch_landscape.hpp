@@ -29,11 +29,13 @@ public:
 
     void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) override;
     void show(const ScreenView& view) override;
+    DisplayInfo camera_size() const override;
     void show_build(const BuildLog& log) override;
 
 private:
     const Picture* picture(const Thumbnail* source, int width, int height);
     const lv_image_dsc_t* row_picture(const ScreenView& view, const GcodeFile& file, std::set<std::string>& shown);
+    const lv_image_dsc_t* camera_picture(const ScreenView& view);
     const MeshPicture* mesh_picture(const PrinterState& state, int width, int height);
 
     lv_obj_t* screen_ = nullptr;
@@ -51,6 +53,13 @@ private:
     std::unique_ptr<MeshPicture> mesh_picture_;
     std::unique_ptr<MeshPicture> retired_mesh_;
     MeshSurface mesh_surface_;
+
+    struct CameraFrame {
+        std::shared_ptr<const Thumbnail> picture;
+        lv_image_dsc_t image{};
+    };
+    std::unique_ptr<CameraFrame> camera_frame_;
+    std::unique_ptr<CameraFrame> retired_camera_frame_;
 };
 
 } // namespace alabaster_screen::ui

@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 11 tiles under More have no design yet |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 10 tiles under More have no design yet |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -130,13 +130,22 @@ interpolates. `draw_mesh` renders it on the CPU with a depth buffer, once per
 mesh, so it needs no GPU. The emergency stop stays in its corner, and without a
 connection the page falls back to the ordinary one, whose header says so.
 
+Camera is in the side bar only when Moonraker lists an enabled camera; Files is
+under More, and behind Choose file on Home. The camera's snapshot is fetched once
+a second, and only while its page is open, because decoding it takes time from
+the computer that runs Klipper. When a snapshot fails the page says so instead of
+keeping the last one, which would pass for what the camera sees now. A path in
+the snapshot URL belongs to the printer's web server on port 80, not to
+Moonraker, whose API key is never sent to a camera.
+
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
 
 ## The Linux target
 
 One thread runs everything: the socket, the session, LVGL and the touch panel.
-Only name lookups and thumbnail downloads happen on other threads.
+Only name lookups, thumbnail downloads, and fetching and decoding the camera's
+picture happen on other threads.
 
 - **Screen.** It draws to the kernel's framebuffer, which HDMI, DSI and SPI
   panels all offer, so it needs neither a desktop nor a GPU library. The service
@@ -213,6 +222,6 @@ converted by `tools/gen_touch_icons.mjs`.
 
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
 2. The Linux target and its installation. **Done.**
-3. The remaining pages: Move, Filament, Files, Tune, Outputs, Macros, Bed
+3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
    mesh, Z offset and Settings. **Done; to be validated on a real printer.**
 4. The other tiles under More, which have no design yet.

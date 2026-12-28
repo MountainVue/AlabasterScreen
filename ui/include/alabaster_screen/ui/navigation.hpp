@@ -132,9 +132,11 @@ enum class Page {
     Heat,
     Move,
     Filament,
-    Files,
+    /** In the side bar only when the printer has a camera. */
+    Camera,
     More,
     // Below one of the above.
+    Files,
     Tune,
     Spools,
     FileDetails,

@@ -31,7 +31,8 @@ add_library(alabaster_screen_core
   core/src/subscription.cpp
   core/src/temperature_history.cpp
   core/src/text.cpp
-  core/src/text_tables.cpp)
+  core/src/text_tables.cpp
+  core/src/webcam.cpp)
 target_include_directories(alabaster_screen_core PUBLIC core/include)
 target_link_libraries(alabaster_screen_core PUBLIC ArduinoJson)
 target_compile_options(alabaster_screen_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -50,9 +51,11 @@ FetchContent_MakeAvailable(lvgl)
 file(GLOB ALABASTER_SCREEN_FONTS CONFIGURE_DEPENDS ui/fonts/*.c)
 add_library(alabaster_screen_ui
   ui/src/dials.cpp
+  ui/src/jpeg.cpp
   ui/src/navigation.cpp
   ui/src/thumbnail.cpp
   ui/src/touch/build.cpp
+  ui/src/touch/camera.cpp
   ui/src/touch/painter.cpp
   ui/src/touch/presets.cpp
     ui/src/touch/presets.cpp
@@ -115,6 +118,7 @@ if(ALABASTER_SCREEN_TESTS)
     tests/temperature_history_test.cpp
     tests/touch_landscape_test.cpp)
   target_include_directories(alabaster_screen_tests PRIVATE tests)
+  target_compile_definitions(alabaster_screen_tests PRIVATE FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
   target_link_libraries(alabaster_screen_tests PRIVATE alabaster_screen_ui doctest::doctest)
   add_test(NAME alabaster_screen_tests COMMAND alabaster_screen_tests)
 

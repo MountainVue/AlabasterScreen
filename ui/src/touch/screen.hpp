@@ -48,6 +48,8 @@ struct PictureSources {
     std::function<const lv_image_dsc_t*(const GcodeFile& file)> row;
     /** The mesh in 3D at this size, or null. */
     std::function<const MeshPicture*(int width, int height)> mesh;
+    /** The camera's latest picture, or null. */
+    std::function<const lv_image_dsc_t*()> camera;
 };
 
 using namespace theme;
@@ -139,12 +141,19 @@ class Screen {
 public:
     Screen(Painter& painter, const Strings& strings, const ScreenView& view, PictureSources pictures, int width, int height)
         : p_(painter), t_(strings), view_(view), s_(*view.state), pictures_(std::move(pictures)), width_(width),
-          height_(height), body_{kRail + kPad, kHead + kPad, width - kRail - 2 * kPad, height - kHead - 2 * kPad},
+          height_(height), body_(body(width, height)),
           live_(view.availability == Availability::Ready) {}
 
     void draw();
 
+    /** The room for the picture on Camera. */
+    static DisplayInfo camera_size(int width, int height);
+
 private:
+    static Rect body(int width, int height) {
+        return {kRail + kPad, kHead + kPad, width - kRail - 2 * kPad, height - kHead - 2 * kPad};
+    }
+
     void page();
 
     // ---- shared parts: screen.cpp ----
@@ -220,6 +229,9 @@ private:
     void file_row(const Rect& row, const GcodeFile& file);
     void file_details();
     void folders();
+
+    // ---- Camera: camera.cpp ----
+    void camera();
 
     // ---- More and Bed mesh: more.cpp ----
     void more();

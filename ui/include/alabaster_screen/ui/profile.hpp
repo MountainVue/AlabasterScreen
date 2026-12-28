@@ -27,6 +27,14 @@ struct DisplayInfo {
     int height = 0;
 };
 
+/** The printer's camera, for the Camera page. */
+struct CameraView {
+    /** The latest picture, or null. */
+    std::shared_ptr<const Thumbnail> picture;
+    /** The camera did not answer with a usable picture. */
+    bool failed = false;
+};
+
 /** Everything a profile draws, assembled by the controller. */
 struct ScreenView {
     const PrinterState* state = nullptr;
@@ -49,6 +57,8 @@ struct ScreenView {
     const TemperatureHistory* temperatures = nullptr;
     /** The slicer's picture of the file on Home, or null. */
     const Thumbnail* thumbnail = nullptr;
+    /** None: no camera is configured. */
+    std::optional<CameraView> camera;
     Choices choices;
     /** See `Config::invert_z`. */
     bool invert_z = false;
@@ -100,6 +110,8 @@ public:
     virtual ~Profile() = default;
     virtual void attach(lv_obj_t* screen, const Strings& strings, ActionHandler on_action) = 0;
     virtual void show(const ScreenView& view) = 0;
+    /** The room for a camera's picture. A picture that fits it is drawn as it is. */
+    virtual DisplayInfo camera_size() const { return {}; }
     /** Shows the next version being compiled, in place of everything else. */
     virtual void show_build(const BuildLog& log) = 0;
 };

@@ -73,6 +73,24 @@ const lv_image_dsc_t* TouchLandscapeProfile::row_picture(const ScreenView& view,
     return &entry->second.color_image;
 }
 
+DisplayInfo TouchLandscapeProfile::camera_size() const {
+    lv_display_t* display = lv_obj_get_display(screen_);
+    return Screen::camera_size(lv_display_get_horizontal_resolution(display),
+                               lv_display_get_vertical_resolution(display));
+}
+
+const lv_image_dsc_t* TouchLandscapeProfile::camera_picture(const ScreenView& view) {
+    if (!view.camera || !view.camera->picture || view.camera->picture->empty()) return nullptr;
+    if (!camera_frame_ || camera_frame_->picture != view.camera->picture) {
+        auto next = std::make_unique<CameraFrame>();
+        next->picture = view.camera->picture;
+        next->image = describe(*next->picture);
+        retired_camera_frame_ = std::move(camera_frame_);
+        camera_frame_ = std::move(next);
+    }
+    return &camera_frame_->image;
+}
+
 const MeshPicture* TouchLandscapeProfile::mesh_picture(const PrinterState& state, int width, int height) {
     std::optional<MeshSurface> surface = mesh_surface(state);
     if (!surface) return nullptr;
@@ -105,6 +123,7 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
         [&](int width, int height) { return picture(view.thumbnail, width, height); },
         [&](const GcodeFile& file) { return row_picture(view, file, shown); },
         [&](int width, int height) { return mesh_picture(*view.state, width, height); },
+        [&] { return camera_picture(view); },
     };
     Screen(*painter_, *strings_, view, pictures,
            lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display))
@@ -112,6 +131,8 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
     painter_->end();
     retired_.reset();
     retired_mesh_.reset();
+    retired_camera_frame_.reset();
+    if (view.page != Page::Camera) camera_frame_.reset();
     for (auto it = row_pictures_.begin(); it != row_pictures_.end();) {
         it = shown.count(it->first) ? std::next(it) : row_pictures_.erase(it);
     }

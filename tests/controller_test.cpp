@@ -27,6 +27,8 @@ struct App {
     Strings strings{"en"};
     RecordingProfile profile;
     std::vector<std::string> fetched;
+    int snapshots = 0;
+    std::shared_ptr<const ui::Thumbnail> snapshot;
     std::string file = "[main]\nlanguage: en\n";
     bool writable = true;
     int rotation = 0;
@@ -47,6 +49,12 @@ struct App {
                                    std::promise<std::optional<std::string>> none;
                                    none.set_value(std::nullopt);
                                    return none.get_future();
+                               },
+                               [this](const Webcam&, ui::DisplayInfo) {
+                                   ++snapshots;
+                                   std::promise<std::shared_ptr<const ui::Thumbnail>> answer;
+                                   answer.set_value(snapshot);
+                                   return answer.get_future();
                                },
                                settings()};
     std::time_t now = 1000000;
@@ -173,6 +181,60 @@ TEST_CASE("Klipper's reason is fetched when it had already failed") {
 
 TEST_CASE("file names are escaped in URLs") {
     CHECK(app::gcode_url("a b/ø#1.png") == "/server/files/gcodes/a%20b/%C3%B8%231.png");
+}
+
+TEST_CASE("a camera's address is on the printer's web server unless it names another") {
+    PrinterEntry printer;
+    printer.moonraker_host = "printer";
+    printer.moonraker_api_key = "secret";
+    const auto check = [&](const char* url, const char* host, int port, const char* path) {
+        const auto target = app::camera_target(printer, url);
+        REQUIRE(target.has_value());
+        CHECK(target->host == host);
+        CHECK(target->port == port);
+        CHECK(target->path == path);
+        CHECK(target->api_key.empty());
+    };
+    check("/webcam/?action=snapshot", "printer", 80, "/webcam/?action=snapshot");
+    check("webcam?from=http://x/", "printer", 80, "/webcam?from=http://x/");
+    check("http://cam:8080/snapshot", "cam", 8080, "/snapshot");
+    check("http://cam?action=snapshot", "cam", 80, "/?action=snapshot");
+    for (const char* url : {"", "https://cam/snapshot", "http://", "http://cam:0/", "/a\r\nX: y"}) {
+        CHECK_FALSE(app::camera_target(printer, url).has_value());
+    }
+}
+
+TEST_CASE("the camera is asked once a second, and only while its page is open") {
+    App app;
+    app.subscribed(kStandby);
+    CHECK_FALSE(app.profile.view.camera.has_value());
+    app.transport.respond("server.webcams.list", R"({"webcams":[{"name":"bed","snapshot_url":"/s"}]})");
+    app.controller.tick(++app.now);
+    REQUIRE(app.profile.view.camera.has_value());
+    CHECK(app.snapshots == 0);
+
+    app.snapshot = std::make_shared<const ui::Thumbnail>(1, 1, std::vector<std::uint8_t>(4, 255));
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Camera));
+    app.controller.tick(++app.now);
+    app.controller.tick(app.now);
+    CHECK(app.snapshots == 1);
+    CHECK(app.profile.view.camera->picture == app.snapshot);
+
+    app.snapshot = nullptr;
+    app.controller.tick(++app.now);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.camera->picture == nullptr);
+    CHECK(app.profile.view.camera->failed);
+
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Home));
+    app.controller.tick(++app.now);
+    app.controller.tick(++app.now);
+    CHECK(app.snapshots == 2);
+
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Camera));
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_webcams_changed","params":[{"webcams":[]}]})");
+    app.controller.tick(++app.now);
+    CHECK(app.profile.view.page == ui::Page::Home);
 }
 
 TEST_CASE("one press moves once, and the next one waits for the new position") {

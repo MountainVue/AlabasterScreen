@@ -5,6 +5,7 @@
 #include "alabaster_screen/rpc_client.hpp"
 #include "alabaster_screen/temperature_history.hpp"
 #include "alabaster_screen/transport.hpp"
+#include "alabaster_screen/webcam.hpp"
 
 #include <functional>
 #include <string>
@@ -49,6 +50,8 @@ public:
     const Folder& folder() const { return folder_; }
     /** Spoolman's spools, once `fetch_spools` has been answered. */
     const std::vector<Spool>& spools() const { return spools_; }
+    /** The camera to show; none when Moonraker has none configured. */
+    const std::optional<Webcam>& camera() const { return camera_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
@@ -127,6 +130,7 @@ private:
     void fetch_folder();
     void fetch_active_spool(std::optional<int> id);
     void fetch_klippy_message();
+    void fetch_webcams();
     void fetch_limits();
     void fetch_temperature_store();
     void fetch_last_job();
@@ -152,6 +156,7 @@ private:
     Folder folder_;
     bool browsing_ = false;
     std::vector<Spool> spools_;
+    std::optional<Webcam> camera_;
     bool reached_ = false;
     std::uint32_t connection_ = 0;
     std::function<void()> on_change_;
