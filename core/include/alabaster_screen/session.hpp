@@ -1,7 +1,9 @@
 #pragma once
 
+#include "alabaster_screen/console.hpp"
 #include "alabaster_screen/files.hpp"
 #include "alabaster_screen/host.hpp"
+#include "alabaster_screen/power.hpp"
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/rpc_client.hpp"
 #include "alabaster_screen/temperature_history.hpp"
@@ -58,6 +60,10 @@ public:
     const Updates& updates() const { return updates_; }
     /** The computer that runs Klipper, once `fetch_host` has been answered. */
     const Host& host() const { return host_; }
+    /** What Moonraker can switch. Known without Klipper, which may have no power itself. */
+    const std::vector<PowerDevice>& power_devices() const { return power_devices_; }
+    /** The console, while it is followed. */
+    const ConsoleLog& console() const { return console_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
@@ -145,6 +151,14 @@ public:
     /** Does nothing when `can_restart` forbids it or an update is being installed. */
     void restart(Restart restart, CommandResult done);
 
+    /** Does nothing when `can_switch` forbids it. */
+    void set_power(const std::string& id, bool on, CommandResult done);
+
+    /** Reads the console's history and keeps it current, or stops doing so. */
+    void follow_console(bool follow);
+    /** The only G-code that goes out as it is, macros included: the user typed it. */
+    void send_gcode(const std::string& line, CommandResult done);
+
 private:
     void on_open();
     void on_close();
@@ -156,6 +170,9 @@ private:
     void fetch_active_spool(std::optional<int> id);
     void fetch_klippy_message();
     void fetch_webcams();
+    void fetch_power_devices();
+    void fetch_console();
+    void apply_power_device(JsonVariantConst device);
     void fetch_limits();
     void fetch_temperature_store();
     void fetch_last_job();
@@ -187,6 +204,9 @@ private:
     Updates updates_;
     Host host_;
     bool host_asked_ = false;
+    std::vector<PowerDevice> power_devices_;
+    ConsoleLog console_;
+    bool following_console_ = false;
     /** Moonraker has not answered this screen's own update yet. */
     bool update_in_flight_ = false;
     bool reached_ = false;

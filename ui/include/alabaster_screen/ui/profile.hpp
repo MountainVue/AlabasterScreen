@@ -2,6 +2,7 @@
 
 #include "alabaster_screen/build_log.hpp"
 #include "alabaster_screen/config.hpp"
+#include "alabaster_screen/network.hpp"
 #include "alabaster_screen/printer_state.hpp"
 #include "alabaster_screen/session.hpp"
 #include "alabaster_screen/temperature_history.hpp"
@@ -35,6 +36,13 @@ struct CameraView {
     bool failed = false;
 };
 
+struct NetworkView {
+    Network network;
+    bool searching = false;
+    /** The network being connected to, or empty. */
+    std::string joining;
+};
+
 /** Everything a profile draws, assembled by the controller. */
 struct ScreenView {
     const PrinterState* state = nullptr;
@@ -50,6 +58,8 @@ struct ScreenView {
     std::optional<Keypad> keypad;
     /** See `Navigation::preset_name`. */
     std::optional<std::string> preset_name;
+    /** See `Navigation::typing`. */
+    std::optional<Typing> typing;
     std::string clock; // empty when no wall clock is known
     /** When `state->last_job` ended: a clock time if that was today, else a date. */
     std::string last_job_time;
@@ -69,10 +79,15 @@ struct ScreenView {
     const std::vector<Spool>* spools = nullptr;
     const Updates* updates = nullptr;
     const Host* host = nullptr;
+    const std::vector<PowerDevice>* power_devices = nullptr;
+    const ConsoleLog* console = nullptr;
+    const NetworkView* network = nullptr;
     /** Pictures for the rows of the file list, by `row_picture_key`. */
     const std::map<std::string, Thumbnail>* row_pictures = nullptr;
     /** Reads a time since the epoch as "Today 11:20", "Yesterday" or a date. */
     std::function<std::string(double)> describe_time;
+    /** Reads it as a clock time. */
+    std::function<std::string(double)> clock_time;
 
     /** Dials the user has turned further than the printer has reported. */
     std::map<Dial, double> wanted_dials;
@@ -84,6 +99,9 @@ struct ScreenView {
 
     bool is_pending(Action action) const {
         return std::any_of(pending.begin(), pending.end(), [&](const Command& c) { return c.action == action; });
+    }
+    bool is_pending(const Command& command) const {
+        return std::find(pending.begin(), pending.end(), command) != pending.end();
     }
     /** Why the last command failed, or empty. */
     std::string notice;

@@ -12,6 +12,8 @@ replace_klipperscreen=no
 uninstall=no
 service=AlabasterScreen
 unit="/etc/systemd/system/$service.service"
+network_rule="/etc/polkit-1/rules.d/50-alabaster-screen.rules"
+old_network_rule="/etc/polkit-1/localauthority/50-local.d/50-alabaster-screen.pkla"
 
 step() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 fail() {
@@ -69,7 +71,7 @@ fi
 if [ "$uninstall" = yes ]; then
     step "Removing the service"
     sudo systemctl disable --now "$service" 2>/dev/null || true
-    sudo rm -f "$unit"
+    sudo rm -f "$unit" "$network_rule" "$old_network_rule"
     sudo systemctl daemon-reload
     [ -f "$allowed_services" ] && sed -i "/^$service\$/d" "$allowed_services"
     if [ "$(python3 "$root/scripts/moonraker_conf.py" remove "$moonraker_conf")" = changed ]; then
@@ -131,6 +133,33 @@ step "Installing the service"
 sed -e "s|%USER%|$(id -un)|" -e "s|%ROOT%|$root|" -e "s|%CONFIG%|$config|" "$root/scripts/$service.service" |
     sudo tee "$unit" >/dev/null
 sudo systemctl daemon-reload
+
+if systemctl is-active --quiet NetworkManager; then
+    step "Letting this user choose the Wi-Fi network"
+    # polkit before 0.106 knows no rules.d.
+    if sudo test -d /etc/polkit-1/rules.d; then
+        sudo tee "$network_rule" >/dev/null <<EOF
+polkit.addRule(function(action, subject) {
+    if (subject.user == "$(id -un)" && [
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.wifi.scan",
+        "org.freedesktop.NetworkManager.settings.modify.system"
+    ].indexOf(action.id) >= 0) {
+        return polkit.Result.YES;
+    }
+});
+EOF
+    elif sudo test -d /etc/polkit-1/localauthority/50-local.d; then
+        sudo tee "$old_network_rule" >/dev/null <<EOF
+[AlabasterScreen]
+Identity=unix-user:$(id -un)
+Action=org.freedesktop.NetworkManager.network-control;org.freedesktop.NetworkManager.wifi.scan;org.freedesktop.NetworkManager.settings.modify.system
+ResultAny=yes
+ResultInactive=yes
+ResultActive=yes
+EOF
+    fi
+fi
 
 step "Adding AlabasterScreen to Moonraker's updates"
 if ! grep -qx "$service" "$allowed_services" 2>/dev/null; then

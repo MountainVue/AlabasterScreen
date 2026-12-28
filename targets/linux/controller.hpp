@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alabaster_screen/config.hpp"
+#include "alabaster_screen/network.hpp"
 #include "alabaster_screen/session.hpp"
 #include "alabaster_screen/text.hpp"
 #include "alabaster_screen/ui/profile.hpp"
@@ -29,6 +30,14 @@ struct Settings {
     bool mesh_3d = false;
 };
 
+/** The network of this computer. Each starts at once and is answered from another thread. */
+struct NetworkAccess {
+    /** Looks for networks first when asked to, which takes some seconds. */
+    std::function<std::future<Network>(bool search)> read;
+    std::function<std::future<JoinResult>(const WifiNetwork& network, const std::string& password)> join;
+    std::function<std::future<JoinResult>(const WifiNetwork& network)> forget;
+};
+
 /**
  * Joins the session, the navigation and the profile: turns what the printer
  * reports into a ScreenView, and taps into navigation or commands.
@@ -43,7 +52,7 @@ public:
         std::function<std::future<std::shared_ptr<const ui::Thumbnail>>(const Webcam& camera, ui::DisplayInfo room)>;
 
     Controller(Session& session, const PrinterEntry& printer, std::vector<Preset> presets, const Strings& strings,
-               ui::Profile& profile, Fetch fetch, Snapshot snapshot, Settings settings);
+               ui::Profile& profile, Fetch fetch, Snapshot snapshot, Settings settings, NetworkAccess network);
 
     void on_action(ui::Action action, int argument);
 
@@ -78,6 +87,11 @@ private:
     void update_row_pictures();
     /** A new picture every second, only while the Camera page is open. */
     void update_camera();
+    void read_network(bool search);
+    void join_network();
+    void forget_network();
+    void update_network();
+    void report_join(JoinResult result);
     void drop_stale_dialogs();
     void update_thumbnail();
     std::optional<int> active_preset() const;
@@ -91,6 +105,7 @@ private:
     Fetch fetch_;
     Snapshot snapshot_;
     Settings settings_;
+    NetworkAccess network_access_;
 
     ui::Navigation navigation_;
     std::vector<ui::Command> pending_;
@@ -111,6 +126,15 @@ private:
     ui::CameraView camera_;
     std::time_t camera_asked_ = 0;
     std::future<std::shared_ptr<const ui::Thumbnail>> camera_download_;
+
+    ui::NetworkView network_;
+    std::future<Network> network_reading_;
+    std::future<JoinResult> joining_;
+    std::future<JoinResult> forgetting_;
+    /** Kept while connecting, to be corrected when the network refuses it. */
+    std::string password_;
+    bool search_next_ = false;
+    std::time_t network_asked_ = 0;
 
     /** When opening Updates last checked MountainVue's sources by itself. */
     std::optional<std::time_t> updates_checked_;

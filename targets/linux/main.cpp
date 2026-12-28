@@ -12,6 +12,7 @@
 #include "controller.hpp"
 #include "hardware.hpp"
 #include "http.hpp"
+#include "network.hpp"
 #include "websocket.hpp"
 
 #include "../common/png.hpp"
@@ -295,7 +296,7 @@ int main(int argc, char** argv) {
         [&](const Webcam& camera, ui::DisplayInfo room) {
             return std::async(std::launch::async, fetch_snapshot, printer, camera, room);
         },
-        std::move(settings));
+        std::move(settings), app::computer_network());
     profile->attach(lv_display_get_screen_active(screen.display), strings,
                     [&](ui::Action tapped, int argument) { controller.on_action(tapped, argument); });
 

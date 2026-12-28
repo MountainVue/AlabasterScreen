@@ -100,10 +100,14 @@ public:
      * What is drawn until `end_scroll` scrolls inside `area`, by finger. It
      * starts from the top again when `key`, which names the content, changes.
      */
-    void begin_scroll(const Rect& area, const std::string& key);
+    void begin_scroll(const Rect& area, const std::string& key) { begin_scroll(area, key, false); }
+    /** For content that grows at its end: starts there, and stays there until scrolled away. */
+    void begin_log(const Rect& area, const std::string& key) { begin_scroll(area, key, true); }
     /** Areas that come back, after a dialog or a page below theirs, start from the top again. */
     void forget_scrolling() { scrolled_.clear(); }
     void end_scroll();
+    /** The log that `end_scroll` closed is scrolled away from its end. */
+    bool away_from_end() const { return away_from_end_; }
 
     /** Draws everything until the next call at half strength, the disabled look. */
     void set_dimmed(bool dimmed) { dimmed_ = dimmed; }
@@ -138,6 +142,7 @@ private:
         lv_obj_t* object = nullptr;
     };
 
+    void begin_scroll(const Rect& area, const std::string& key, bool log);
     void place(Node node);
     void drop_from(std::size_t index);
     lv_obj_t* create(const Node& node);
@@ -157,6 +162,10 @@ private:
     std::string scroll_key_;
     /** The current area was made this frame, not kept from the last one. */
     bool new_area_ = false;
+    bool is_log_ = false;
+    /** The current area is a log that shows its end. */
+    bool at_end_ = false;
+    bool away_from_end_ = false;
     std::vector<std::unique_ptr<Slot>> slots_;
     std::size_t next_ = 0;
     bool dimmed_ = false;

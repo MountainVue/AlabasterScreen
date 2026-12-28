@@ -274,4 +274,7 @@ struct Layer {
 
 Layer layer(const PrinterState& state);
 
+/** "temperature_sensor raspberry_pi" and "gcode_macro RASPBERRY_PI" both read "Raspberry Pi". */
+std::string display_label(std::string_view object);
+
 } // namespace alabaster_screen

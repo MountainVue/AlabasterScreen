@@ -24,8 +24,11 @@ FetchContent_MakeAvailable(ArduinoJson)
 add_library(alabaster_screen_core
   core/src/build_log.cpp
   core/src/config.cpp
+  core/src/console.cpp
   core/src/files.cpp
   core/src/host.cpp
+  core/src/network.cpp
+  core/src/power.cpp
   core/src/printer_state.cpp
   core/src/rpc_client.cpp
   core/src/session.cpp
@@ -58,7 +61,11 @@ add_library(alabaster_screen_ui
   ui/src/thumbnail.cpp
   ui/src/touch/build.cpp
   ui/src/touch/camera.cpp
+  ui/src/touch/console.cpp
+  ui/src/touch/keyboard.cpp
+  ui/src/touch/network.cpp
   ui/src/touch/painter.cpp
+  ui/src/touch/power.cpp
   ui/src/touch/presets.cpp
     ui/src/touch/presets.cpp
   ui/src/touch/screen.cpp
@@ -91,6 +98,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_library(alabaster_screen_app
     targets/linux/controller.cpp
     targets/linux/http.cpp
+    targets/linux/network.cpp
     targets/linux/websocket.cpp)
   target_include_directories(alabaster_screen_app PUBLIC targets/linux)
   target_link_libraries(alabaster_screen_app PUBLIC alabaster_screen_ui Threads::Threads)
@@ -114,7 +122,10 @@ if(ALABASTER_SCREEN_TESTS)
     tests/main.cpp
     tests/build_log_test.cpp
     tests/config_test.cpp
+    tests/console_test.cpp
     tests/host_test.cpp
+    tests/network_test.cpp
+    tests/power_test.cpp
     tests/printer_state_test.cpp
     tests/rpc_client_test.cpp
     tests/session_test.cpp

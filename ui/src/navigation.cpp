@@ -1,16 +1,20 @@
 #include "alabaster_screen/ui/navigation.hpp"
 
+#include "alabaster_screen/network.hpp"
+
 namespace alabaster_screen::ui {
 
 namespace {
 constexpr std::size_t kMaxDigits = 3;
 constexpr std::size_t kMaxNameBytes = 16;
+constexpr std::size_t kMaxGcode = 200;
 
 void go(Navigation& navigation, Page page) {
     navigation.page = page;
     navigation.overlay = Overlay::None;
     navigation.keypad.reset();
     navigation.preset_name.reset();
+    navigation.typing.reset();
 }
 
 /** The keyboard has letters of two bytes. */
@@ -20,6 +24,8 @@ void drop_last_letter(std::string& text) {
 }
 
 } // namespace
+
+bool works_without_klipper(Page page) { return page == Page::Power || page == Page::Network; }
 
 Page parent(Page page) {
     switch (page) {
@@ -35,6 +41,9 @@ Page parent(Page page) {
     case Page::ZOffset:
     case Page::Updates:
     case Page::System:
+    case Page::Power:
+    case Page::Console:
+    case Page::Network:
     case Page::BedMesh: return Page::More;
     case Page::MeshProfiles:
     case Page::MeshFullscreen: return Page::BedMesh;
@@ -57,6 +66,8 @@ bool navigate(Navigation& navigation, Action action, int argument) {
             navigation.keypad.reset();
         } else if (navigation.preset_name) {
             navigation.preset_name.reset();
+        } else if (navigation.typing) {
+            navigation.typing.reset();
         } else {
             navigation.page = parent(navigation.page);
         }
@@ -121,6 +132,29 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         navigation.choices.restart = static_cast<Restart>(argument);
         navigation.overlay = Overlay::ConfirmRestart;
         return true;
+    case Action::TypeGcode: navigation.typing.emplace(); return true;
+    case Action::TypeCharacter:
+        if (navigation.typing) {
+            Typing& typing = *navigation.typing;
+            const bool password = typing.purpose == Typing::Purpose::WifiPassword;
+            if (typing.text.size() < (password ? kLongestWifiPassword : kMaxGcode)) {
+                typing.text += static_cast<char>(argument);
+            }
+            typing.refused = false;
+        }
+        return true;
+    case Action::DeleteCharacter:
+        if (navigation.typing && !navigation.typing->text.empty()) {
+            navigation.typing->text.pop_back();
+            navigation.typing->refused = false;
+        }
+        return true;
+    case Action::ChooseKeys:
+        if (navigation.typing) navigation.typing->keys = static_cast<KeySet>(argument);
+        return true;
+    case Action::ShowNewest: ++navigation.choices.newest; return true;
+    case Action::ForgetNetwork:
+    case Action::ConfirmPowerOff:
     case Action::ConfirmRestart:
     case Action::ConfirmUpdate:
     case Action::ConfirmRunMacro: navigation.overlay = Overlay::None; return false;

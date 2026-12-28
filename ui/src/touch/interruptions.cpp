@@ -10,6 +10,7 @@ void Screen::dialog() {
     std::string detail;
     ButtonSpec keep;
     ButtonSpec confirm;
+    std::optional<ButtonSpec> between;
     std::vector<double> shares{1, 1};
     int button_height = 56;
     switch (view_.overlay) {
@@ -78,7 +79,43 @@ void Screen::dialog() {
                    off ? &icon_power_24 : &icon_refresh_24, off ? ButtonKind::Critical : ButtonKind::Primary};
         break;
     }
+    case Overlay::ConfirmPowerOff: {
+        const PowerDevice* device = power_device(view_.choices.power_device);
+        if (device == nullptr || device->status != PowerStatus::On || !can_toggle(*device)) return;
+        const bool heating = s_.extruder.target > 0 || s_.bed.target > 0;
+        title = format(t_(Text::TurnOffTitle), {{"name", device->name}});
+        detail = t_(live_ && has_active_job(s_) ? Text::PowerOffPrinting
+                    : live_ && heating          ? Text::PowerOffHot
+                                                : Text::PowerOffDetail);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::TurnOff), {Action::ConfirmPowerOff}, &icon_power_24, ButtonKind::Critical};
+        break;
+    }
+    case Overlay::ConfirmJoin:
+        title = format(t_(Text::JoinTitle), {{"name", view_.choices.network}});
+        detail = t_(Text::JoinDetail);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::Connect), {Action::JoinNetwork}, nullptr, ButtonKind::Primary};
+        break;
+    case Overlay::SavedNetwork: {
+        const WifiNetwork* network = view_.network ? view_.network->network.find(view_.choices.network) : nullptr;
+        if (network == nullptr || network->saved.empty()) return;
+        title = network->ssid;
+        keep = {t_(Text::Back), {Action::Back}};
+        const ButtonSpec forget{t_(Text::Forget), {Action::ForgetNetwork}, &icon_trash_24, ButtonKind::Danger};
+        if (network->connected) {
+            detail = t_(view_.network->network.wireless ? Text::ForgetConnected : Text::ForgetBesideCable);
+            confirm = forget;
+        } else {
+            detail = t_(Text::JoinDetail);
+            between = forget;
+            confirm = {t_(Text::Connect), {Action::JoinNetwork}, nullptr, ButtonKind::Primary};
+            shares = {1, 1, 1};
+        }
+        break;
+    }
     case Overlay::ConfirmEmergencyStop:
+        if (!live_) return;
         title = t_(Text::EmergencyStopTitle);
         detail = t_(has_active_job(s_) ? Text::EmergencyStopPrinting : Text::EmergencyStopDetail);
         keep = {t_(Text::Back), {Action::Back}};
@@ -105,7 +142,8 @@ void Screen::dialog() {
     const std::vector<Rect> actions =
         cells(box.x + kFrame, box.bottom() - kFrame - button_height, kRoom, button_height, shares);
     button(actions[0], keep);
-    button(actions[1], confirm);
+    if (between) button(actions[1], *between);
+    button(actions.back(), confirm);
 }
 
 void Screen::notice() {
@@ -147,8 +185,12 @@ void Screen::fault() {
     }
 
     const std::vector<Rect> actions = buttons(body_.x, actions_y, body_.w, 60, {1, 1, 1.3});
-    button(actions[0], {t_(Text::OpenLog), {Action::ShowPage, static_cast<int>(Page::More)}, &icon_console_24,
-                        ButtonKind::Neutral, false});
+    if (view_.power_devices && !view_.power_devices->empty()) {
+        button(actions[0], {t_(Text::Power), {Action::ShowPage, static_cast<int>(Page::Power)}, &icon_power_24});
+    } else {
+        button(actions[0], {t_(Text::OpenLog), {Action::ShowPage, static_cast<int>(Page::More)}, &icon_console_24,
+                            ButtonKind::Neutral, false});
+    }
     button(actions[1], {t_(Text::RestartKlipper), {Action::RestartKlipper}});
     button(actions[2], {t_(Text::FirmwareRestart), {Action::FirmwareRestart}, &icon_refresh_24, ButtonKind::Primary});
 }
@@ -166,6 +208,13 @@ void Screen::connecting() {
         p_.text(center, middle + 57, format(t_(Text::DeviceAddress), {{"address", view_.device_address}}), kSmall,
                 line);
     }
+    const bool has_power = view_.power_devices && !view_.power_devices->empty();
+    if (reached() && !has_power) return;
+    const ButtonSpec way_out =
+        reached() ? ButtonSpec{t_(Text::Power), {Action::ShowPage, static_cast<int>(Page::Power)}, &icon_power_24}
+                  : ButtonSpec{t_(Text::Network), {Action::ShowPage, static_cast<int>(Page::Network)}, &icon_lan_24};
+    const int width = natural_width(way_out) + 28;
+    button({center - width / 2, middle + 78, width, 56}, way_out);
 }
 
 } // namespace alabaster_screen::ui

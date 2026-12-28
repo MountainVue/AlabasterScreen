@@ -695,3 +695,109 @@ TEST_CASE("System offers a shutdown, but during a print only the screen restarts
     screen.tap(kShutDown.x, kShutDown.y);
     CHECK(screen.taps == Taps{{Action::AskRestart, static_cast<int>(Restart::ShutDown)}});
 }
+
+TEST_CASE("the console stays at its newest line until it is scrolled away") {
+    constexpr lv_point_t kNewestButton{700, 360};
+    Screen screen;
+    ConsoleLog log;
+    for (int i = 0; i < 60; ++i) log.add_command("G1 X" + std::to_string(i), i);
+    screen.state.job = JobState::Standby;
+    screen.view.page = Page::Console;
+    screen.view.console = &log;
+    const auto tapped = [&] {
+        screen.taps.clear();
+        screen.tap(300, 380);
+        return screen.taps.empty() ? std::pair{Action::Back, 0} : screen.taps.back();
+    };
+    screen.show();
+    CHECK(tapped() == std::pair{Action::ReuseGcode, 59});
+    log.add_command("G28", 60);
+    screen.show();
+    CHECK(tapped() == std::pair{Action::ReuseGcode, 60});
+
+    screen.taps.clear();
+    screen.press(300, 150);
+    for (int y = 160; y <= 350; y += 10) screen.drag(300, y);
+    screen.release();
+    screen.settle();
+    CHECK(screen.taps.empty());
+    screen.show();
+    const auto before = tapped();
+    CHECK(before.second < 58);
+    log.add_command("M84", 61);
+    screen.show();
+    CHECK(tapped() == before);
+    screen.taps.clear();
+    screen.tap(kNewestButton.x, kNewestButton.y);
+    CHECK(screen.taps == Taps{{Action::ShowNewest, 0}});
+    ++screen.view.choices.newest;
+    screen.show();
+    CHECK(tapped() == std::pair{Action::ReuseGcode, 61});
+}
+
+TEST_CASE("nothing on the console can be sent during a print or a pause") {
+    Screen screen;
+    ConsoleLog log;
+    log.add_command("G28", 1);
+    screen.view.page = Page::Console;
+    screen.view.console = &log;
+    for (JobState job : {JobState::Printing, JobState::Paused}) {
+        screen.state.job = job;
+        screen.show();
+        screen.tap(300, 135);
+        screen.tap(300, 440);
+        CHECK(screen.taps.empty());
+    }
+}
+
+TEST_CASE("the keyboard types every printable character") {
+    std::string typed;
+    for (KeySet keys : {KeySet::Lower, KeySet::Upper, KeySet::Symbols}) {
+        Screen screen;
+        screen.state.job = JobState::Standby;
+        screen.view.page = Page::Console;
+        screen.view.typing = Typing{Typing::Purpose::Gcode, "", keys};
+        screen.show();
+        for (int y = 145; y < kHeight; y += 20) {
+            for (int x = 90; x < kWidth; x += 20) screen.tap(x, y);
+        }
+        for (const auto& [action, argument] : screen.taps) {
+            if (action == Action::TypeCharacter) typed += static_cast<char>(argument);
+        }
+    }
+    for (char c = ' '; c <= '~'; ++c) {
+        CAPTURE(c);
+        CHECK(typed.find(c) != std::string::npos);
+    }
+}
+
+TEST_CASE("Power and Network open over a printer that cannot be reached") {
+    Screen screen;
+    const std::vector<PowerDevice> devices{{"psu", "Psu", PowerStatus::On, true}};
+    screen.view.power_devices = &devices;
+    screen.view.page = Page::Power;
+    screen.view.availability = Availability::KlipperShutdown;
+    screen.show();
+    screen.tap(300, 150);
+    CHECK(screen.taps == Taps{{Action::TogglePower, 0}});
+
+    screen.taps.clear();
+    screen.view.availability = Availability::Ready;
+    screen.show();
+    screen.tap(300, 150);
+    CHECK(screen.taps.empty());
+
+    screen.view.availability = Availability::MoonrakerReconnecting;
+    screen.show();
+    screen.tap(300, 150);
+    CHECK(screen.taps.empty());
+
+    NetworkView network;
+    network.network.loaded = network.network.managed = network.network.has_wifi = true;
+    network.network.wifi = {{"Home", 80, WifiSecurity::Password, false, ""}};
+    screen.view.network = &network;
+    screen.view.page = Page::Network;
+    screen.show();
+    screen.tap(500, 150);
+    CHECK(screen.taps == Taps{{Action::ChooseNetwork, 0}});
+}

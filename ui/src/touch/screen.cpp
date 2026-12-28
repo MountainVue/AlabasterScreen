@@ -20,20 +20,27 @@ void Screen::draw() {
     }
     rail();
     header(known);
-    if (halted) {
+    const bool alone = works_without_klipper(view_.page);
+    if (halted && !alone) {
         fault();
-    } else if (!known) {
+    } else if (!known && !alone) {
         connecting();
     } else {
         page();
-        if (live_) dialog();
+        if (live_ || alone) dialog();
     }
     notice();
+}
+
+bool Screen::reached() const {
+    return view_.availability != Availability::MoonrakerConnecting &&
+           view_.availability != Availability::MoonrakerReconnecting;
 }
 
 void Screen::page() {
     if (view_.keypad) return keypad(*view_.keypad);
     if (view_.preset_name) return preset_keyboard(*view_.preset_name);
+    if (view_.typing) return keyboard(*view_.typing);
     switch (view_.page) {
     case Page::Home: return has_active_job(s_) ? job() : idle();
     case Page::Heat:
@@ -56,6 +63,9 @@ void Screen::page() {
     case Page::ZOffset: return z_offset();
     case Page::Updates: return updates();
     case Page::System: return system();
+    case Page::Power: return power();
+    case Page::Console: return console();
+    case Page::Network: return network();
     }
 }
 

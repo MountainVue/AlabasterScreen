@@ -18,6 +18,12 @@ constexpr std::time_t kSettleSeconds = 3;
 constexpr std::time_t kUpdateCheckSeconds = 300;
 constexpr std::time_t kInstallPollSeconds = 30;
 constexpr std::time_t kHostPollSeconds = 2;
+constexpr std::time_t kNetworkPollSeconds = 5;
+
+template <typename T>
+bool is_ready(const std::future<T>& answer) {
+    return answer.valid() && answer.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
 
 std::string local_time(std::time_t time, const char* pattern) {
     std::tm parts{};
@@ -50,6 +56,8 @@ bool waits_for_update(ui::Action action) {
     case Action::LoadMesh:
     case Action::StartZCalibration:
     case Action::ConfirmRestart:
+    case Action::ConfirmPowerOff:
+    case Action::SendGcode:
     case Action::SaveConfig: return true;
     default: return false;
     }
@@ -59,9 +67,10 @@ bool waits_for_update(ui::Action action) {
 
 Controller::Controller(Session& session, const PrinterEntry& printer, std::vector<Preset> presets,
                        const Strings& strings, ui::Profile& profile, Fetch fetch, Snapshot snapshot,
-                       Settings settings)
+                       Settings settings, NetworkAccess network)
     : session_(session), printer_(printer), presets_(std::move(presets)), strings_(strings), profile_(profile),
-      fetch_(std::move(fetch)), snapshot_(std::move(snapshot)), settings_(std::move(settings)) {
+      fetch_(std::move(fetch)), snapshot_(std::move(snapshot)), settings_(std::move(settings)),
+      network_access_(std::move(network)) {
     session_.set_change_handler([this] { dirty_ = true; });
 }
 
@@ -107,6 +116,37 @@ bool Controller::open(ui::Action action, int argument) {
             navigation_.choices.update = session_.updates().sources[place].id;
             navigation_.overlay = ui::Overlay::ConfirmUpdate;
         }
+        return true;
+    case ui::Action::TogglePower: {
+        const auto& devices = session_.power_devices();
+        if (place >= devices.size() || devices[place].status != PowerStatus::On) return false;
+        navigation_.choices.power_device = devices[place].id;
+        navigation_.overlay = ui::Overlay::ConfirmPowerOff;
+        return true;
+    }
+    case ui::Action::ReuseGcode:
+        if (const ConsoleLine* line = session_.console().find(argument)) {
+            navigation_.typing = ui::Typing{ui::Typing::Purpose::Gcode, line->text};
+        }
+        return true;
+    case ui::Action::SearchNetworks: read_network(true); return true;
+    case ui::Action::ChooseNetwork: {
+        const auto& wifi = network_.network.wifi;
+        if (place >= wifi.size() || wifi[place].security == WifiSecurity::Unsupported || joining_.valid()) return true;
+        navigation_.choices.network = wifi[place].ssid;
+        if (!wifi[place].saved.empty()) {
+            navigation_.overlay = ui::Overlay::SavedNetwork;
+        } else if (wifi[place].security == WifiSecurity::Password) {
+            navigation_.typing = ui::Typing{ui::Typing::Purpose::WifiPassword, {}, ui::KeySet::Lower};
+        } else {
+            navigation_.overlay = ui::Overlay::ConfirmJoin;
+        }
+        return true;
+    }
+    case ui::Action::JoinNetwork: join_network(); return true;
+    case ui::Action::ForgetNetwork:
+        navigation_.overlay = ui::Overlay::None;
+        forget_network();
         return true;
     default: return false;
     }
@@ -243,6 +283,11 @@ void Controller::entered(ui::Page from) {
         session_.fetch_updates(due);
     }
     if (page == ui::Page::System) session_.fetch_host();
+    if (page == ui::Page::Console || from == ui::Page::Console) session_.follow_console(page == ui::Page::Console);
+    if (page == ui::Page::Network) {
+        read_network(false);
+        search_next_ = true;
+    }
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -265,6 +310,8 @@ void Controller::report(ui::Action action, const RpcError& error) {
     constexpr int kKlippyDisconnected = 503;
     if (action == ui::Action::SaveConfig && error.code == kKlippyDisconnected) return;
     if (expected && error.code == RpcClient::kConnectionLostCode) return;
+    // The console shows Klipper's own answer.
+    if (action == ui::Action::SendGcode && !lost && navigation_.page == ui::Page::Console) return;
     show_notice(lost ? strings_(Text::CommandLost) : error.message.substr(0, error.message.find('\n')));
 }
 
@@ -335,7 +382,7 @@ void Controller::command(ui::Action action, int argument) {
     const bool ending = is_pending(Action::AcceptZ) || is_pending(Action::AbortZ);
     const bool moving = std::any_of(pending_.begin(), pending_.end(), [](const ui::Command& c) {
         return c.action == Action::Jog || c.action == Action::HomeAxes || c.action == Action::MotorsOff ||
-               c.action == Action::CalibrateMesh || c.action == Action::RunMacro ||
+               c.action == Action::CalibrateMesh || c.action == Action::RunMacro || c.action == Action::SendGcode ||
                c.action == Action::LoadFilament || c.action == Action::UnloadFilament || c.action == Action::AcceptZ ||
                c.action == Action::AbortZ || c.action == Action::SaveConfig;
     });
@@ -518,6 +565,31 @@ void Controller::command(ui::Action action, int argument) {
         session_.restart(restart, track(action));
         break;
     }
+    case Action::TogglePower:
+        if (place < session_.power_devices().size() && session_.power_devices()[place].status == PowerStatus::Off) {
+            session_.set_power(session_.power_devices()[place].id, true, track(action, argument));
+        }
+        break;
+    case Action::ConfirmPowerOff: {
+        const auto& devices = session_.power_devices();
+        for (std::size_t i = 0; i < devices.size(); ++i) {
+            if (devices[i].id != navigation_.choices.power_device) continue;
+            session_.set_power(devices[i].id, false, track(action, static_cast<int>(i)));
+            break;
+        }
+        break;
+    }
+    case Action::SendGcode: {
+        if (!navigation_.typing || navigation_.typing->purpose != ui::Typing::Purpose::Gcode) break;
+        const std::string& text = navigation_.typing->text;
+        const auto first = text.find_first_not_of(' ');
+        if (first == std::string::npos || !can_send_gcode(state) || calibrating || starting) break;
+        const std::string line = text.substr(first, text.find_last_not_of(' ') + 1 - first);
+        navigation_.typing.reset();
+        ++navigation_.choices.newest;
+        session_.send_gcode(line, track(action));
+        break;
+    }
     default: break;
     }
 }
@@ -525,7 +597,8 @@ void Controller::command(ui::Action action, int argument) {
 /** A question nobody answered in time must not come back later about something else. */
 void Controller::drop_stale_dialogs() {
     const bool active = has_active_job(session_.state());
-    if (session_.availability() != Availability::Ready ||
+    if ((session_.availability() != Availability::Ready && !ui::works_without_klipper(navigation_.page)) ||
+        (navigation_.overlay == ui::Overlay::ConfirmEmergencyStop && session_.availability() != Availability::Ready) ||
         (navigation_.overlay == ui::Overlay::ConfirmCancel && !active) ||
         (navigation_.overlay == ui::Overlay::Presets && session_.state().job == JobState::Printing) ||
         (navigation_.overlay == ui::Overlay::ConfirmUpdate && !can_install_updates(session_.state())) ||
@@ -581,6 +654,100 @@ void Controller::update_camera() {
     if (!open || !session_.camera() || camera_asked_ == now_) return;
     camera_asked_ = now_;
     camera_download_ = snapshot_(*session_.camera(), profile_.camera_size());
+}
+
+void Controller::read_network(bool search) {
+    if (!network_access_.read) return;
+    if (network_reading_.valid()) {
+        search_next_ |= search;
+        return;
+    }
+    network_asked_ = now_;
+    network_.searching = search;
+    if (search) search_next_ = false;
+    network_reading_ = network_access_.read(search);
+}
+
+void Controller::join_network() {
+    const WifiNetwork* network = network_.network.find(navigation_.choices.network);
+    navigation_.overlay = ui::Overlay::None;
+    if (joining_.valid() || !network_access_.join) return;
+    if (network == nullptr) {
+        navigation_.typing.reset();
+        show_notice(format(strings_(Text::JoinFailed), {{"name", navigation_.choices.network}}));
+        return;
+    }
+    password_.clear();
+    if (network->saved.empty() && network->security == WifiSecurity::Password) {
+        const auto& typing = navigation_.typing;
+        if (!typing || typing->purpose != ui::Typing::Purpose::WifiPassword || typing->refused ||
+            typing->text.size() < kShortestWifiPassword) {
+            return;
+        }
+        password_ = typing->text;
+    }
+    navigation_.typing.reset();
+    network_.joining = network->ssid;
+    joining_ = network_access_.join(*network, password_);
+}
+
+void Controller::forget_network() {
+    const WifiNetwork* network = network_.network.find(navigation_.choices.network);
+    if (network == nullptr || network->saved.empty() || joining_.valid() || forgetting_.valid()) return;
+    if (network_access_.forget) forgetting_ = network_access_.forget(*network);
+}
+
+void Controller::report_join(JoinResult result) {
+    const std::string ssid = std::exchange(network_.joining, {});
+    const std::string password = std::exchange(password_, {});
+    const auto say = [&](Text text) { show_notice(format(strings_(text), {{"name", ssid}})); };
+    switch (result) {
+    case JoinResult::Joined: break;
+    case JoinResult::NotAllowed: say(Text::NetworkNotAllowed); break;
+    case JoinResult::Failed: say(Text::JoinFailed); break;
+    case JoinResult::WrongPassword:
+        if (password.empty() || navigation_.page != ui::Page::Network || navigation_.typing ||
+            navigation_.overlay != ui::Overlay::None) {
+            say(Text::WrongPasswordFor);
+            break;
+        }
+        navigation_.choices.network = ssid;
+        navigation_.typing = ui::Typing{ui::Typing::Purpose::WifiPassword, password, ui::KeySet::Lower, true};
+        break;
+    }
+}
+
+void Controller::update_network() {
+    if (is_ready(network_reading_)) {
+        network_.network = network_reading_.get();
+        network_.searching = false;
+        dirty_ = true;
+    }
+    if (is_ready(joining_)) {
+        report_join(joining_.get());
+        dirty_ = true;
+        read_network(false);
+    }
+    if (is_ready(forgetting_)) {
+        const JoinResult result = forgetting_.get();
+        if (result != JoinResult::Joined) {
+            show_notice(format(strings_(result == JoinResult::NotAllowed ? Text::NetworkNotAllowed : Text::ForgetFailed),
+                               {{"name", navigation_.choices.network}}));
+        }
+        dirty_ = true;
+        read_network(false);
+    }
+    const bool answering = navigation_.typing || navigation_.overlay != ui::Overlay::None;
+    if (navigation_.page != ui::Page::Network || network_reading_.valid() || joining_.valid() || answering) return;
+    if (search_next_) {
+        if (network_.network.has_wifi) {
+            read_network(true);
+            dirty_ = true;
+        }
+        search_next_ = false;
+    } else if (now_ - network_asked_ >= kNetworkPollSeconds) {
+        read_network(false);
+    }
 }
 
 std::string Controller::describe_time(double time) const {
@@ -656,6 +823,7 @@ void Controller::tick(std::time_t now) {
     update_thumbnail();
     update_row_pictures();
     update_camera();
+    update_network();
     drop_settled_turns();
     if (!dirty_) return;
     dirty_ = false;
@@ -676,6 +844,7 @@ void Controller::show(std::time_t now) {
     view.page = navigation_.page;
     view.keypad = navigation_.keypad;
     view.preset_name = navigation_.preset_name;
+    view.typing = navigation_.typing;
     view.clock = local_time(now, "%H:%M");
     if (const auto left = remaining_seconds(state); left && state.job == JobState::Printing) {
         view.finish_clock = local_time(now + static_cast<std::time_t>(*left), "%H:%M");
@@ -697,8 +866,12 @@ void Controller::show(std::time_t now) {
     view.spools = &session_.spools();
     view.updates = &session_.updates();
     view.host = &session_.host();
+    view.power_devices = &session_.power_devices();
+    view.console = &session_.console();
+    view.network = &network_;
     view.row_pictures = &row_pictures_;
     view.describe_time = [this](double time) { return describe_time(time); };
+    view.clock_time = [](double time) { return local_time(static_cast<std::time_t>(time), "%H:%M"); };
     for (ui::Dial dial : {ui::Dial::Speed, ui::Dial::Flow, ui::Dial::PartFan, ui::Dial::ZOffset}) {
         if (const auto found = turns_.find(dial_key(dial)); found != turns_.end()) {
             view.wanted_dials[dial] = found->second.wanted;

@@ -19,6 +19,11 @@ int label_top(int middle, const Face& face) {
     return baseline - (face.font->line_height - face.font->base_line);
 }
 
+bool is_at_end(lv_obj_t* area) {
+    constexpr int kNear = 30;
+    return lv_obj_get_scroll_bottom(area) < kNear;
+}
+
 auto tie_style(const Painter::BoxStyle& s) {
     return std::tie(s.fill, s.fill_opacity, s.border, s.border_opacity, s.border_width, s.radius, s.modal);
 }
@@ -54,6 +59,15 @@ void Painter::begin(lv_obj_t* screen) {
 }
 
 void Painter::end_scroll() {
+    if (is_log_) {
+        lv_obj_update_layout(parent_);
+        if (at_end_) {
+            lv_obj_scroll_to_y(parent_, lv_obj_get_scroll_y(parent_) + lv_obj_get_scroll_bottom(parent_), LV_ANIM_OFF);
+        }
+        away_from_end_ = !is_at_end(parent_);
+        parent_ = nullptr;
+        return;
+    }
     // Only now does it hold enough to scroll that far.
     const auto found = scrolled_.find(scroll_key_);
     if (new_area_ && found != scrolled_.end()) {
@@ -232,7 +246,11 @@ void Painter::apply(lv_obj_t* object, const Node& node) {
     }
 }
 
-void Painter::begin_scroll(const Rect& area, const std::string& key) {
+void Painter::begin_scroll(const Rect& area, const std::string& key, bool log) {
+    is_log_ = log;
+    const Slot* last = next_ < slots_.size() ? slots_[next_].get() : nullptr;
+    const bool same = last != nullptr && last->node.kind == Kind::Scroll && last->node.text == key;
+    at_end_ = !same || is_at_end(last->object);
     Node node;
     node.kind = Kind::Scroll;
     node.rect = area;

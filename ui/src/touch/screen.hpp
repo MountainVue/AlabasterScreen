@@ -155,6 +155,8 @@ private:
     }
 
     void page();
+    /** Moonraker answers, with or without Klipper. */
+    bool reached() const;
 
     // ---- shared parts: screen.cpp ----
     void card(const Rect& r, std::optional<Command> command = std::nullopt);
@@ -290,6 +292,25 @@ private:
     const char* restart_label(Restart restart) const;
     const char* restart_detail(Restart restart) const;
     bool may_restart(Restart restart) const;
+
+    // ---- Power: power.cpp ----
+    void power();
+    void power_row(const Rect& r, const PowerDevice& device, bool switching);
+    bool can_toggle(const PowerDevice& device) const;
+    const PowerDevice* power_device(const std::string& id) const;
+
+    // ---- Console: console.cpp ----
+    void console();
+    bool can_send() const;
+
+    // ---- the keyboard for G-code and passwords: keyboard.cpp ----
+    void keyboard(const Typing& typing);
+
+    // ---- Network: network.cpp ----
+    void network();
+    void connection(const Rect& r);
+    void network_row(const Rect& r, const WifiNetwork& network);
+    void signal_bars(int x, int middle, int signal);
 
     // ---- interruptions: interruptions.cpp ----
     void dialog();

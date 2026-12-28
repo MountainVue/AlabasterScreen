@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built, and Console, Power and Network as proposals; 5 tiles under More have no design yet |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 5 tiles under More have no design yet |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -156,11 +156,6 @@ and only while it is open; `notify_proc_stat_update` stays discarded. Every
 restart asks first. All but restarting this screen wait for a print, a pause, the
 paper test or a move to end, and none starts while an update is being installed.
 
-On a larger screen, text and controls keep their size, and the cards and the
-picture of the print grow.
-
-### Designed, not built yet
-
 **Console** shows Moonraker's `server.gcode_store`, then follows
 `notify_gcode_response`. Temperature reports are left out. The log stays at its
 newest line until it is scrolled up. Tapping a sent command puts it in the input
@@ -173,22 +168,27 @@ the paper test or an update to end, and reading does not.
 off always asks, and the question says when a print is running or a heater is on.
 Turning on does not ask. A device with `locked_while_printing` is locked during a
 print. Klipper reports a fault while its boards have no power, so the fault page
-needs a way to Power, and Power must open over a fault. Without devices, the tile
-under More is dimmed.
+has a button for Power, which opens over a fault. Without devices, the tile under
+More is dimmed.
 
 **Network** is about the computer the screen is connected to, not Moonraker's, so
-it also has to open while Moonraker cannot be reached. The address needs nothing
+it also opens while Moonraker cannot be reached. The address needs nothing
 installed. Choosing a Wi-Fi network needs NetworkManager and permission to use it,
-which `install.sh` would have to grant; without them the page shows only the
+which `install.sh` grants; without NetworkManager the page shows only the
 address. Networks that need a user name are listed but cannot be chosen. A password
 is shown while it is typed, handed to NetworkManager, and never logged or written
-to `AlabasterScreen.conf`.
+to `AlabasterScreen.conf`. `targets/linux/network.cpp` runs `nmcli` on another
+thread and hands it the password on standard input, since anyone on the computer
+can read a program's arguments.
+
+On a larger screen, text and controls keep their size, and the cards and the
+picture of the print grow.
 
 ## The Linux target
 
 One thread runs everything: the socket, the session, LVGL and the touch panel.
-Only name lookups, thumbnail downloads, and fetching and decoding the camera's
-picture happen on other threads.
+Only name lookups, thumbnail downloads, fetching and decoding the camera's
+picture, and NetworkManager happen on other threads.
 
 - **Screen.** It draws to the kernel's framebuffer, which HDMI, DSI and SPI
   panels all offer, so it needs neither a desktop nor a GPU library. The service
@@ -229,7 +229,8 @@ replaces the checkout, leaves it alone.
 `AlabasterScreen`, adds it to `moonraker.asvc` so Moonraker may restart it,
 writes a default config and adds an `[update_manager AlabasterScreen]` section
 to `moonraker.conf`. KlipperScreen needs the same screen, so the script asks
-before turning it off, and it never uninstalls it.
+before turning it off, and it never uninstalls it. Where NetworkManager runs, it
+also adds a polkit rule that lets the user choose the Wi-Fi network.
 
 The update section is `type: git_repo`. Moonraker pulls the source, installs
 the packages in `scripts/system-dependencies.json` and restarts the service. It
@@ -269,6 +270,5 @@ converted by `tools/gen_touch_icons.mjs`.
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
-   mesh, Z offset, Updates, System and Settings. **Done; to be validated on a real printer.**
-4. Console, Power and Network. **Designed, not built.**
-5. The other tiles under More, which have no design yet.
+   mesh, Z offset, Updates, System, Power, Console, Network and Settings. **Done; to be validated on a real printer.**
+4. The other tiles under More, which have no design yet.

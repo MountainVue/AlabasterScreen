@@ -33,6 +33,7 @@ ANSWERS = {
     "printer.objects.list": {"objects": ["extruder", "heater_bed"]},
     "printer.objects.subscribe": {"status": STATUS},
     "printer.objects.query": {"status": {"configfile": {"settings": {"padding": "x" * 200000}}}},
+    "machine.device_power.devices": {"devices": []},
     "printer.info": {"hostname": "fake-printer"},
     "server.temperature_store": {},
     "server.history.list": {"jobs": []},

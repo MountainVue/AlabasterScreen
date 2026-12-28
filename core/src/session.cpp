@@ -2,9 +2,11 @@
 
 #include "alabaster_screen/subscription.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <utility>
 
 namespace alabaster_screen {
@@ -61,6 +63,8 @@ void Session::on_open() {
                   reached_ = true;
                   query_server();
                   fetch_webcams();
+                  fetch_power_devices();
+                  if (following_console_) fetch_console();
                   if (updates_.loaded) fetch_updates(false);
               });
 }
@@ -232,6 +236,13 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
             updates_.installing_id = complete ? "" : params[0]["application"] | "";
             if (complete) fetch_updates(false);
         }
+        changed();
+    } else if (method == "notify_power_changed") {
+        apply_power_device(params[0]);
+        changed();
+    } else if (method == "notify_gcode_response") {
+        if (!following_console_) return;
+        console_.add_reply(params[0] | "", static_cast<double>(std::time(nullptr)));
         changed();
     } else if (method == "notify_klippy_disconnected") {
         set_availability(Availability::KlipperStarting);
@@ -675,6 +686,70 @@ void Session::fetch_host_stats() {
         apply_host_stats(host_, result);
         changed();
     });
+}
+
+void Session::fetch_power_devices() {
+    const std::uint32_t connection = connection_;
+    // A Moonraker without any answers with an error.
+    rpc_.call("machine.device_power.devices", [this, connection](JsonVariantConst result, const RpcError*) {
+        if (connection != connection_) return;
+        power_devices_.clear();
+        for (JsonVariantConst device : result["devices"].as<JsonArrayConst>()) apply_power_device(device);
+        changed();
+    });
+}
+
+void Session::apply_power_device(JsonVariantConst device) {
+    auto parsed = parse_power_device(device);
+    if (!parsed) return;
+    const auto known = std::find_if(power_devices_.begin(), power_devices_.end(),
+                                    [&](const PowerDevice& d) { return d.id == parsed->id; });
+    if (known == power_devices_.end()) {
+        power_devices_.push_back(std::move(*parsed));
+    } else {
+        *known = std::move(*parsed);
+    }
+}
+
+void Session::set_power(const std::string& id, bool on, CommandResult done) {
+    const auto device = std::find_if(power_devices_.begin(), power_devices_.end(),
+                                     [&](const PowerDevice& d) { return d.id == id; });
+    if (device == power_devices_.end() || !can_switch(state_, availability_ == Availability::Ready, *device)) {
+        if (done) done(nullptr);
+        return;
+    }
+    JsonDocument params;
+    params["device"] = id;
+    params["action"] = on ? "on" : "off";
+    command("machine.device_power.post_device", params, std::move(done));
+}
+
+void Session::follow_console(bool follow) {
+    following_console_ = follow;
+    if (follow) fetch_console();
+}
+
+void Session::fetch_console() {
+    const std::uint32_t connection = connection_;
+    JsonDocument params;
+    params["count"] = ConsoleLog::kLines;
+    rpc_.call("server.gcode_store", params.as<JsonVariantConst>(),
+              [this, connection](JsonVariantConst result, const RpcError* error) {
+                  if (error != nullptr || connection != connection_) return;
+                  console_.load(result["gcode_store"]);
+                  changed();
+              });
+}
+
+void Session::send_gcode(const std::string& line, CommandResult done) {
+    if (!can_send_gcode(state_) || updates_.installing) {
+        if (done) done(nullptr);
+        return;
+    }
+    console_.add_command(line, static_cast<double>(std::time(nullptr)));
+    JsonDocument params;
+    params["script"] = line;
+    command("printer.gcode.script", params, std::move(done));
 }
 
 void Session::restart(Restart restart, CommandResult done) {

@@ -72,6 +72,22 @@ voltage. From there you can restart Klipper, the firmware, Moonraker, this scree
 or the computer, or shut the computer down. Each asks first, and only the screen
 can be restarted during a print.
 
+## Power
+
+More > Power switches the devices in Moonraker's `[power]` sections. Turning one
+off asks first. It also opens when Klipper has stopped.
+
+## Console
+
+More > Console shows what Klipper answers, and sends the G-code you type. Tap a
+sent command to use it again. Sending waits until a print is done.
+
+## Network
+
+More > Network shows this computer's address and lets you choose its Wi-Fi
+network. That needs NetworkManager and a permission that `install.sh` adds, so run
+the script again if you installed AlabasterScreen before this page existed.
+
 ## Settings
 
 More > Settings has the language, turning the picture 180°, inverting the Z

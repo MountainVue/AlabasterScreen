@@ -70,18 +70,6 @@ std::string upper(std::string_view text) {
     return result;
 }
 
-/** "temperature_sensor raspberry_pi" and "gcode_macro RASPBERRY_PI" both read "Raspberry Pi". */
-std::string display_label(std::string_view object) {
-    std::string name = lower(object.substr(object.find(' ') + 1));
-    bool start = true;
-    for (char& c : name) {
-        if (c == '_') c = ' ';
-        if (start) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        start = c == ' ';
-    }
-    return name;
-}
-
 void apply_sensor(std::vector<Sensor>& sensors, std::string_view object, JsonVariantConst values) {
     auto sensor = std::find_if(sensors.begin(), sensors.end(), [&](const Sensor& s) { return s.object == object; });
     if (sensor == sensors.end()) {
@@ -176,6 +164,17 @@ std::size_t index(Axis axis) { return static_cast<std::size_t>(axis); }
 double clamp01(double value) { return std::clamp(value, 0.0, 1.0); }
 
 } // namespace
+
+std::string display_label(std::string_view object) {
+    std::string name = lower(object.substr(object.find(' ') + 1));
+    bool start = true;
+    for (char& c : name) {
+        if (c == '_') c = ' ';
+        if (start) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        start = c == ' ';
+    }
+    return name;
+}
 
 void apply_objects(PrinterState& state, const std::vector<std::string>& objects) {
     state.sensors.clear();

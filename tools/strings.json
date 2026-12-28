@@ -707,6 +707,202 @@
     "shutdownHostDetail": {
       "en": "The heaters turn off and the screen goes dark. To start again, turn the power off and on.",
       "nb": "Varmen slås av, og skjermen blir mørk. Slå strømmen av og på for å starte igjen."
+    },
+    "on": {
+      "en": "On",
+      "nb": "På"
+    },
+    "turnOffTitle": {
+      "en": "Turn off {name}?",
+      "nb": "Slå av {name}?"
+    },
+    "turningOn": {
+      "en": "Turning on",
+      "nb": "Slår på"
+    },
+    "turningOff": {
+      "en": "Turning off",
+      "nb": "Slår av"
+    },
+    "lockedWhilePrinting": {
+      "en": "Locked while printing",
+      "nb": "Låst under utskrift"
+    },
+    "notResponding": {
+      "en": "Not responding",
+      "nb": "Svarer ikke"
+    },
+    "startingUp": {
+      "en": "Starting",
+      "nb": "Starter"
+    },
+    "powerOffDetail": {
+      "en": "Everything connected to it loses power.",
+      "nb": "Alt som er koblet til, mister strømmen."
+    },
+    "powerOffHot": {
+      "en": "The heaters are on. If this powers the printer, the fan that cools the hotend stops too.",
+      "nb": "Varmen er på. Hvis dette gir strøm til skriveren, stopper også viften som kjøler hotenden."
+    },
+    "powerOffPrinting": {
+      "en": "A print is in progress, and is lost if this powers the printer.",
+      "nb": "En utskrift pågår, og den går tapt hvis dette gir strøm til skriveren."
+    },
+    "sendGcode": {
+      "en": "Send G-code",
+      "nb": "Send G-kode"
+    },
+    "send": {
+      "en": "Send",
+      "nb": "Send"
+    },
+    "consoleEmpty": {
+      "en": "Nothing from the printer yet",
+      "nb": "Ingenting fra skriveren ennå"
+    },
+    "newest": {
+      "en": "Newest",
+      "nb": "Nyeste"
+    },
+    "sendingWaits": {
+      "en": "Sending waits until the print is done",
+      "nb": "Sending venter til utskriften er ferdig"
+    },
+    "sendingWaitsCalibration": {
+      "en": "Sending waits until the calibration is done",
+      "nb": "Sending venter til kalibreringen er ferdig"
+    },
+    "shift": {
+      "en": "Shift",
+      "nb": "Shift"
+    },
+    "passwordFor": {
+      "en": "Password for {name}",
+      "nb": "Passord for {name}"
+    },
+    "password": {
+      "en": "Password",
+      "nb": "Passord"
+    },
+    "wrongPassword": {
+      "en": "Wrong password",
+      "nb": "Feil passord"
+    },
+    "passwordTooShort": {
+      "en": "At least 8 characters",
+      "nb": "Minst 8 tegn"
+    },
+    "connect": {
+      "en": "Connect",
+      "nb": "Koble til"
+    },
+    "connected": {
+      "en": "Connected",
+      "nb": "Tilkoblet"
+    },
+    "notConnected": {
+      "en": "Not connected",
+      "nb": "Ikke tilkoblet"
+    },
+    "connecting": {
+      "en": "Connecting",
+      "nb": "Kobler til"
+    },
+    "worksOffline": {
+      "en": "The printer still works from this screen.",
+      "nb": "Skriveren virker fortsatt fra denne skjermen."
+    },
+    "connection": {
+      "en": "Connection",
+      "nb": "Tilkobling"
+    },
+    "cable": {
+      "en": "Cable",
+      "nb": "Kabel"
+    },
+    "wifi": {
+      "en": "Wi-Fi",
+      "nb": "Wi-Fi"
+    },
+    "computer": {
+      "en": "Computer",
+      "nb": "Maskin"
+    },
+    "savedNetwork": {
+      "en": "Saved",
+      "nb": "Lagret"
+    },
+    "openNetwork": {
+      "en": "Open, no password",
+      "nb": "Åpent, uten passord"
+    },
+    "networkUnsupported": {
+      "en": "This kind of network is not supported",
+      "nb": "Denne typen nettverk støttes ikke"
+    },
+    "searchNetworks": {
+      "en": "Search",
+      "nb": "Søk"
+    },
+    "searching": {
+      "en": "Searching",
+      "nb": "Søker"
+    },
+    "noNetworks": {
+      "en": "No networks found",
+      "nb": "Fant ingen nettverk"
+    },
+    "noWifi": {
+      "en": "This computer has no Wi-Fi",
+      "nb": "Denne maskinen har ikke Wi-Fi"
+    },
+    "loadingNetwork": {
+      "en": "Reading the network",
+      "nb": "Leser nettverket"
+    },
+    "wifiElsewhere": {
+      "en": "Wi-Fi is set up outside this screen",
+      "nb": "Wi-Fi settes opp utenfor denne skjermen"
+    },
+    "wifiElsewhereDetail": {
+      "en": "Choosing a network here needs NetworkManager on this computer.",
+      "nb": "For å velge nettverk her må maskinen bruke NetworkManager."
+    },
+    "joinTitle": {
+      "en": "Connect to {name}?",
+      "nb": "Koble til {name}?"
+    },
+    "joinDetail": {
+      "en": "The web interface cannot be reached until the change is done. A print goes on.",
+      "nb": "Nettgrensesnittet er nede til byttet er ferdig. En utskrift fortsetter."
+    },
+    "forget": {
+      "en": "Forget",
+      "nb": "Glem"
+    },
+    "forgetConnected": {
+      "en": "Forgetting it disconnects this computer from the network, and the web interface with it.",
+      "nb": "Hvis du glemmer det, mister maskinen nettverket, og nettgrensesnittet kan ikke nås."
+    },
+    "forgetBesideCable": {
+      "en": "Forgetting it disconnects the Wi-Fi. The cable stays connected.",
+      "nb": "Hvis du glemmer det, kobles Wi-Fi fra. Kabelen er fortsatt tilkoblet."
+    },
+    "joinFailed": {
+      "en": "Could not connect to {name}",
+      "nb": "Kunne ikke koble til {name}"
+    },
+    "wrongPasswordFor": {
+      "en": "Wrong password for {name}",
+      "nb": "Feil passord for {name}"
+    },
+    "forgetFailed": {
+      "en": "Could not forget {name}",
+      "nb": "Kunne ikke glemme {name}"
+    },
+    "networkNotAllowed": {
+      "en": "This screen may not change the network. Run scripts/install.sh again.",
+      "nb": "Skjermen har ikke lov til å endre nettverket. Kjør scripts/install.sh på nytt."
     }
   }
 }

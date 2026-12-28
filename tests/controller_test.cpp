@@ -32,6 +32,26 @@ struct App {
     std::string file = "[main]\nlanguage: en\n";
     bool writable = true;
     int rotation = 0;
+    Network network;
+    JoinResult join_result = JoinResult::Joined;
+    std::vector<std::pair<std::string, std::string>> joined;
+    int forgotten = 0;
+    app::NetworkAccess network_access() {
+        const auto answer = [](auto value) {
+            std::promise<decltype(value)> promise;
+            promise.set_value(std::move(value));
+            return promise.get_future();
+        };
+        return {[this, answer](bool) { return answer(network); },
+                [this, answer](const WifiNetwork& chosen, const std::string& password) {
+                    joined.emplace_back(chosen.ssid, password);
+                    return answer(join_result);
+                },
+                [this, answer](const WifiNetwork&) {
+                    ++forgotten;
+                    return answer(JoinResult::Joined);
+                }};
+    }
     app::Settings settings() {
         app::Settings result;
         result.save = [this](const app::Settings::Edit& edit) {
@@ -56,7 +76,7 @@ struct App {
                                    answer.set_value(snapshot);
                                    return answer.get_future();
                                },
-                               settings()};
+                               settings(), network_access()};
     std::time_t now = 1000000;
 
     App() {
@@ -696,4 +716,111 @@ TEST_CASE("a restart nobody confirmed is not asked about once a print has starte
     status(app, R"({"print_stats":{"state":"printing"}})");
     app.controller.tick(app.now);
     CHECK(app.profile.view.overlay == ui::Overlay::None);
+}
+
+TEST_CASE("power goes on at once, and off only after a question") {
+    App app;
+    app.transport.respond("machine.device_power.devices",
+                          R"({"devices":[{"device":"psu","status":"on"},{"device":"light","status":"off"}]})");
+    app.subscribed(kStandby);
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Power));
+    app.controller.on_action(Action::TogglePower, 1);
+    CHECK(app.transport.last("machine.device_power.post_device")["params"]["device"] == "light");
+    CHECK(app.transport.last("machine.device_power.post_device")["params"]["action"] == "on");
+    app.transport.sent.clear();
+
+    app.controller.on_action(Action::TogglePower, 0);
+    app.controller.tick(++app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmPowerOff);
+    CHECK_FALSE(app.sent("machine.device_power.post_device"));
+    app.controller.on_action(Action::ConfirmPowerOff, 0);
+    CHECK(app.transport.last("machine.device_power.post_device")["params"]["device"] == "psu");
+    CHECK(app.transport.last("machine.device_power.post_device")["params"]["action"] == "off");
+    app.transport.receive(
+        R"({"jsonrpc":"2.0","method":"notify_power_changed","params":[{"device":"psu","status":"off"}]})");
+    CHECK(app.session.power_devices()[0].status == PowerStatus::Off);
+}
+
+TEST_CASE("a locked device stays on during a print, even when the question was asked before it") {
+    App app;
+    app.transport.respond("machine.device_power.devices",
+                          R"({"devices":[{"device":"psu","status":"on","locked_while_printing":true}]})");
+    app.subscribed(kStandby);
+    app.controller.on_action(Action::TogglePower, 0);
+    app.transport.receive(
+        R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":"printing"}},1]})");
+    app.controller.on_action(Action::ConfirmPowerOff, 0);
+    CHECK_FALSE(app.sent("machine.device_power.post_device"));
+}
+
+TEST_CASE("the power can be switched while Klipper is down") {
+    App app;
+    app.transport.respond("machine.device_power.devices", R"({"devices":[{"device":"psu","status":"on"}]})");
+    app.subscribed(kStandby);
+    app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_shutdown"})");
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Power));
+    app.controller.on_action(Action::TogglePower, 0);
+    app.controller.tick(++app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmPowerOff);
+    app.controller.on_action(Action::ConfirmPowerOff, 0);
+    CHECK(app.sent("machine.device_power.post_device"));
+}
+
+TEST_CASE("typed G-code goes out as typed, and not during a print") {
+    App app;
+    app.equipped("standby");
+    const auto type = [&] {
+        app.controller.on_action(Action::TypeGcode, 0);
+        for (char c : std::string(" PARK X=1 ")) app.controller.on_action(Action::TypeCharacter, c);
+    };
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Console));
+    CHECK(app.sent("server.gcode_store"));
+    type();
+    app.controller.on_action(Action::SendGcode, 0);
+    CHECK(app.script() == "PARK X=1");
+    app.controller.tick(++app.now);
+    CHECK_FALSE(app.profile.view.typing);
+    app.transport.respond("printer.gcode.script", "\"ok\"");
+
+    REQUIRE(app.session.console().lines().size() == 1);
+    app.controller.on_action(Action::ReuseGcode, app.session.console().lines()[0].id);
+    app.controller.tick(++app.now);
+    REQUIRE(app.profile.view.typing);
+    CHECK(app.profile.view.typing->text == "PARK X=1");
+
+    for (const char* job : {"printing", "paused"}) {
+        app.equipped(job);
+        type();
+        app.controller.on_action(Action::SendGcode, 0);
+        CHECK_FALSE(app.sent("printer.gcode.script"));
+        app.controller.on_action(Action::Back, 0);
+    }
+}
+
+TEST_CASE("a protected network asks for its password, again when it was wrong") {
+    App app;
+    app.network.loaded = app.network.managed = app.network.has_wifi = true;
+    app.network.wifi = {{"Home", 80, WifiSecurity::Password, false, ""}, {"Office", 40, WifiSecurity::Password, false, "id"}};
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Network));
+    app.controller.tick(++app.now);
+
+    app.controller.on_action(Action::ChooseNetwork, 0);
+    for (char c : std::string("short")) app.controller.on_action(Action::TypeCharacter, c);
+    app.controller.on_action(Action::JoinNetwork, 0);
+    CHECK(app.joined.empty());
+    for (char c : std::string("er one")) app.controller.on_action(Action::TypeCharacter, c);
+    app.join_result = JoinResult::WrongPassword;
+    app.controller.on_action(Action::JoinNetwork, 0);
+    CHECK(app.joined.back() == std::pair<std::string, std::string>{"Home", "shorter one"});
+    app.controller.tick(++app.now);
+    REQUIRE(app.profile.view.typing);
+    CHECK(app.profile.view.typing->refused);
+    CHECK(app.profile.view.typing->text == "shorter one");
+    app.controller.on_action(Action::Back, 0);
+
+    app.controller.on_action(Action::ChooseNetwork, 1);
+    app.controller.tick(++app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::SavedNetwork);
+    app.controller.on_action(Action::ForgetNetwork, 0);
+    CHECK(app.forgotten == 1);
 }

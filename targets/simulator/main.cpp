@@ -69,6 +69,7 @@ std::optional<ui::Action> parse_action(const char* value) {
     if (v == "confirm_cancel") return ui::Action::ConfirmCancel;
     if (v == "firmware_restart") return ui::Action::FirmwareRestart;
     if (v == "start_z") return ui::Action::StartZCalibration;
+    if (v == "power_on") return ui::Action::TogglePower;
     if (v == "cooldown") return ui::Action::Cooldown;
     return std::nullopt;
 }
@@ -81,6 +82,7 @@ ui::Page parse_page(const std::string& value) {
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
         {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"z_offset", ui::Page::ZOffset},
         {"updates", ui::Page::Updates},   {"system", ui::Page::System},
+        {"power", ui::Page::Power},       {"console", ui::Page::Console},   {"network", ui::Page::Network},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -249,7 +251,49 @@ int main(int argc, char** argv) {
             host.disk_total = entry["disk_usage"]["total"] | 0.0;
         }
 
+        std::vector<PowerDevice> power_devices;
+        for (JsonVariantConst entry : fixture["power_devices"].as<JsonArrayConst>()) {
+            if (auto device = parse_power_device(entry)) power_devices.push_back(*device);
+        }
+        ConsoleLog console;
+        console.load(fixture["gcode_store"]);
+
+        ui::NetworkView network;
+        if (const auto entry = fixture["network"].as<JsonObjectConst>()) {
+            network.network.loaded = true;
+            network.network.hostname = "frankenforge";
+            network.network.address = entry["address"] | "";
+            network.network.wireless = entry["wireless"] | false;
+            network.network.managed = entry["wifi_list"].is<const char*>();
+            network.network.has_wifi = network.network.managed;
+            network.network.wifi = parse_wifi_list(entry["wifi_list"] | "");
+            for (WifiNetwork& wifi : network.network.wifi) wifi.saved = entry["saved"][wifi.ssid] | "";
+            network.searching = entry["searching"] | false;
+            network.joining = entry["joining"] | "";
+        }
+
         ui::ScreenView view;
+        view.power_devices = &power_devices;
+        view.console = &console;
+        view.network = &network;
+        view.clock_time = [](double time) {
+            const int minutes = static_cast<int>(time / 60) % (24 * 60);
+            char text[8];
+            std::snprintf(text, sizeof text, "%02d:%02d", minutes / 60, minutes % 60);
+            return std::string(text);
+        };
+        view.choices.power_device = fixture["power_device"] | "";
+        view.choices.network = fixture["chosen_network"] | "";
+        if (const auto typing = fixture["typing"].as<JsonObjectConst>()) {
+            view.typing.emplace();
+            view.typing->text = typing["text"] | "";
+            view.typing->refused = typing["refused"] | false;
+            if (typing["password"] | false) view.typing->purpose = ui::Typing::Purpose::WifiPassword;
+            const std::string keys = typing["keys"] | "upper";
+            view.typing->keys = keys == "lower"     ? ui::KeySet::Lower
+                                : keys == "symbols" ? ui::KeySet::Symbols
+                                                    : ui::KeySet::Upper;
+        }
         view.temperatures = &history;
         view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
         view.clock = fixture["clock"] | "";
@@ -328,10 +372,13 @@ int main(int argc, char** argv) {
                        : overlay == "languages"      ? ui::Overlay::Languages
                        : overlay == "confirm_update" ? ui::Overlay::ConfirmUpdate
                        : overlay == "confirm_restart" ? ui::Overlay::ConfirmRestart
+                       : overlay == "confirm_power_off" ? ui::Overlay::ConfirmPowerOff
+                       : overlay == "confirm_join"  ? ui::Overlay::ConfirmJoin
+                       : overlay == "saved_network" ? ui::Overlay::SavedNetwork
                        : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro
                                                     : ui::Overlay::None;
         view.notice = fixture["notice"] | "";
-        if (const auto action = parse_action(fixture["pending"])) view.pending.push_back({*action});
+        if (const auto action = parse_action(fixture["pending"])) view.pending.push_back({*action, fixture["pending_argument"] | 0});
 
         profile->show(view);
         lv_obj_invalidate(lv_display_get_screen_active(display));

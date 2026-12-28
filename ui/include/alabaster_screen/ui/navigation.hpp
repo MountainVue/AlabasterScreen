@@ -127,6 +127,31 @@ enum class Action {
     /** Argument: a `Restart`. */
     AskRestart,
     ConfirmRestart,
+
+    /** Argument: a place in the list of power devices. */
+    TogglePower,
+    ConfirmPowerOff,
+
+    /** Opens the keyboard for a line of G-code. */
+    TypeGcode,
+    /** Opens it on a line that was sent before. Argument: its id in the `ConsoleLog`. */
+    ReuseGcode,
+    SendGcode,
+    /** Scrolls the console to its last line. */
+    ShowNewest,
+
+    /** Argument: an ASCII character. */
+    TypeCharacter,
+    DeleteCharacter,
+    /** Argument: a `KeySet`. */
+    ChooseKeys,
+
+    SearchNetworks,
+    /** Argument: a place in `Network::wifi`. */
+    ChooseNetwork,
+    /** Connects to the chosen network, with the typed password if there is one. */
+    JoinNetwork,
+    ForgetNetwork,
 };
 
 /** Something a tap asks for. */
@@ -136,7 +161,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, Languages, Presets };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, ConfirmRestart, ConfirmPowerOff, ConfirmJoin, SavedNetwork, Languages, Presets };
 
 enum class Page {
     Home,
@@ -164,7 +189,13 @@ enum class Page {
     Settings,
     Updates,
     System,
+    Power,
+    Console,
+    Network,
 };
+
+/** These work without Klipper: it may be down for want of power, and the screen may need a network to reach it. */
+bool works_without_klipper(Page page);
 
 /** Where Back leads. A page of the side bar is its own parent. */
 Page parent(Page page);
@@ -197,6 +228,18 @@ struct Keypad {
     bool adding = false;
 };
 
+enum class KeySet { Lower, Upper, Symbols };
+
+/** A line being typed on the keyboard with every printable ASCII character. */
+struct Typing {
+    enum class Purpose { Gcode, WifiPassword };
+    Purpose purpose = Purpose::Gcode;
+    std::string text;
+    KeySet keys = KeySet::Upper;
+    /** The network refused this password. */
+    bool refused = false;
+};
+
 /** What the user picked on the pages, kept while they move between them. */
 struct Choices {
     std::size_t jog_step = 2;
@@ -214,6 +257,12 @@ struct Choices {
     std::string update;
     /** What a dialog asks to restart. */
     Restart restart = Restart::Klipper;
+    /** The power device a dialog asks about. */
+    std::string power_device;
+    /** The Wi-Fi network a dialog or the keyboard is about. */
+    std::string network;
+    /** Goes up when the console is to show its last line. */
+    int newest = 0;
 };
 
 /** What the user is looking at, as opposed to what the printer is doing. */
@@ -223,6 +272,7 @@ struct Navigation {
     std::optional<Keypad> keypad;
     /** The name being typed for a new preset. */
     std::optional<std::string> preset_name;
+    std::optional<Typing> typing;
     Choices choices;
 };
 
