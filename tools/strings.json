@@ -176,13 +176,9 @@
       "en": "Language",
       "nb": "Språk"
     },
-    "picture": {
-      "en": "Picture",
-      "nb": "Bilde"
-    },
-    "flipScreen": {
-      "en": "Turn 180°",
-      "nb": "Snu 180°"
+    "screenRotation": {
+      "en": "Screen rotation",
+      "nb": "Skjermrotasjon"
     },
     "startupAnimation": {
       "en": "Startup animation",

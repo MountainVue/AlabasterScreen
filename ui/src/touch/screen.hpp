@@ -269,7 +269,9 @@ private:
     void macros();
     /** Says that the page's controls wait for a pause. */
     void locked(Text title, Text detail);
-    void segments(const Rect& r, const std::vector<std::string>& labels, std::size_t chosen, Action action);
+    /** `usable`: which of them can be chosen; empty for all. */
+    void segments(const Rect& r, const std::vector<std::string>& labels, std::size_t chosen, Action action,
+                  const std::vector<bool>& usable = {});
     /** The machine is busy with something that moves it. */
     bool moving() const;
     /** Nothing that a calibration or a print would disturb. */

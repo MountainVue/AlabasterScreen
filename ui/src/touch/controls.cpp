@@ -35,19 +35,22 @@ void Screen::locked(Text title, Text detail) {
     button({center - width / 2, middle + 33, width, 56}, pause);
 }
 
-void Screen::segments(const Rect& r, const std::vector<std::string>& labels, std::size_t chosen, Action action) {
+void Screen::segments(const Rect& r, const std::vector<std::string>& labels, std::size_t chosen, Action action,
+                      const std::vector<bool>& usable) {
     p_.box(r, {kSurfaceCanvas, LV_OPA_COVER, kWhite, kSubtleBorder, 1, 4});
     const double step = (r.w - 2) / static_cast<double>(labels.size());
     for (std::size_t i = 0; i < labels.size(); ++i) {
         const int left = r.x + 1 + round(step * static_cast<double>(i));
         const Rect cell{left, r.y + 1, r.x + 1 + round(step * static_cast<double>(i + 1)) - left, r.h - 2};
         const bool current = i == chosen;
+        if (!usable.empty()) p_.set_dimmed(!usable[i]);
         p_.box(cell, {current ? kActionPrimary : kSurfaceCanvas, LV_OPA_COVER, std::nullopt, 0, 0, 3},
                Command{action, static_cast<int>(i)});
         if (i > 0) p_.box({cell.x, cell.y, 1, cell.h}, {kWhite, kSubtleBorder});
         p_.text(cell.x + cell.w / 2, cell.y + cell.h / 2, labels[i], kControl,
                 {current ? kActionOnPrimary : kWhite, current ? std::uint8_t{LV_OPA_COVER} : kMutedText, Align::Center});
     }
+    if (!usable.empty()) p_.set_dimmed(false);
 }
 
 bool Screen::moving() const {

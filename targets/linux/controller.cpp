@@ -224,8 +224,9 @@ bool Controller::change_setting(ui::Action action, int argument) {
         if (saved) settings_.use_language(code);
         break;
     }
-    case ui::Action::FlipScreen: {
-        const int rotation = (settings_.rotation + 180) % 360;
+    case ui::Action::ChooseRotation: {
+        if (place >= ui::kRotations.size() || !settings_.can_rotate(ui::kRotations[place])) return true;
+        const int rotation = ui::kRotations[place];
         saved = settings_.save(
             [&](const std::string& text) { return with_main_option(text, "rotation", std::to_string(rotation)); });
         if (!saved) break;
@@ -1233,6 +1234,8 @@ void Controller::show(std::time_t now) {
     if (session_.camera()) view.camera = camera_;
     view.pending = pending_;
     view.choices = navigation_.choices;
+    view.rotation = settings_.rotation;
+    std::transform(ui::kRotations.begin(), ui::kRotations.end(), view.rotation_fits.begin(), settings_.can_rotate);
     view.invert_z = settings_.invert_z;
     view.startup_animation = settings_.startup_animation;
     view.confirm_temperature = settings_.confirm_temperature;

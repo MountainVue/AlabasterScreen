@@ -62,6 +62,7 @@ struct App {
         };
         result.use_language = [this](const std::string& code) { strings = Strings(code); };
         result.rotate = [this](int degrees) { rotation = degrees; };
+        result.can_rotate = [](int degrees) { return degrees % 180 == 0; };
         return result;
     }
     app::Controller controller{session, PrinterEntry{}, default_presets(), strings, profile,
@@ -469,7 +470,7 @@ TEST_CASE("settings take effect and are saved together") {
     App app;
     app.equipped("standby");
     app.controller.on_action(Action::ChooseLanguage, 1);
-    app.controller.on_action(Action::FlipScreen, 0);
+    app.controller.on_action(Action::ChooseRotation, 2);
     app.controller.on_action(Action::ToggleInvertZ, 0);
     app.controller.on_action(Action::EditPreset, 2 * 1 + static_cast<int>(ui::HeaterId::Bed));
     app.controller.on_action(Action::Digit, 7);
@@ -506,6 +507,22 @@ TEST_CASE("the view of the mesh is saved") {
     app.controller.on_action(Action::ChooseMeshView, 0);
     CHECK_FALSE(parse_config(app.file).mesh_3d);
     CHECK(app.transport.sent.empty());
+}
+
+TEST_CASE("a rotation no layout fits is refused") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ChooseRotation, 2);
+    app.controller.on_action(Action::ChooseRotation, 1);
+    app.controller.on_action(Action::ChooseRotation, 4);
+    app.controller.tick(app.now);
+    CHECK(app.rotation == 180);
+    CHECK(app.profile.view.rotation == 180);
+    CHECK(app.profile.view.rotation_fits == std::array<bool, 4>{true, false, true, false});
+    CHECK(parse_config(app.file).rotation == 180);
+    app.controller.on_action(Action::ChooseRotation, 0);
+    CHECK(app.rotation == 0);
+    CHECK(parse_config(app.file).rotation == 0);
 }
 
 TEST_CASE("the graph's settings take effect and are saved") {

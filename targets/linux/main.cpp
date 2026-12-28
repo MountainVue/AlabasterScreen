@@ -141,8 +141,16 @@ std::string system_language() {
     return "en";
 }
 
+/** The size of a display after turning it. */
+ui::DisplayInfo turned(const ui::DisplayInfo& display, int rotation) {
+    const bool sideways = rotation == 90 || rotation == 270;
+    return sideways ? ui::DisplayInfo{display.height, display.width} : display;
+}
+
 struct Screen {
     lv_display_t* display = nullptr;
+    /** Its size before rotation. */
+    ui::DisplayInfo panel{};
     const ui::ProfileInfo* profile = nullptr;
     std::unique_ptr<app::Touch> touch;
     std::vector<std::uint32_t> pixels; // screenshots only
@@ -160,6 +168,7 @@ bool open_memory_screen(const Options& options, const Config& config, Screen& sc
         return static_cast<std::uint32_t>(now.tv_sec * 1000 + now.tv_nsec / 1000000);
     });
     screen.profile = choice.profile;
+    screen.panel = turned({options.width, options.height}, config.rotation);
     screen.pixels.resize(static_cast<std::size_t>(options.width) * options.height);
     screen.display = lv_display_create(options.width, options.height);
     lv_display_set_color_format(screen.display, LV_COLOR_FORMAT_XRGB8888);
@@ -176,12 +185,10 @@ bool open_real_screen(const Config& config, Screen& screen) {
         std::cerr << "no usable screen: no framebuffer in /dev. Is the display connected and switched on?\n";
         return false;
     }
-    const bool sideways = config.rotation == 90 || config.rotation == 270;
     std::string reason;
     for (const app::Framebuffer& framebuffer : framebuffers) {
-        const ui::DisplayInfo info{sideways ? framebuffer.height : framebuffer.width,
-                                   sideways ? framebuffer.width : framebuffer.height};
-        const ui::ProfileChoice choice = ui::choose_profile(info, config.screen);
+        const ui::DisplayInfo panel{framebuffer.width, framebuffer.height};
+        const ui::ProfileChoice choice = ui::choose_profile(turned(panel, config.rotation), config.screen);
         reason = framebuffer.path + ": " + choice.reason;
         if (choice.profile == nullptr) continue;
         if (framebuffer.bits_per_pixel != 16 && framebuffer.bits_per_pixel != 24 && framebuffer.bits_per_pixel != 32) {
@@ -190,6 +197,7 @@ bool open_real_screen(const Config& config, Screen& screen) {
         }
         std::cerr << reason << ", layout " << choice.profile->id << "\n";
         screen.profile = choice.profile;
+        screen.panel = panel;
         screen.display = app::open_framebuffer(framebuffer, config.rotation);
         screen.touch = std::make_unique<app::Touch>(screen.display, framebuffer.width, framebuffer.height);
         return true;
@@ -295,6 +303,9 @@ int main(int argc, char** argv) {
     };
     settings.use_language = [&](const std::string& code) { strings = Strings(code); };
     settings.rotate = [&](int degrees) { app::rotate(screen.display, degrees); };
+    settings.can_rotate = [&](int degrees) {
+        return ui::choose_profile(turned(screen.panel, degrees), config.screen).profile != nullptr;
+    };
     app::Controller controller(
         session, printer, config.presets, strings, *profile,
         [&](const std::string& path) {

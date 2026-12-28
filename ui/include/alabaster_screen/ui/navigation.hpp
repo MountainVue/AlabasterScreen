@@ -138,7 +138,8 @@ enum class Action {
     OpenLanguages,
     /** Argument: a place in `languages()`. */
     ChooseLanguage,
-    FlipScreen,
+    /** Argument: a place in `kRotations`. */
+    ChooseRotation,
     ToggleStartupAnimation,
     /** Opens the list of what Home can show between prints. */
     OpenHomeViews,
@@ -285,6 +286,8 @@ inline constexpr std::array<double, 5> kPaperSteps{0.01, 0.05, 0.1, 1, 5};
 inline constexpr std::array<double, 3> kShaperSteps{0.1, 1, 5};
 inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
 inline constexpr int kFileRows = 50;
+/** Degrees. */
+inline constexpr std::array<int, 4> kRotations{0, 90, 180, 270};
 /** 0: no clock. */
 inline constexpr std::array<int, 5> kClockMinutes{0, 1, 5, 10, 30};
 /** 0: only when asked. */

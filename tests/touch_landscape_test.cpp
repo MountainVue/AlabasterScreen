@@ -1041,6 +1041,17 @@ TEST_CASE("Settings offers the time before the clock") {
     CHECK(screen.taps == Taps{{Action::ChooseClockMinutes, 1}});
 }
 
+TEST_CASE("Settings offers the rotations that fit") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    screen.view.rotation_fits = {true, false, true, false};
+    screen.show();
+    screen.tap(564, 272);
+    CHECK(screen.taps.empty());
+    screen.tap(648, 272);
+    CHECK(screen.taps == Taps{{Action::ChooseRotation, 2}});
+}
+
 TEST_CASE("the result of the last print can be closed") {
     Screen screen;
     screen.state.job = JobState::Standby;

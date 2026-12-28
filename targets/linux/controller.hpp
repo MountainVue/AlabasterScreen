@@ -24,6 +24,8 @@ struct Settings {
     std::function<bool(const Edit& edit)> save;
     std::function<void(const std::string& code)> use_language;
     std::function<void(int degrees)> rotate;
+    /** Whether a layout fits the display turned that way. Without one the program cannot start again. */
+    std::function<bool(int degrees)> can_rotate;
     int rotation = 0;
     bool invert_z = false;
     bool startup_animation = true;

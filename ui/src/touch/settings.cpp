@@ -62,8 +62,11 @@ void Screen::settings() {
     };
     const Rect language = dropdown(Text::Language, t_(Text::LanguageName), Action::OpenLanguages);
     divider();
-    const Rect picture = control(row(kControlRow), t_(Text::Picture), kDropdownWidth);
-    button(picture, {t_(Text::FlipScreen), {Action::FlipScreen}});
+    std::vector<std::string> rotations;
+    for (int value : kRotations) rotations.push_back(degrees(value));
+    segments(control(row(kControlRow), t_(Text::ScreenRotation), 84 * static_cast<int>(rotations.size())), rotations,
+             place(kRotations, view_.rotation), Action::ChooseRotation,
+             std::vector<bool>(view_.rotation_fits.begin(), view_.rotation_fits.end()));
     divider();
     const Rect startup = row(kSwitchRow, Command{Action::ToggleStartupAnimation});
     p_.text(startup.x + kInset, startup.y + startup.h / 2, t_(Text::StartupAnimation), kTitle);

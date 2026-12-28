@@ -13,6 +13,7 @@
 #include <lvgl.h>
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <map>
 #include <memory>
@@ -74,6 +75,9 @@ struct ScreenView {
     /** None: no camera is configured. */
     std::optional<CameraView> camera;
     Choices choices;
+    int rotation = 0;
+    /** For each of `kRotations`, whether a layout fits the display turned that way. */
+    std::array<bool, kRotations.size()> rotation_fits{};
     /** See `Config::invert_z`. */
     bool invert_z = false;
     bool startup_animation = true;

@@ -380,6 +380,8 @@ int main(int argc, char** argv) {
         view.update_check_days = fixture["update_check_days"] | 1;
         view.update_install_minutes = fixture["update_install_minutes"] | 0;
         view.choices.file_from_home = fixture["file_from_home"] | false;
+        view.rotation = fixture["rotation"] | 0;
+        view.rotation_fits = {true, false, true, false};
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";
         view.choices.macro = fixture["macro"] | "";

@@ -67,7 +67,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .b.pri{background:var(--action-primary);border-color:var(--action-primary);color:var(--action-on-primary)}
 .b.dan{background:none;border-color:var(--status-danger-border);color:var(--status-danger-text)}
 .b.crit{background:var(--status-danger-strong);border-color:var(--status-danger-strong)}
-.b:disabled{opacity:.5;cursor:default}
+.b:disabled,.seg button:disabled{opacity:.5;cursor:default}
 .seg{display:flex;border:1px solid var(--border-subtle);border-radius:4px;overflow:hidden;background:var(--surface-canvas)}
 .seg button{flex:1;min-height:52px;font-size:16px;font-weight:600;text-align:center;color:var(--text-muted);border-right:1px solid var(--border-subtle)}
 .seg button:last-child{border:0}
@@ -196,7 +196,7 @@ const nets=[['Verksted',4,'password'],['Verksted 5G',3,'password'],['Hytta',2,'p
 const fresh=()=>({scr:'home',past:[],home:'Ready check',homeOpen:false,wary:false,quick:['Files','Home all','Filament','Bed mesh','Macros','Chamber Light','Air Filter','Dry Box'],wait:'10',recent:false,result:'',camera:'on',job:'idle',overlay:null,step:'10',fil:'25',speed:100,flow:100,fan:40,beep:50,z:-0.035,heat:'Hotend',material:null,pad:'',view:'2D',
  tgt:{Hotend:0,Bed:0},homed:true,loads:true,lost:false,notice:'',spool:0,order:'Newest first',macro:'',profile:'default',
  checking:null,installing:'',update:'',restart:'',lowPower:false,cal:null,height:6.4,paper:'1',unsaved:false,
- lang:'English',langOpen:false,menu:false,adding:false,name:'',startup:true,invert:false,askTemp:true,next:null,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
+ lang:'English',langOpen:false,menu:false,adding:false,name:'',startup:true,rotation:'0',invert:false,askTemp:true,next:null,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
  kb:'abc',line:'',pass:'',wrong:false,net:'Verksted',known:['Verksted','Hytta'],ssid:'',joining:'',scanning:false,wired:false,manager:true,
  screws:'both',tilt:false,corner:0,right:0,level:false,shaper:{X:['MZV',48.2],Y:['EI',39.6]},axis:'X',hz:'1',found:{},shaking:'',queue:[],sweep:62,chip:true,
  limit:{velocity:300,accel:10000,corner:5,cruise:50},notices:[...allNotices],read:0,newer:false,days:'1',install:'Off',prints:[...allPrints],print:0,
@@ -397,7 +397,7 @@ print(){const p=S.prints[S.print];return `<div class="body" style="grid-template
 settings(){
  const tg=(key,name,on,icon='',c='mut')=>`<button class="row" data-tg="${key}">${icon?`<span class="${c}" style="display:flex">${I(icon)}</span>`:''}<span class="t">${name}</span><span class="tog sp" role="switch" aria-checked="${on}"></span></button>`
  const ctl=(name,x)=>`<div class="row ctl"><span class="t">${name}</span><span class="sp">${x}</span></div>`
- return sub('Settings',`<div class="set" data-keep="1"><h3>General</h3><div class="card">${ctl('Language',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-lang="open">${S.lang}${I('down')}</button>`)}${ctl('Picture','<button class="b" style="width:240px;min-height:52px" data-flip="1">Turn 180°</button>')}${tg('startup','Startup animation',S.startup)}${ctl('Clock after (min)',seg('wait',['Off','1','5','10','30']))}</div><h3>Home</h3><div class="card">${ctl('Between prints',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-homeopen="1">${S.home}${I('down')}</button>`)}</div>${S.homeOpen?`<div class="list" style="top:auto;margin-top:-22px">${['Ready check','Quick controls','Recent files'].map(n=>`<button data-homeview="${n}">${n}${n===S.home?`<span class="ok">${I('check')}</span>`:''}</button>`).join('')}</div>`:''}${S.home==='Quick controls'?`<h3>Quick controls, ${S.quick.length} of 8</h3><div class="card">${quickAll().map(([n,ic])=>`<button class="row" data-quick="${n}" ${S.quick.includes(n)||S.quick.length<8?'':'disabled style="opacity:.5"'}>${I(ic)}<span class="t">${n}</span><span class="tog sp" aria-checked="${S.quick.includes(n)}"></span></button>`).join('')}</div>`:''}
+ return sub('Settings',`<div class="set" data-keep="1"><h3>General</h3><div class="card">${ctl('Language',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-lang="open">${S.lang}${I('down')}</button>`)}${ctl('Screen rotation',`<div class="seg">${['0','90','180','270'].map(r=>`<button data-rotate="${r}" aria-pressed="${S.rotation===r}" ${r%180?'disabled':''}>${r}°</button>`).join('')}</div>`)}${tg('startup','Startup animation',S.startup)}${ctl('Clock after (min)',seg('wait',['Off','1','5','10','30']))}</div><h3>Home</h3><div class="card">${ctl('Between prints',`<button class="b" style="width:240px;min-height:52px;justify-content:space-between" data-homeopen="1">${S.home}${I('down')}</button>`)}</div>${S.homeOpen?`<div class="list" style="top:auto;margin-top:-22px">${['Ready check','Quick controls','Recent files'].map(n=>`<button data-homeview="${n}">${n}${n===S.home?`<span class="ok">${I('check')}</span>`:''}</button>`).join('')}</div>`:''}${S.home==='Quick controls'?`<h3>Quick controls, ${S.quick.length} of 8</h3><div class="card">${quickAll().map(([n,ic])=>`<button class="row" data-quick="${n}" ${S.quick.includes(n)||S.quick.length<8?'':'disabled style="opacity:.5"'}>${I(ic)}<span class="t">${n}</span><span class="tog sp" aria-checked="${S.quick.includes(n)}"></span></button>`).join('')}</div>`:''}
  <h3>AlabasterScreen updates</h3><div class="card">${ctl('Days between checks',seg('days',['Off','1','3','7','30']))}<div ${S.days==='Off'?'inert style="opacity:.5"':''}>${ctl('Install when idle (min)',seg('install',['Off','10','30','60','120']))}</div></div>
  ${S.langOpen?`<div class="list">${['English','Norsk'].map(l=>`<button data-lang="${l}">${l}${l===S.lang?`<span class="ok" style="display:flex">${I('check')}</span>`:''}</button>`).join('')}</div>`:''}
  <h3>Move</h3><div class="card">${tg('invert','Invert Z direction',S.invert)}</div>
@@ -611,7 +611,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  else if(d.kb==='go'){if(S.scr==='join')joinNow();else{S.log.push(['14:50','>',S.line.trim()]);S.scr='console'}}
  if(d.newest)return dev.querySelector('[data-end]').scrollTo(0,1e6)
  if(d.lang){S.langOpen=d.lang==='open';if(!S.langOpen)S.lang=d.lang}
- if(d.flip)dev.style.rotate=dev.style.rotate?'':'180deg'
+ if(d.rotate){S.rotation=d.rotate;dev.style.rotate=d.rotate+'deg'}
  if(d.tg){const line=d.tg.split(':')[1];if(line)S.lines=S.lines.includes(line)?S.lines.filter(x=>x!==line):[...S.lines,line];else S[d.tg]=!S[d.tg]}
  if(d.paper)S.height=+(S.height+(d.paper==='closer'?-paperStep():+S.paper)).toFixed(2)
  if(d.tilt){S.cal='probing';timer=setTimeout(()=>{S.cal=null;S.tilt=true;draw()},1500)}
