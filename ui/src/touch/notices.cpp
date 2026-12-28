@@ -4,7 +4,16 @@
 
 namespace alabaster_screen::ui {
 
+std::string Screen::notice_title(const Notice& notice) const {
+    if (notice.kind == Notice::Kind::Update) return format(t_(Text::NewVersion), {{"name", notice.source}});
+    return notice.title.empty() ? notice.source : notice.title;
+}
+
 std::string Screen::notice_text(const Notice& notice) const {
+    if (notice.kind == Notice::Kind::Update) {
+        const UpdateSource* source = view_.updates ? screen_update(*view_.updates) : nullptr;
+        return source ? update_versions(*source) : "";
+    }
     if (notice.kind != Notice::Kind::FailedComponent) return notice.text;
     return format(t_(Text::ComponentFailed), {{"name", notice.text}});
 }
@@ -44,10 +53,12 @@ void Screen::notices() {
             const int middle = r.y + r.h / 2;
             const int x = r.x + kInset + kIcon + 12;
             const int room = r.right() - kInset - kIcon - 12 - x;
-            p_.icon(r.x + kInset, middle - 12, warnings ? icon_warning_24 : icon_bell_24, warnings ? kCautionText : kActionPrimary);
+            const bool update = notice.kind == Notice::Kind::Update;
+            p_.icon(r.x + kInset, middle - 12, warnings ? icon_warning_24 : update ? icon_system_update_24 : icon_bell_24,
+                    warnings ? kCautionText : kActionPrimary);
             const std::string text = notice_text(notice);
-            p_.text(x, middle - 12, notice.title.empty() ? notice.source : notice.title, kTitle, at_most(room));
-            p_.text(x, middle + 13, warnings ? text.substr(0, text.find('\n')) : notice_origin(notice), kBody, at_most(room));
+            p_.text(x, middle - 12, notice_title(notice), kTitle, at_most(room));
+            p_.text(x, middle + 13, warnings || update ? text.substr(0, text.find('\n')) : notice_origin(notice), kBody, at_most(room));
             p_.icon(r.right() - kInset - kIcon, middle - 12, icon_forward_24, kWhite, kMutedText);
             top += kRow;
         }
@@ -74,7 +85,7 @@ void Screen::notice_details() {
     const int x = sheet.x + kInset;
     const int room = sheet.w - 2 * kInset;
     p_.begin_scroll(inside, "notice " + notice.id);
-    const std::string title = notice.title.empty() ? notice.source : notice.title;
+    const std::string title = notice_title(notice);
     const int title_lines = std::min(4, Painter::count_lines(title, kHeading, room - 34));
     p_.icon(x, inside.y + 14, warning ? icon_warning_24 : icon_bell_24, warning ? kCautionText : kActionPrimary);
     p_.paragraph(x + 34, inside.y + 26, room - 34, 28, title_lines, title, kHeading, {});

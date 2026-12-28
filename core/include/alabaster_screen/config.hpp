@@ -46,6 +46,10 @@ struct Config {
     bool startup_animation = true;
     /** Minutes without a touch before an idle printer's screen turns into a clock. 0: never. */
     int clock_minutes = 10;
+    /** Hours between looking for a new version of AlabasterScreen. 0: never. */
+    int update_check_hours = 24;
+    /** Minutes without use before a new version is installed. 0: never. Waits for a check to find one. */
+    int update_install_minutes = 0;
     /** The bed mesh as a surface instead of a flat map. */
     bool mesh_3d = false;
     GraphOptions graph;

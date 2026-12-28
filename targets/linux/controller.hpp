@@ -29,6 +29,10 @@ struct Settings {
     bool startup_animation = true;
     /** See `Config::clock_minutes`. */
     int clock_minutes = 0;
+    /** See `Config::update_check_hours`. */
+    int update_check_hours = 0;
+    /** See `Config::update_install_minutes`. */
+    int update_install_minutes = 0;
     GraphOptions graph;
     bool mesh_3d = false;
 };
@@ -63,7 +67,7 @@ public:
     void tick(std::time_t now);
 
     /** Call while the screen is touched, also where nothing takes the tap. */
-    void touched() { quiet_seconds_ = 0; }
+    void touched() { quiet_seconds_ = unused_seconds_ = 0; }
 
 private:
     /** A value the user turns faster than the printer follows. Only the latest is sent. */
@@ -84,6 +88,8 @@ private:
     void show_page(ui::Page page);
     /** Nothing is going on that the clock would hide. */
     bool may_show_clock() const;
+    /** Looks for a new version of this screen, and installs it, as Settings says. Call once a second. */
+    void keep_up_to_date();
     void command(ui::Action action, int argument);
     void turn(const std::string& key, Turn next);
     void send_turn(const std::string& key);
@@ -128,6 +134,12 @@ private:
     bool dirty_ = true;
     /** Counted, not read off the wall clock, which jumps when the computer gets the time. */
     int quiet_seconds_ = 0;
+    /** The same, but goes on while the clock shows and starts over while a heater is on. */
+    int unused_seconds_ = 0;
+    /** Since Settings last made it look for a new version of this screen. None: not since it started. */
+    std::optional<int> seconds_since_check_;
+    /** Installing what the last check found has been tried, so a failure is not repeated every second. */
+    bool install_tried_ = false;
 
     std::string thumbnail_path_;
     std::future<std::optional<std::string>> thumbnail_download_;

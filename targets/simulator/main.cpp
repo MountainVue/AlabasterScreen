@@ -221,7 +221,6 @@ int main(int argc, char** argv) {
         }
         std::vector<Notice> notices = state.warnings;
         for (const Notice& notice : parse_moonraker_warnings(fixture["server_info"])) notices.push_back(notice);
-        for (const Notice& notice : parse_announcements(fixture["announcements"])) notices.push_back(notice);
         PrintHistory past;
         past.loaded = fixture["history"].is<JsonObjectConst>();
         past.prints = parse_history(fixture["history"]["jobs"]);
@@ -273,6 +272,8 @@ int main(int argc, char** argv) {
             updates.installing = !updates.installing_id.empty();
             updates.output = entry["output"] | "";
         }
+        if (const auto notice = update_notice(updates)) notices.push_back(*notice);
+        for (const Notice& notice : parse_announcements(fixture["announcements"])) notices.push_back(notice);
 
         Host host;
         if (const auto entry = fixture["host"].as<JsonObjectConst>()) {
@@ -366,6 +367,8 @@ int main(int argc, char** argv) {
         }
         view.startup_animation = fixture["startup_animation"] | true;
         view.clock_minutes = fixture["clock_minutes"] | 10;
+        view.update_check_hours = fixture["update_check_hours"] | 24;
+        view.update_install_minutes = fixture["update_install_minutes"] | 0;
         view.choices.file_from_home = fixture["file_from_home"] | false;
         view.invert_z = fixture["invert_z"] | false;
         view.choices.file = fixture["file"] | "";

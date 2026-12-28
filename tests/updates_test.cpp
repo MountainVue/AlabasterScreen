@@ -163,3 +163,36 @@ TEST_CASE("another client's update is followed until it ends") {
     printer.load();
     CHECK_FALSE(printer.session.updates().installing);
 }
+
+TEST_CASE("this screen is checked alone and ahead of the others, and a new version is a notice") {
+    Printer printer;
+    printer.load();
+    printer.session.check_updates(false);
+    printer.session.check_screen_update();
+    printer.transport.respond("machine.update.status", kStatus);
+    printer.transport.respond("machine.update.refresh", kStatus);
+    CHECK(printer.refreshed() == "AlabasterScreen");
+    CHECK(printer.session.updates().checked.count("AlabasterScreen") == 0);
+    CHECK(printer.session.notices().empty());
+    printer.transport.respond("machine.update.refresh", R"({"version_info":{"AlabasterScreen":
+        {"owner":"MountainVue","version":"v1","remote_version":"v2","is_valid":true}}})");
+    REQUIRE(printer.session.notices().size() == 1);
+    CHECK(printer.session.notices()[0].kind == Notice::Kind::Update);
+    CHECK_FALSE(printer.session.notices()[0].is_warning());
+    printer.load();
+    CHECK(printer.session.notices().empty());
+}
+
+TEST_CASE("nothing is installed unattended while a heater is on or a print is active") {
+    PrinterState state;
+    state.job = JobState::Standby;
+    CHECK(can_install_unattended(state));
+    state.bed.target = 60;
+    CHECK_FALSE(can_install_unattended(state));
+    state.bed.target = 0;
+    state.extruder.target = 150;
+    CHECK_FALSE(can_install_unattended(state));
+    state.extruder.target = 0;
+    state.job = JobState::Paused;
+    CHECK_FALSE(can_install_unattended(state));
+}

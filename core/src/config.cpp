@@ -149,6 +149,10 @@ Config parse_config(std::string_view text) {
                 boolean([&](bool v) { config.startup_animation = v; });
             } else if (key == "clock_after") {
                 between(0, 1440, config.clock_minutes);
+            } else if (key == "update_check_hours") {
+                between(0, 24, config.update_check_hours);
+            } else if (key == "update_install_after") {
+                between(0, 1440, config.update_install_minutes);
             } else if (key == "invert_z") {
                 boolean([&](bool v) { config.invert_z = v; });
             } else if (key == "mesh_view") {

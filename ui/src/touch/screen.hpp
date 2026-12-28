@@ -319,6 +319,7 @@ private:
     // ---- Notices: notices.cpp ----
     void notices();
     void notice_details();
+    std::string notice_title(const Notice& notice) const;
     std::string notice_text(const Notice& notice) const;
     std::string notice_origin(const Notice& notice) const;
 

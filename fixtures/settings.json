@@ -60,5 +60,6 @@
   },
   "last_job_time": "14:34",
   "last_job_today": true,
-  "page": "settings"
+  "page": "settings",
+  "update_install_minutes": 30
 }

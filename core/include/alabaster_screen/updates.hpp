@@ -5,6 +5,7 @@
 #include <ArduinoJson.h>
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,9 @@ enum class UpdateState {
     Damaged,
     Invalid,
 };
+
+/** What Moonraker calls this screen, see `scripts/moonraker_conf.py`. */
+inline constexpr const char* kScreenSource = "AlabasterScreen";
 
 /** One thing Moonraker's update manager keeps up to date. */
 struct UpdateSource {
@@ -60,10 +64,18 @@ struct Updates {
 /** Moonraker's `version_info`. */
 std::vector<UpdateSource> parse_update_sources(JsonObjectConst version_info);
 
+/** This screen, when there is a new version of it; or null. */
+const UpdateSource* screen_update(const Updates& updates);
+
+std::optional<Notice> update_notice(const Updates& updates);
+
 /** Moonraker refuses to check during a print. */
 bool can_check_updates(const PrinterState& state);
 
 /** An update may restart Klipper, which would end a paused print or a calibration too. */
 bool can_install_updates(const PrinterState& state);
+
+/** Without anyone asking for it: a heater that is on means the printer is about to be used. */
+bool can_install_unattended(const PrinterState& state);
 
 } // namespace alabaster_screen

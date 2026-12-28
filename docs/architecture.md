@@ -182,6 +182,15 @@ last. A check already under way cannot be interrupted. An update may restart
 Klipper, so it is refused during a print, a pause or a calibration, and nothing
 that moves the printer starts until it is done, whichever client started it.
 
+This screen looks for a new version of itself, and only itself, when it starts
+and then as often as Settings says, at least once a day unless it is turned off.
+A print makes the check wait, and one that fails is tried again after ten
+minutes. A new version is a line under Notices and an icon beside the time, also
+on the clock, both leading to Updates. Installing without a question is off by
+default. It needs a check that found something, and the chosen minutes without a
+touch, a job, a calibration, a command under way or a heater on
+(`can_install_unattended`). A failed attempt waits for the next check.
+
 System reads the computer's state with `machine.proc_stats` every two seconds,
 and only while it is open; `notify_proc_stat_update` stays discarded. Every
 restart asks first. All but restarting this screen wait for a print, a pause, a
@@ -239,7 +248,8 @@ from the screen. A value a macro or the print has raised further is shown as it
 is and can only be lowered. Reset returns to `printer.cfg`, as a restart does.
 
 **Notices** gathers Klipper's `configfile.warnings`, Moonraker's `warnings` and
-`failed_components` from `server.info`, and Moonraker's announcements. Its tile
+`failed_components` from `server.info`, a new version of this screen, and
+Moonraker's announcements. Its tile
 shows how many there are. A warning goes away with its cause; an announcement
 can be dismissed, which Moonraker remembers for every client.
 

@@ -60,12 +60,30 @@ std::vector<UpdateSource> parse_update_sources(JsonObjectConst version_info) {
     return sources;
 }
 
+const UpdateSource* screen_update(const Updates& updates) {
+    const UpdateSource* source = updates.find(kScreenSource);
+    return source != nullptr && source->state == UpdateState::Available ? source : nullptr;
+}
+
+std::optional<Notice> update_notice(const Updates& updates) {
+    if (screen_update(updates) == nullptr) return std::nullopt;
+    Notice notice;
+    notice.kind = Notice::Kind::Update;
+    notice.id = "update";
+    notice.source = kScreenSource;
+    return notice;
+}
+
 bool can_check_updates(const PrinterState& state) {
     return state.job != JobState::Printing && state.job != JobState::Unknown;
 }
 
 bool can_install_updates(const PrinterState& state) {
     return can_check_updates(state) && !has_active_job(state) && !is_calibrating(state);
+}
+
+bool can_install_unattended(const PrinterState& state) {
+    return can_install_updates(state) && state.extruder.target <= 0 && state.bed.target <= 0;
 }
 
 } // namespace alabaster_screen

@@ -46,6 +46,11 @@ void Screen::settings() {
     const auto place = [](const auto& values, int value) {
         return static_cast<std::size_t>(std::find(values.begin(), values.end(), value) - values.begin());
     };
+    const auto wait_choice = [&](Text label, const auto& values, int value, Action action) {
+        std::vector<std::string> labels;
+        for (int v : values) labels.push_back(v == 0 ? t_(Text::Off) : std::to_string(v));
+        choice(label, labels, place(values, value), action);
+    };
 
     group(t_(Text::General), 3 * kControlRow + kSwitchRow);
     const Rect language = control(row(kControlRow), t_(Text::Language), kLanguageWidth);
@@ -60,9 +65,15 @@ void Screen::settings() {
     p_.text(startup.x + kInset, startup.y + startup.h / 2, t_(Text::StartupAnimation), kTitle);
     toggle(startup.right() - 71, startup.y + startup.h / 2, view_.startup_animation);
     divider();
-    std::vector<std::string> waits;
-    for (int value : kClockMinutes) waits.push_back(value == 0 ? t_(Text::Off) : std::to_string(value));
-    choice(Text::ClockAfter, waits, place(kClockMinutes, view_.clock_minutes), Action::ChooseClockMinutes);
+    wait_choice(Text::ClockAfter, kClockMinutes, view_.clock_minutes, Action::ChooseClockMinutes);
+
+    group(t_(Text::ScreenUpdates), 2 * kControlRow);
+    wait_choice(Text::UpdateCheckHours, kUpdateCheckHours, view_.update_check_hours, Action::ChooseUpdateCheckHours);
+    divider();
+    p_.set_dimmed(view_.update_check_hours == 0);
+    wait_choice(Text::UpdateInstallMinutes, kUpdateInstallMinutes, view_.update_install_minutes,
+                Action::ChooseUpdateInstallMinutes);
+    p_.set_dimmed(false);
 
     group(t_(Text::Move), kSwitchRow);
     const Rect invert = row(kSwitchRow, Command{Action::ToggleInvertZ});

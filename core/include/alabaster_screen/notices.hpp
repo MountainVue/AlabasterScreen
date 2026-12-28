@@ -13,6 +13,8 @@ struct Notice {
         /** A part of Moonraker that did not start; `text` is its name. */
         FailedComponent,
         News,
+        /** There is a new version of this screen, whose name in Moonraker is `source`. */
+        Update,
     };
 
     Kind kind = Kind::Warning;
@@ -26,7 +28,7 @@ struct Notice {
     double date = 0;
     std::string url;
 
-    bool is_warning() const { return kind != Kind::News; }
+    bool is_warning() const { return kind == Kind::Warning || kind == Kind::FailedComponent; }
 };
 
 /** `configfile.warnings` in Klipper's status. */

@@ -316,7 +316,15 @@ void Screen::header(bool known, int left, bool with_clock) {
 
     const int stop_x = stop_button();
     const int clock_width = !with_clock || view_.clock.empty() ? 0 : kControl.width(view_.clock);
-    const int right = stop_x - kPad - (clock_width ? clock_width + kPad : 0);
+    int right = stop_x - kPad - (clock_width ? clock_width + kPad : 0);
+    if (view_.updates && screen_update(*view_.updates) != nullptr) {
+        constexpr int kTouch = 44;
+        const Rect update{right + 8 - kTouch, 0, kTouch, kHead - 1};
+        // On the clock a touch only closes it.
+        if (with_clock) p_.box(update, {kBlack}, Command{Action::ShowPage, static_cast<int>(Page::Updates)});
+        p_.icon(update.x + (kTouch - kIcon) / 2, 14, icon_system_update_24, kActionPrimary);
+        right = update.x;
+    }
 
     const Status state = status(known);
     constexpr int kChipFrame = 13 + 11 + 8 + 13;

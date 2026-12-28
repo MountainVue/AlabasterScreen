@@ -71,7 +71,7 @@ public:
     const std::vector<PowerDevice>& power_devices() const { return power_devices_; }
     /** The console, while it is followed. */
     const ConsoleLog& console() const { return console_; }
-    /** Warnings first, then news. */
+    /** Warnings first, then a new version of this screen, then news. */
     const std::vector<Notice>& notices() const { return notices_; }
     /** Past prints, while they are followed. */
     const PrintHistory& history() const { return history_; }
@@ -178,6 +178,11 @@ public:
      * ahead of the others that wait.
      */
     void check_updates(bool mountainvue);
+    /**
+     * Looks for a new version of this screen alone, ahead of the checks that
+     * wait. `updates().checked` has no entry for it until it is answered.
+     */
+    void check_screen_update();
     /** Answered when it is installed. Drops the checks that wait. */
     void install_update(const std::string& id, CommandResult done);
 
@@ -225,6 +230,7 @@ private:
     void apply(JsonObjectConst status);
     void apply_updates(JsonVariantConst status);
     void check_next_source();
+    void read_updates(std::function<void()> then);
     void set_availability(Availability availability);
     void klippy_state_changed();
     void gcode(const std::string& script, CommandResult done);

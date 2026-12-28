@@ -79,6 +79,10 @@ struct ScreenView {
     bool startup_animation = true;
     /** See `Config::clock_minutes`. */
     int clock_minutes = 0;
+    /** See `Config::update_check_hours`. */
+    int update_check_hours = 0;
+    /** See `Config::update_install_minutes`. */
+    int update_install_minutes = 0;
     GraphOptions graph;
     /** See `Config::mesh_3d`. */
     bool mesh_3d = false;

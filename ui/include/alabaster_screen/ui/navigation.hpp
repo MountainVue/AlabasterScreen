@@ -139,6 +139,10 @@ enum class Action {
     ToggleStartupAnimation,
     /** Argument: a place in `kClockMinutes`. */
     ChooseClockMinutes,
+    /** Argument: a place in `kUpdateCheckHours`. */
+    ChooseUpdateCheckHours,
+    /** Argument: a place in `kUpdateInstallMinutes`. */
+    ChooseUpdateInstallMinutes,
     /** Keeps what is being typed, but not an open question. */
     OpenClock,
     CloseClock,
@@ -273,6 +277,9 @@ inline constexpr std::array<int, 4> kExtrudeLengths{5, 10, 25, 50};
 inline constexpr int kFileRows = 50;
 /** 0: no clock. */
 inline constexpr std::array<int, 5> kClockMinutes{0, 1, 5, 10, 30};
+/** 0: only when asked. */
+inline constexpr std::array<int, 5> kUpdateCheckHours{0, 1, 6, 12, 24};
+inline constexpr std::array<int, 5> kUpdateInstallMinutes{0, 10, 30, 60, 120};
 
 /** The keyboard, row by row; the space bar is the last. */
 inline constexpr std::array<const char*, 42> kNameKeys{

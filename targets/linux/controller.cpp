@@ -16,6 +16,7 @@ constexpr std::time_t kRefreshSeconds = 3;
 constexpr std::time_t kSettleSeconds = 3;
 /** GitHub limits how often it answers an address. */
 constexpr std::time_t kUpdateCheckSeconds = 300;
+constexpr int kCheckRetrySeconds = 600;
 constexpr std::time_t kInstallPollSeconds = 30;
 constexpr std::time_t kHostPollSeconds = 2;
 constexpr std::time_t kNetworkPollSeconds = 5;
@@ -159,6 +160,10 @@ bool Controller::open(ui::Action action, int argument) {
     }
     case ui::Action::OpenNotice:
         if (place < session_.notices().size()) {
+            if (session_.notices()[place].kind == Notice::Kind::Update) {
+                ui::open_page(navigation_, ui::Page::Updates);
+                return true;
+            }
             navigation_.choices.notice = session_.notices()[place].id;
             ui::open_page(navigation_, ui::Page::NoticeDetails);
         }
@@ -240,6 +245,24 @@ bool Controller::change_setting(ui::Action action, int argument) {
             return with_main_option(text, "clock_after", std::to_string(minutes));
         });
         if (saved) settings_.clock_minutes = minutes;
+        break;
+    }
+    case ui::Action::ChooseUpdateCheckHours: {
+        if (place >= ui::kUpdateCheckHours.size()) return true;
+        const int hours = ui::kUpdateCheckHours[place];
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "update_check_hours", std::to_string(hours));
+        });
+        if (saved) settings_.update_check_hours = hours;
+        break;
+    }
+    case ui::Action::ChooseUpdateInstallMinutes: {
+        if (place >= ui::kUpdateInstallMinutes.size()) return true;
+        const int minutes = ui::kUpdateInstallMinutes[place];
+        saved = settings_.save([&](const std::string& text) {
+            return with_main_option(text, "update_install_after", std::to_string(minutes));
+        });
+        if (saved) settings_.update_install_minutes = minutes;
         break;
     }
     case ui::Action::ToggleInvertZ: {
@@ -372,6 +395,34 @@ bool Controller::may_show_clock() const {
     const PrinterState& state = session_.state();
     return session_.availability() == Availability::Ready && state.job != JobState::Unknown && !has_active_job(state) &&
            !is_calibrating(state) && !session_.updates().installing && pending_.empty();
+}
+
+void Controller::keep_up_to_date() {
+    const PrinterState& state = session_.state();
+    unused_seconds_ = may_show_clock() && can_install_unattended(state) ? unused_seconds_ + 1 : 0;
+    if (seconds_since_check_) ++*seconds_since_check_;
+
+    const Availability availability = session_.availability();
+    const bool reached =
+        availability != Availability::MoonrakerConnecting && availability != Availability::MoonrakerReconnecting;
+    const Updates& updates = session_.updates();
+    if (settings_.update_check_hours == 0 || !reached || updates.installing) return;
+
+    const auto checked = updates.checked.find(kScreenSource);
+    const bool answered = checked != updates.checked.end() && checked->second;
+    const bool failed = !updates.loaded || (updates.find(kScreenSource) != nullptr && !answered);
+    const int wait = failed ? kCheckRetrySeconds : settings_.update_check_hours * 3600;
+    if (can_check_updates(state) && seconds_since_check_.value_or(wait) >= wait) {
+        seconds_since_check_ = 0;
+        install_tried_ = false;
+        session_.check_screen_update();
+        return;
+    }
+
+    const int unused = settings_.update_install_minutes * 60;
+    if (unused == 0 || unused_seconds_ < unused || !answered || install_tried_ || screen_update(updates) == nullptr) return;
+    install_tried_ = true;
+    session_.install_update(kScreenSource, track(ui::Action::ConfirmUpdate));
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -1051,6 +1102,7 @@ void Controller::tick(std::time_t now) {
         if (now % kInstallPollSeconds == 0 && session_.updates().installing) session_.fetch_updates(false);
         if (now % kHostPollSeconds == 0 && navigation_.page == ui::Page::System) session_.fetch_host_stats();
         if (now >= notice_until_) notice_.clear();
+        keep_up_to_date();
         if (navigation_.page != ui::Page::Clock) {
             quiet_seconds_ = may_show_clock() ? quiet_seconds_ + 1 : 0;
             const int wait = settings_.clock_minutes * 60;
@@ -1111,6 +1163,8 @@ void Controller::show(std::time_t now) {
     view.invert_z = settings_.invert_z;
     view.startup_animation = settings_.startup_animation;
     view.clock_minutes = settings_.clock_minutes;
+    view.update_check_hours = settings_.update_check_hours;
+    view.update_install_minutes = settings_.update_install_minutes;
     view.graph = settings_.graph;
     view.mesh_3d = settings_.mesh_3d;
     view.folder = &session_.folder();

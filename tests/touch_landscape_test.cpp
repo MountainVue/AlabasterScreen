@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 #include <lvgl.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -1068,4 +1069,57 @@ TEST_CASE("vibrations cannot be measured during a print, nor twice at once") {
     screen.tap(kBoth.x, kBoth.y);
     screen.tap(kCard.x, kCard.y);
     CHECK(screen.taps.empty());
+}
+
+TEST_CASE("the icon beside the time opens Updates, and is there only when there is a new version") {
+    Screen screen;
+    screen.view.clock = "14:50";
+    Updates updates;
+    UpdateSource source;
+    source.id = kScreenSource;
+    updates.sources = {source};
+    screen.view.updates = &updates;
+    int found = 0;
+    for (const UpdateState state : {UpdateState::Current, UpdateState::LocalChanges, UpdateState::Available}) {
+        updates.sources[0].state = state;
+        screen.show();
+        for (int x = 400; x < 800; x += 20) {
+            screen.taps.clear();
+            screen.tap(x, 26);
+            if (screen.taps != Taps{{Action::ShowPage, static_cast<int>(Page::Updates)}}) continue;
+            CHECK(state == UpdateState::Available);
+            ++found;
+        }
+    }
+    CHECK(found >= 2);
+}
+
+TEST_CASE("installing by itself can be chosen only when new versions are looked for") {
+    Screen screen;
+    screen.view.page = Page::Settings;
+    const auto tap_last_row = [&] {
+        screen.show();
+        screen.press(150, 440);
+        for (int y = 430; y >= 190; y -= 10) {
+            screen.drag(150, y);
+            screen.show();
+        }
+        screen.release();
+        screen.settle();
+        screen.taps.clear();
+        std::vector<Action> hit;
+        for (int y = 110; y < 470; y += 20) {
+            screen.taps.clear();
+            screen.tap(480, y);
+            if (!screen.taps.empty()) hit.push_back(screen.taps.front().first);
+        }
+        return std::count(hit.begin(), hit.end(), Action::ChooseUpdateInstallMinutes);
+    };
+    screen.view.update_check_hours = 24;
+    CHECK(tap_last_row() > 0);
+    screen.view.page = Page::Home;
+    screen.show();
+    screen.view.page = Page::Settings;
+    screen.view.update_check_hours = 0;
+    CHECK(tap_last_row() == 0);
 }

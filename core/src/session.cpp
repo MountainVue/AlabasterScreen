@@ -679,6 +679,7 @@ void Session::delete_file(const std::string& path, CommandResult done) {
 void Session::collect_notices() {
     notices_ = state_.warnings;
     notices_.insert(notices_.end(), moonraker_warnings_.begin(), moonraker_warnings_.end());
+    if (auto notice = update_notice(updates_)) notices_.push_back(std::move(*notice));
     notices_.insert(notices_.end(), announcements_.begin(), announcements_.end());
 }
 
@@ -816,6 +817,7 @@ void Session::apply_updates(JsonVariantConst status) {
     if (!status["version_info"].is<JsonObjectConst>()) return;
     updates_.sources = parse_update_sources(status["version_info"]);
     updates_.loaded = true;
+    collect_notices();
     // An update of its own may still wait for its turn, when Moonraker is not busy yet.
     if (!update_in_flight_) {
         updates_.installing = status["busy"] | false;
@@ -825,14 +827,35 @@ void Session::apply_updates(JsonVariantConst status) {
 }
 
 void Session::fetch_updates(bool check_mountainvue) {
-    rpc_.call("machine.update.status", [this, check_mountainvue](JsonVariantConst result, const RpcError* error) {
+    read_updates([this, check_mountainvue] {
+        if (check_mountainvue) check_updates(true);
+    });
+}
+
+void Session::check_screen_update() {
+    updates_.checked.erase(kScreenSource);
+    read_updates([this] {
+        if (!can_check_updates(state_) || updates_.installing || updates_.checking == kScreenSource ||
+            updates_.find(kScreenSource) == nullptr) {
+            return;
+        }
+        std::vector<std::string>& queue = updates_.queue;
+        queue.erase(std::remove(queue.begin(), queue.end(), kScreenSource), queue.end());
+        queue.insert(queue.begin(), kScreenSource);
+        changed();
+        check_next_source();
+    });
+}
+
+void Session::read_updates(std::function<void()> then) {
+    rpc_.call("machine.update.status", [this, then = std::move(then)](JsonVariantConst result, const RpcError* error) {
         if (error != nullptr) {
             // A Moonraker without the update manager does not know the method.
             updates_.loaded |= error->code != RpcClient::kConnectionLostCode && error->code != RpcClient::kNotSentCode;
             return changed();
         }
         apply_updates(result);
-        if (check_mountainvue) check_updates(true);
+        then();
     });
 }
 

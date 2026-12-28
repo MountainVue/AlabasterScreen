@@ -1370,3 +1370,121 @@ TEST_CASE("the clock stays away while the bed screws or the vibrations are worke
     for (int i = 0; i < 2000; ++i) app.controller.tick(++app.now);
     CHECK(app.profile.view.page != ui::Page::Clock);
 }
+
+namespace {
+
+constexpr const char* kNewScreen = R"({"busy":false,"version_info":{"AlabasterScreen":
+    {"owner":"MountainVue","version":"v1","remote_version":"v2","is_valid":true}}})";
+
+int count_sent(const App& app, const std::string& method) {
+    return static_cast<int>(std::count_if(app.transport.sent.begin(), app.transport.sent.end(), [&](const std::string& text) {
+        return text.find("\"" + method + "\"") != std::string::npos;
+    }));
+}
+
+void refuse(App& app, const char* method, int code) {
+    app.transport.receive(R"({"jsonrpc":"2.0","id":)" + std::to_string(app.transport.last(method)["id"].as<unsigned>()) +
+                          R"(,"error":{"code":)" + std::to_string(code) + R"(,"message":"no"}})");
+}
+
+/** Looks every hour, and has just found a new version. The heaters are off. */
+void with_new_version(App& app, int install_place) {
+    app.equipped("standby");
+    status(app, R"({"extruder":{"target":0}})");
+    app.controller.on_action(Action::ChooseUpdateCheckHours, 1);
+    app.controller.on_action(Action::ChooseUpdateInstallMinutes, install_place);
+    wait(app, 1);
+    app.transport.respond("machine.update.status", kNewScreen);
+    app.transport.respond("machine.update.refresh", kNewScreen);
+    app.transport.sent.clear();
+}
+
+} // namespace
+
+TEST_CASE("a new version is looked for as often as Settings says") {
+    App app;
+    with_new_version(app, 0);
+    CHECK(parse_config(app.file).update_check_hours == 1);
+    CHECK(app.session.notices().size() == 1);
+    wait(app, 3598);
+    CHECK_FALSE(app.sent("machine.update.status"));
+    wait(app, 2);
+    CHECK(app.sent("machine.update.status"));
+    CHECK_FALSE(app.sent("machine.update.upgrade"));
+
+    SUBCASE("a check that fails is tried again sooner") {
+        app.transport.respond("machine.update.status", kNewScreen);
+        refuse(app, "machine.update.refresh", 500);
+        app.transport.sent.clear();
+        wait(app, 601);
+        CHECK(count_sent(app, "machine.update.status") == 1);
+    }
+    SUBCASE("a print makes it wait") {
+        status(app, R"({"print_stats":{"state":"printing"}})");
+        app.transport.sent.clear();
+        wait(app, 7300);
+        CHECK_FALSE(app.sent("machine.update.status"));
+        status(app, R"({"print_stats":{"state":"complete"}})");
+        wait(app, 1);
+        CHECK(app.sent("machine.update.status"));
+    }
+}
+
+TEST_CASE("a new version is never looked for when that is off") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ChooseUpdateInstallMinutes, 1);
+    wait(app, 90000);
+    CHECK_FALSE(app.sent("machine.update.status"));
+    CHECK_FALSE(app.sent("machine.update.upgrade"));
+    CHECK(parse_config("").update_check_hours == 24);
+    CHECK(parse_config("").update_install_minutes == 0);
+    CHECK(parse_config("[main]\nupdate_check_hours: 25\n").warnings.size() == 1);
+}
+
+TEST_CASE("a new version is installed once nobody has used the printer for the chosen time") {
+    App app;
+    with_new_version(app, 1);
+    wait(app, 500);
+
+    SUBCASE("a touch starts the wait over") {
+        app.controller.touched();
+        wait(app, 599);
+        CHECK_FALSE(app.sent("machine.update.upgrade"));
+        wait(app, 1);
+        CHECK(app.transport.last("machine.update.upgrade")["params"]["name"] == "AlabasterScreen");
+    }
+    SUBCASE("so does a heater that is on") {
+        status(app, R"({"heater_bed":{"temperature":25,"target":60}})");
+        wait(app, 2000);
+        CHECK_FALSE(app.sent("machine.update.upgrade"));
+        status(app, R"({"heater_bed":{"target":0}})");
+        wait(app, 599);
+        CHECK_FALSE(app.sent("machine.update.upgrade"));
+    }
+    SUBCASE("and a print") {
+        status(app, R"({"print_stats":{"state":"printing"}})");
+        wait(app, 2000);
+        status(app, R"({"print_stats":{"state":"paused"}})");
+        wait(app, 2000);
+        CHECK_FALSE(app.sent("machine.update.upgrade"));
+    }
+    SUBCASE("a failure is not repeated until the next check") {
+        wait(app, 101);
+        refuse(app, "machine.update.upgrade", 500);
+        wait(app, 1000);
+        CHECK(count_sent(app, "machine.update.upgrade") == 1);
+    }
+}
+
+TEST_CASE("the notice of a new version leads to Updates, and Back returns") {
+    App app;
+    with_new_version(app, 0);
+    app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Notices));
+    app.controller.on_action(Action::OpenNotice, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.page == ui::Page::Updates);
+    app.controller.on_action(Action::Back, 0);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.page == ui::Page::Notices);
+}
