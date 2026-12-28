@@ -98,7 +98,7 @@ Controller::Controller(Session& session, const PrinterEntry& printer, std::vecto
 void Controller::on_action(ui::Action action, int argument) {
     dirty_ = true;
     touched();
-    const ui::Page from = navigation_.page;
+    const ui::Page from = ui::page_under_clock(navigation_);
     if (!change_setting(action, argument) && !open(action, argument) && !ui::navigate(navigation_, action, argument)) {
         command(action, argument);
     }
@@ -113,7 +113,7 @@ bool Controller::open(ui::Action action, int argument) {
         if (place < files.size()) {
             navigation_.choices.file = files[place]->path;
             navigation_.choices.file_from_home = false;
-            navigation_.page = ui::Page::FileDetails;
+            ui::open_page(navigation_, ui::Page::FileDetails);
         }
         return true;
     }
@@ -122,7 +122,7 @@ bool Controller::open(ui::Action action, int argument) {
         if (!files || place >= files->size()) return true;
         navigation_.choices.file = (*files)[place].path;
         navigation_.choices.file_from_home = true;
-        navigation_.page = ui::Page::FileDetails;
+        ui::open_page(navigation_, ui::Page::FileDetails);
         // Its folder says when the file is gone; a newer file only pushes it off Home.
         session_.browse(parent_folder(navigation_.choices.file));
         return true;
@@ -135,7 +135,7 @@ bool Controller::open(ui::Action action, int argument) {
             session_.browse((folder.path.empty() ? "" : folder.path + "/") + folder.folders[place]);
         }
         navigation_.choices.file_rows = ui::kFileRows;
-        navigation_.page = ui::Page::Files;
+        if (navigation_.page == ui::Page::Folders) ui::go_back(navigation_);
         return true;
     }
     case ui::Action::RunMacro:
@@ -160,13 +160,13 @@ bool Controller::open(ui::Action action, int argument) {
     case ui::Action::OpenNotice:
         if (place < session_.notices().size()) {
             navigation_.choices.notice = session_.notices()[place].id;
-            navigation_.page = ui::Page::NoticeDetails;
+            ui::open_page(navigation_, ui::Page::NoticeDetails);
         }
         return true;
     case ui::Action::OpenPastPrint:
         if (place < session_.history().prints.size()) {
             navigation_.choices.past_print = session_.history().prints[place].id;
-            navigation_.page = ui::Page::PastPrint;
+            ui::open_page(navigation_, ui::Page::PastPrint);
         }
         return true;
     case ui::Action::ShowMoreHistory: session_.fetch_more_history(); return true;
@@ -334,7 +334,7 @@ bool Controller::change_setting(ui::Action action, int argument) {
 }
 
 void Controller::entered(ui::Page from) {
-    const ui::Page page = navigation_.page;
+    const ui::Page page = ui::page_under_clock(navigation_);
     if (page == from) return;
     if (page == ui::Page::Files && ui::parent(from) != ui::Page::Files) {
         // The folder of a file opened from Home is not one the user went to.
@@ -362,7 +362,7 @@ void Controller::entered(ui::Page from) {
 }
 
 void Controller::show_page(ui::Page page) {
-    const ui::Page from = navigation_.page;
+    const ui::Page from = ui::page_under_clock(navigation_);
     ui::navigate(navigation_, ui::Action::ShowPage, static_cast<int>(page));
     entered(from);
     dirty_ = true;
@@ -787,11 +787,11 @@ void Controller::drop_stale_dialogs() {
         navigation_.overlay = ui::Overlay::None;
     }
     if (navigation_.page == ui::Page::Tune && session_.availability() == Availability::Ready && !active) {
-        navigation_.page = ui::Page::Home;
+        ui::go_back(navigation_);
     }
-    if (navigation_.page == ui::Page::Camera && !session_.camera()) navigation_.page = ui::Page::Home;
+    if (navigation_.page == ui::Page::Camera && !session_.camera()) ui::go_back(navigation_);
     if (navigation_.page == ui::Page::FileDetails && session_.folder().loaded && chosen_file() == nullptr) {
-        navigation_.page = navigation_.choices.file_from_home ? ui::Page::Home : ui::Page::Files;
+        ui::go_back(navigation_);
         navigation_.overlay = ui::Overlay::None;
     }
     leave_missing_page();
@@ -817,7 +817,7 @@ void Controller::leave_missing_page() {
     }
     if (!missing) return;
     navigation_.overlay = ui::Overlay::None;
-    navigation_.page = ui::parent(navigation_.page);
+    ui::go_back(navigation_);
 }
 
 void Controller::update_file_pictures() {
@@ -1054,7 +1054,7 @@ void Controller::tick(std::time_t now) {
         if (navigation_.page != ui::Page::Clock) {
             quiet_seconds_ = may_show_clock() ? quiet_seconds_ + 1 : 0;
             const int wait = settings_.clock_minutes * 60;
-            if (wait > 0 && quiet_seconds_ >= wait) show_page(ui::Page::Clock);
+            if (wait > 0 && quiet_seconds_ >= wait) ui::navigate(navigation_, ui::Action::OpenClock, 0);
         }
         dirty_ = true;
     }
@@ -1067,8 +1067,12 @@ void Controller::tick(std::time_t now) {
     dirty_ = false;
     if (navigation_.page == ui::Page::Clock && !may_show_clock()) {
         quiet_seconds_ = 0;
-        show_page(ui::Page::Home);
-        dirty_ = false;
+        if (has_active_job(session_.state())) {
+            show_page(ui::Page::Home);
+            dirty_ = false;
+        } else {
+            ui::navigate(navigation_, ui::Action::CloseClock, 0);
+        }
     }
     drop_stale_dialogs();
     show(now);

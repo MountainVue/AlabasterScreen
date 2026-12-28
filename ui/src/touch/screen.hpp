@@ -174,6 +174,9 @@ private:
     static int natural_width(const ButtonSpec& spec);
     /** A Back button and a title. Returns the room below them. */
     Rect subpage(const std::string& title);
+    /** What is left of the body under its row for a title. */
+    Rect below_title() const { return below_title(body_); }
+    static Rect below_title(const Rect& body) { return {body.x, body.y + 54, body.w, body.h - 54}; }
     /** A card of equal rows that scroll. `row` draws what goes on top of a row's background. */
     void rows(const Rect& area, const std::string& key, std::size_t count, int row_height,
               const std::function<std::optional<Command>(std::size_t)>& command,

@@ -256,6 +256,54 @@ TEST_CASE("the camera is asked once a second, and only while its page is open") 
     CHECK(app.profile.view.page == ui::Page::Home);
 }
 
+TEST_CASE("the clock leads back to a past print, a half-typed command and an open keypad") {
+    App app;
+    app.equipped("standby");
+    app.controller.on_action(Action::ChooseClockMinutes, 1);
+    const auto through_clock = [&] {
+        for (int i = 0; i < 60; ++i) app.controller.tick(++app.now);
+        REQUIRE(app.profile.view.page == ui::Page::Clock);
+        app.transport.sent.clear();
+        app.controller.on_action(Action::CloseClock, 0);
+        app.controller.tick(app.now);
+        CHECK(app.transport.sent.empty());
+    };
+    SUBCASE("a past print") {
+        app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::History));
+        app.transport.respond("server.history.list",
+                              R"({"count":1,"jobs":[{"job_id":"7","filename":"a.gcode","status":"completed","exists":true}]})");
+        app.controller.on_action(Action::OpenPastPrint, 0);
+        through_clock();
+        CHECK(app.profile.view.page == ui::Page::PastPrint);
+        app.controller.on_action(Action::Back, 0);
+        app.controller.tick(app.now);
+        CHECK(app.profile.view.page == ui::Page::History);
+    }
+    SUBCASE("a command") {
+        app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Console));
+        app.controller.on_action(Action::TypeGcode, 0);
+        app.controller.on_action(Action::TypeCharacter, 'G');
+        through_clock();
+        CHECK(app.profile.view.page == ui::Page::Console);
+        REQUIRE(app.profile.view.typing.has_value());
+        CHECK(app.profile.view.typing->text == "G");
+    }
+    SUBCASE("a keypad") {
+        app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Filament));
+        app.controller.on_action(Action::EditTarget, 0);
+        through_clock();
+        CHECK(app.profile.view.page == ui::Page::Filament);
+        CHECK(app.profile.view.keypad.has_value());
+    }
+    SUBCASE("but not a question") {
+        app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::System));
+        app.controller.on_action(Action::AskRestart, 0);
+        through_clock();
+        CHECK(app.profile.view.page == ui::Page::System);
+        CHECK(app.profile.view.overlay == ui::Overlay::None);
+    }
+}
+
 TEST_CASE("one press moves once, and the next one waits for the new position") {
     App app;
     app.equipped("standby");
@@ -918,11 +966,11 @@ TEST_CASE("the clock opens after the chosen time without a touch, from any page"
     CHECK(app.profile.view.page == ui::Page::Clock);
     CHECK_FALSE(app.profile.view.date.empty());
 
-    SUBCASE("a touch leads Home and sends nothing") {
+    SUBCASE("a touch leads back to the page before and sends nothing") {
         app.transport.sent.clear();
         app.controller.on_action(Action::CloseClock, 0);
         app.controller.tick(app.now);
-        CHECK(app.profile.view.page == ui::Page::Home);
+        CHECK(app.profile.view.page == ui::Page::Move);
         CHECK(app.transport.sent.empty());
         wait(app, 60);
         CHECK(app.profile.view.page == ui::Page::Clock);
@@ -930,7 +978,7 @@ TEST_CASE("the clock opens after the chosen time without a touch, from any page"
     SUBCASE("the emergency stop asks as always") {
         app.controller.on_action(Action::EmergencyStop, 0);
         app.controller.tick(app.now);
-        CHECK(app.profile.view.page == ui::Page::Home);
+        CHECK(app.profile.view.page == ui::Page::Move);
         CHECK(app.profile.view.overlay == ui::Overlay::ConfirmEmergencyStop);
         CHECK_FALSE(app.sent("printer.emergency_stop"));
     }
@@ -951,7 +999,7 @@ TEST_CASE("the clock opens after the chosen time without a touch, from any page"
     SUBCASE("a shutdown is not hidden") {
         app.transport.receive(R"({"jsonrpc":"2.0","method":"notify_klippy_shutdown"})");
         app.controller.tick(app.now);
-        CHECK(app.profile.view.page == ui::Page::Home);
+        CHECK(app.profile.view.page == ui::Page::Move);
     }
 }
 

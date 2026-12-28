@@ -193,7 +193,7 @@ const esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`)
 const said=[['14:31','','Klipper state: Ready'],['14:34','','Done printing file'],['14:41','>','QUERY_ENDSTOPS'],['14:41','','x:open y:open z:open'],['14:46','>','PROBE_ACCURACY'],['14:46','!','Must home before probe'],['14:47','>','G28'],['14:48','>','PROBE_ACCURACY SAMPLES=5'],['14:48','','probe at 175.000,175.000 is z=-0.002500'],['14:48','','probe at 175.000,175.000 is z=-0.001250'],['14:48','','probe accuracy results: maximum 0.000000, minimum -0.002500, range 0.002500, average -0.001250, median -0.001250, standard deviation 0.000884']]
 /* Name, bars out of four, what it asks for. */
 const nets=[['Verksted',4,'password'],['Verksted 5G',3,'password'],['Hytta',2,'password'],['Gjest',2,''],['eduroam',1,'user']]
-const fresh=()=>({scr:'home',wait:'10',recent:false,result:'',camera:'on',job:'idle',overlay:null,step:'10',fil:'25',speed:100,flow:100,fan:40,beep:50,z:-0.035,heat:'Hotend',material:null,pad:'',view:'2D',
+const fresh=()=>({scr:'home',past:[],wait:'10',recent:false,result:'',camera:'on',job:'idle',overlay:null,step:'10',fil:'25',speed:100,flow:100,fan:40,beep:50,z:-0.035,heat:'Hotend',material:null,pad:'',view:'2D',
  tgt:{Hotend:0,Bed:0},homed:true,lost:false,notice:'',spool:0,order:'Newest first',macro:'',profile:'default',
  checking:null,installing:'',update:'',restart:'',lowPower:false,cal:null,height:6.4,paper:'1',unsaved:false,
  lang:'English',langOpen:false,menu:false,adding:false,name:'',startup:true,invert:false,min:'10',top:'Auto',power:false,lines:['Hotend','Bed','Chamber'],
@@ -304,7 +304,7 @@ spools(){return sub('Change spool',`<div class="card" style="overflow:auto">${[.
 files(){const order=files.map((f,i)=>i);if(S.order==='By name')order.sort((a,b)=>files[a][0]<files[b][0]?-1:1);return `<div class="body" style="grid-template:44px minmax(0,1fr)/minmax(0,1fr)">
  <div class="fx"><button class="b" style="min-height:44px" data-go="more">${I('back')}Back</button><span class="t" style="margin-left:6px">Print files</span><span class="mut sm">${files.length} files</span><button class="b sp" style="min-height:44px" data-go="folders">${I('folder')}Folders</button><button class="b" style="min-height:44px" data-order="1">${I('down')}${S.order}</button></div>
  <div class="card" style="overflow:auto">${order.map(i=>[files[i],i]).map(([f,i])=>`<button class="row" style="min-height:84px" data-file="${i}"><span class="thumb" style="width:64px;height:64px;background:var(--surface-canvas);border-radius:4px;flex:none">${f[3]}</span><span style="min-width:0;flex:1"><span class="t cut" style="display:block">${f[0].replace('.gcode','')}</span><span class="sm mut">${f[1]}, ${f[2]}</span></span><span class="sm mut">${f[4]}</span><span class="mut" style="display:flex">${I('forward')}</span></button>`).join('')}</div></div>`},
-camera(){return `<div class="body" style="grid-template:minmax(0,1fr)/minmax(0,1fr)"><div class="card" style="display:flex;align-items:center;justify-content:center;padding:3px">${S.camera==='on'?`<div class="thumb" style="max-width:100%;max-height:100%;height:100%;aspect-ratio:16/9;padding:12%;background:var(--surface-soft)">${cubeArt}</div>`:'<span class="mut">No picture from the camera</span>'}</div></div>`},
+camera(){return sub('Camera',`<div class="card" style="display:flex;align-items:center;justify-content:center;padding:3px">${S.camera==='on'?`<div class="thumb" style="max-width:100%;max-height:100%;height:100%;aspect-ratio:16/9;padding:12%;background:var(--surface-soft)">${cubeArt}</div>`:'<span class="mut">No picture from the camera</span>'}</div>`)},
 folders(){return sub('Folders',`<div class="card">${['Calibration','Functional parts','Voron'].map(f=>`<button class="row" style="border-bottom:1px solid var(--border-subtle)" data-go="files"><span class="mut" style="display:flex">${I('folder')}</span><span class="t">${f}</span><span class="mut sp" style="display:flex">${I('forward')}</span></button>`).join('')}</div>`,'files')},
 file(){const f=files[S.file||0];return `<div class="body" style="grid-template:minmax(0,1fr) 60px/280px minmax(0,1fr)">
  <div class="card thumb p">${f[3]}</div>
@@ -312,14 +312,14 @@ file(){const f=files[S.file||0];return `<div class="body" style="grid-template:m
  ${[['Print time',f[1]],['Filament',f[2]],['Temperatures','245° / 100°'],['Layer height','0.2 mm']].map(x=>`<div class="fx"><span class="mut">${x[0]}</span><span class="sp t">${x[1]}</span></div>`).join('')}
  <div class="fx sm" style="margin-top:auto"><span class="ok" style="display:flex">${I('check')}</span>Loaded spool has enough: 640 g of ABS+</div></div>
  <div class="fx" style="grid-column:1/-1"><button class="b" style="flex:1;height:60px" data-go="${S.recent?'home':'files'}">${I('back')}Back</button><button class="b" style="flex:1;height:60px" data-over="remove">${I('trash')}Delete</button><button class="b pri" style="flex:2;height:60px" data-job="printing" ${free()}>${I('play')}Print</button></div></div>`},
-more(){const g=[['Files','folder','files'],['Outputs','fan','outputs'],['Macros','function','macros'],['Bed mesh','mesh','mesh'],['Z offset','probe','zoffset'],['Bed screws','adjust','screws'],['Input shaper','chartBars','shaper'],['Console','console','console'],['Power','power','power'],['Network','lan','network'],['Updates','systemUpdate','updates'],['System','machine','system'],['Limits','speed','limits'],['Notices','bell','notices'],['History','history','prints'],['Settings','settings','settings']]
+more(){const g=[['Files','folder','files'],['Outputs','fan','outputs'],['Macros','function','macros'],['Camera','camera',S.camera==='none'?'':'camera'],['Z offset','probe','zoffset'],['Bed screws','adjust','screws'],['Input shaper','chartBars','shaper'],['Console','console','console'],['Power','power','power'],['Network','lan','network'],['Updates','systemUpdate','updates'],['System','machine','system'],['Limits','speed','limits'],['Notices','bell','notices'],['History','history','prints'],['Settings','settings','settings']]
  return `<div class="body" style="grid-template:repeat(4,1fr)/repeat(4,1fr)">${g.map(x=>`<button class="b" style="position:relative;flex-direction:column;gap:7px;background:var(--surface-raised);border-radius:8px" ${x[2]?`data-go="${x[2]}"`:'disabled'}><span style="display:flex;color:var(--action-primary)">${I(x[1])}</span>${x[0]}${x[0]==='Notices'&&S.notices.length?`<span class="count" ${S.notices.some(n=>n[0])?'':'style="background:var(--action-primary)"'}>${S.notices.length}</span>`:''}</button>`).join('')}</div>`},
 outputs(){const sl=(n,k,ic)=>`<div class="row" style="min-height:84px">${I(ic)}<span class="t" style="width:130px">${n}</span><button class="b" style="width:60px" data-adj="${k}" data-by="-10" aria-label="Less">${I('minus')}</button><div class="bar" style="flex:1"><i style="width:${S[k]}%"></i></div><button class="b" style="width:60px" data-adj="${k}" data-by="10" aria-label="More">${I('add')}</button><span class="val" style="width:64px;text-align:right">${S[k]}%</span></div>`
  const tg=(n,ic,on)=>`<div class="row">${I(ic)}<span class="t">${n}</span><button class="tog sp" role="switch" aria-label="${n}" aria-checked="${on}"></button></div>`
  return sub('Outputs',`<div class="card" style="overflow:auto">${sl('Part fan','fan','fan')}${tg('Interior Lights','bulbOn',true)}${tg('Nozzle Light','bulb',false)}${tg('Sequins','bulbOn',true)}${sl('Beeper','beep','bolt')}<div class="row">${I('fan')}<span class="t">Hotend Fan</span><span class="sp mut">Automatic</span></div></div>`)},
 macros(){return sub('Macros',`<div style="overflow:auto;display:grid;grid-auto-rows:80px;grid-template-columns:repeat(3,1fr);gap:10px">${macros.map(m=>`<button class="b" data-macro="${m}" ${S.cal?'disabled':''}>${m}</button>`).join('')}</div>`)},
 mesh(){return sub('Bed mesh',`<div style="display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 230px;gap:10px">${!S.profile?'<div class="card mut" style="display:grid;place-items:center">No bed mesh is loaded</div>':S.view==='3D'?`<button class="card" data-go="meshFull" aria-label="Full screen">${meshSurface()}</button>`:`<button class="card p" style="display:grid;grid-template:repeat(5,1fr)/repeat(5,1fr);gap:3px" data-go="meshFull" aria-label="Full screen">${meshCells()}</button>`}
- <div style="display:grid;grid-template-rows:minmax(0,1fr) 56px 56px;gap:10px"><div class="card p" style="display:flex;flex-direction:column;justify-content:space-evenly">${S.profile?`<div class="t">${S.profile}</div>${[['Range','0.14'],['Highest','+0.11'],['Lowest','−0.03']].map(x=>`<div class="fx"><span class="mut">${x[0]}</span><span class="sp t">${x[1]}</span></div>`).join('')}`:''}</div><button class="b" data-go="profiles">Profiles</button><button class="b pri" ${free()}>Calibrate</button></div></div>`,'more',S.profile?meshViews(115,'sp'):'')},
+ <div style="display:grid;grid-template-rows:minmax(0,1fr) 56px 56px;gap:10px"><div class="card p" style="display:flex;flex-direction:column;justify-content:space-evenly">${S.profile?`<div class="t">${S.profile}</div>${[['Range','0.14'],['Highest','+0.11'],['Lowest','−0.03']].map(x=>`<div class="fx"><span class="mut">${x[0]}</span><span class="sp t">${x[1]}</span></div>`).join('')}`:''}</div><button class="b" data-go="profiles">Profiles</button><button class="b pri" ${free()}>Calibrate</button></div></div>`,'',S.profile?meshViews(115,'sp'):'')},
 profiles(){return sub('Profiles',`<div class="card">${[...profiles,''].map(x=>`<button class="row" style="border-bottom:1px solid var(--border-subtle)" data-profile="${x}" ${free()}><span class="t">${x||'Without bed mesh'}</span>${x===S.profile?`<span class="ok sp" style="display:flex">${I('check')}</span>`:''}</button>`).join('')}</div>`,'mesh')},
 updates(){
  const blue=t=>`<span class="sp" style="font-weight:600;color:var(--action-primary)">${t}</span>`
@@ -445,7 +445,7 @@ function meshSurface(){const n=meshPoints.length-1,rows=[...meshPoints].reverse(
  let out=poly([at(0,0,-.5),at(n,0,-.5),at(n,n,-.5),at(0,n,-.5)],wall)+poly([at(0,n,-.5),at(n,n,-.5),at(n,n,.5),at(0,n,.5)],wall)+poly([at(0,0,-.5),at(0,n,-.5),at(0,n,.5),at(0,0,.5)],wall)
  for(let r=n-1;r>=0;r--)for(let c=0;c<n;c++){const v=[[c,r],[c+1,r],[c+1,r+1],[c,r+1]].map(q=>[...q,rows[q[1]][q[0]]]);out+=poly(v.map(q=>at(...q)),`fill:${meshColor(v.reduce((t,q)=>t+q[2],0)/4)};stroke:#0007`)}
  return `<svg viewBox="-220 -190 440 380" style="width:100%;height:100%">${out}</svg>`}
-function sub(title,inner,back='more',extra=''){return `<div class="body" style="grid-template:44px minmax(0,1fr)/minmax(0,1fr)"><div class="fx"><button class="b" style="min-height:44px" data-go="${back}">${I('back')}Back</button><span class="t" style="margin-left:6px">${title}</span>${extra}</div>${inner}</div>`}
+function sub(title,inner,back='more',extra=''){return `<div class="body" style="grid-template:44px minmax(0,1fr)/minmax(0,1fr)"><div class="fx">${back?`<button class="b" style="min-height:44px" data-go="${back}">${I('back')}Back</button>`:''}<span class="t" style="margin-left:${back?6:4}px">${title}</span>${extra}</div>${inner}</div>`}
 /* One keyboard for G-code and passwords: every printable ASCII character, in two sets of keys. */
 function typed(text,hint,note,bad,label,ready){
  const sym=S.kb==='sym',up=S.kb==='ABC',key=c=>`<button class="b" data-ch="${esc(c)}">${esc(c)}</button>`,act=(k,l,w,x='')=>`<button class="b" style="flex-grow:${w};font-size:16px" data-kb="${k}" ${x}>${l}</button>`
@@ -490,15 +490,15 @@ saved:()=>`<h2>${S.ssid}</h2><p class="mut">${S.net===S.ssid?(S.wired?'Forgettin
 macro:()=>ask(`Run ${S.macro}?`,(printing()?'A print is in progress. ':'')+(S.macro==='Clean Nozzle'?'Brush the nozzle on the pad behind the bed. TEMP= hotend temperature.':S.macro.toUpperCase().replaceAll(' ','_')),'Run','play','data-over=""'),
 cancel:()=>`<h2>Cancel this print?</h2><p class="mut">Voron_Design_Cube_v7 is 47% done. A cancelled print can't be resumed.</p><div class="two"><button class="b" data-over="">Keep printing</button><button class="b crit" data-job="idle">Cancel print</button></div>`,
 stop:()=>`<h2>Emergency stop?</h2><p class="mut">Heaters and motors shut off at once${printing()?', and this print is lost':''}. Klipper needs a firmware restart afterwards.</p><div class="two" style="grid-template-columns:1fr 1.6fr"><button class="b" style="min-height:84px" data-over="">Back</button><button class="b crit" style="min-height:84px;font-size:20px" data-go="fault">${I('emergency')}Stop now</button></div>`}
-const tabs=()=>[['home','overview','Home'],['heat','temperature','Heat'],['move','move','Move'],['filament','spool','Filament'],...(S.camera==='none'?[]:[['camera','camera','Camera']]),['more','more','More']]
-const parent={screws:'more',screwsPaper:'more',shaper:'more',shaperAxis:'more',limits:'more',notices:'more',noticeText:'more',prints:'more',print:'more',graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',mesh:'more',meshFull:'more',profiles:'more',zoffset:'more',settings:'more',updates:'more',system:'more',power:'more',network:'more',join:'more',console:'more',typing:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
+const tabs=()=>[['home','overview','Home'],['heat','temperature','Heat'],['move','move','Move'],['filament','spool','Filament'],['mesh','mesh','Mesh'],['more','more','More']]
+const parent={screws:'more',screwsPaper:'more',shaper:'more',shaperAxis:'more',limits:'more',notices:'more',noticeText:'more',prints:'more',print:'more',graphFull:'heat',spools:'filament',files:'more',file:'more',folders:'more',outputs:'more',macros:'more',camera:'more',meshFull:'mesh',profiles:'mesh',zoffset:'more',settings:'more',updates:'more',system:'more',power:'more',network:'more',join:'more',console:'more',typing:'more',name:'more',tune:'home',fault:'home',connecting:'home',build:'home'}
 const five={PLA:[210,60],PETG:[240,80],ABS:[250,100],ASA:[255,100],TPU:[225,50]}
 const groups=[
 ['Home',[['Ready',{}],['Finished',{result:'finished'}],['Failed',{result:'failed'}],['Cancelled',{result:'cancelled'}],['Printing',{job:'printing'}],['Paused',{job:'paused'}],['Five presets',{presets:five,menu:true}],['Tune print',{scr:'tune',job:'printing'}],['Tune, Z inverted',{scr:'tune',job:'printing',invert:true}],['Clock',{scr:'clock'}],['Cancel print',{job:'printing',overlay:'cancel'}]]],
 ['Heat',[['Ready',{scr:'heat'}],['Printing',{scr:'heat',job:'printing'}],['Heater power, 20 min',{scr:'heat',job:'printing',power:true,min:'20'}],['Bed only, 5 min',{scr:'heat',job:'printing',lines:['Bed'],min:'5'}],['Full screen',{scr:'graphFull',job:'printing'}],['Set temperature',{scr:'pad',pad:'245'}],['Above the limit',{scr:'pad',pad:'450'}]]],
 ['Move',[['Ready',{scr:'move'}],['Not homed',{scr:'move',homed:false}],['Printing',{scr:'move',job:'printing'}],['Paused',{scr:'move',job:'paused'}],['Z inverted',{scr:'move',invert:true}]]],
 ['Filament',[['Cold',{scr:'filament'}],['Paused',{scr:'filament',job:'paused'}],['Change spool',{scr:'spools'}]]],
-['Camera',[['Picture',{scr:'camera',job:'printing'}],['No picture',{scr:'camera',camera:'failed'}],['No camera configured',{camera:'none'}]]],
+['Camera',[['Picture',{scr:'camera',job:'printing'}],['No picture',{scr:'camera',camera:'failed'}],['No camera configured',{scr:'more',camera:'none'}]]],
 ['Files',[['Files',{scr:'files'}],['Folders',{scr:'folders'}],['Details',{scr:'file'}],['Delete',{scr:'file',overlay:'remove'}]]],
 ['More',[['More',{scr:'more'}],['Outputs',{scr:'outputs'}],['Macros',{scr:'macros'}],['Run a macro',{scr:'macros',job:'printing',overlay:'macro',macro:'Clean Nozzle'}]]],
 ['Bed mesh',[['2D',{scr:'mesh'}],['3D',{scr:'mesh',view:'3D'}],['Full screen',{scr:'meshFull',view:'3D'}],['Profiles',{scr:'profiles'}],['None loaded',{scr:'mesh',profile:''}]]],
@@ -520,7 +520,7 @@ const dims=[[800,480],[1024,600],[1024,768]];let dim=0,picked=0,timer=0
 const scrolled={}
 function draw(){
  const old=dev.querySelector('[data-keep]');if(old)scrolled.at=old.scrollTop
- const cur=S.scr==='file'&&S.recent?'home':S.scr==='pad'?(S.material?'more':'heat'):parent[S.scr]||S.scr,fault=S.scr==='fault'||S.down
+ const cur=S.scr==='file'&&S.recent?'home':S.scr==='pad'?(S.material?'more':parent[S.past.at(-1)]||S.past.at(-1)||'heat'):parent[S.scr]||S.scr,fault=S.scr==='fault'||S.down
  const chip=S.lost?['var(--ito-orange)',S.scr==='connecting'?'Connecting to Moonraker':'Moonraker is restarting']:S.cal==='paper'?['var(--ito-orange)','Calibrating Z offset']:S.cal==='screws'?['var(--ito-orange)','Adjusting bed screws']:S.cal==='shaking'?['var(--ito-orange)','Measuring vibrations']:fault?['var(--ito-vermillion)','Klipper has shut down']:S.job==='printing'?['var(--ito-sky-blue)',S.scr==='home'?'Printing':`Printing ${pct}%, 1h 42m left`]:S.job==='paused'?['var(--ito-orange)','Paused']:['var(--ito-bluish-green)','Ready']
  dev.style.width=dims[dim][0]+'px';dev.style.height=dims[dim][1]+'px'
  dev.innerHTML=`<div class="rail"><nav>${tabs().map(t=>`<button data-go="${t[0]}" aria-current="${cur===t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</nav></div>
@@ -544,9 +544,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(!b||b.disabled)return;const d=b.dataset
  if(d.state!==undefined)return go(+d.state)
  if(d.dim){dim=+d.dim;return draw()}
- picked=-1;S.notice=''
+ picked=-1;S.notice='';const was=S.scr
  if(b.closest('.rail'))scrolled.at=0
- if(d.go){S.scr=d.go;S.overlay=null;S.adding=false}
+ if(d.go){S.scr=b.querySelector('[href="#i-back"]')&&S.past.at(-1)||d.go;S.overlay=null;S.adding=false}
  if(d.menu)S.menu=true
  if(d.remove){S.material=d.remove;S.overlay='preset'}
  if(d.gone){delete S.presets[S.material];S.overlay=null}
@@ -562,7 +562,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(d.d)S.pad=d.d==='x'?S.pad.slice(0,-1):(S.pad==='0'?d.d:S.pad+d.d).slice(0,3)
  if(d.set!==undefined){const v=d.set==='none'?null:+d.set
   if(S.material){S.presets[S.material][S.heat==='Bed'?1:0]=v;S.pad=''
-   if(S.adding&&S.heat==='Hotend')S.heat='Bed';else{S.adding=false;S.scr='settings'}}else{S.tgt[S.heat]=v;S.scr='heat'}}
+   if(S.adding&&S.heat==='Hotend')S.heat='Bed';else{S.adding=false;S.scr='settings'}}else{S.tgt[S.heat]=v;S.scr=S.past.at(-1)||'heat'}}
  if(d.preset){const [hotend,bed]=S.presets[d.preset];S.tgt={Hotend:hotend??S.tgt.Hotend,Bed:bed??S.tgt.Bed};S.menu=false}
  if(d.cool)S.tgt={Hotend:0,Bed:0}
  if(d.homed!==undefined)S.homed=!!d.homed
@@ -615,6 +615,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')
  if(d.cal==='accept'){S.cal=null;S.unsaved=true}
  if(d.cal==='save'){S.unsaved=false;S.tgt={Hotend:0,Bed:0}}
  if(b.classList.contains('tog'))return b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true')
+ if(tabs().some(t=>t[0]===S.scr))S.past=[]
+ else if(S.past.includes(S.scr))S.past.length=S.past.indexOf(S.scr)
+ else if(S.scr!==was)S.past.push(was)
  draw()})
 const h=location.hash.slice(1);go(+h||0)
 </script>

@@ -134,8 +134,10 @@ void TouchLandscapeProfile::show(const ScreenView& view) {
                      view.availability == Availability::KlipperShutdown || view.availability == Availability::KlipperError)) {
         lv_obj_delete(startup_);
     }
-    if (view.page != page_ && view.page != parent(page_)) painter_->forget_scrolling();
-    page_ = view.page;
+    if (view.page != Page::Clock) {
+        if (view.page != page_ && view.page != parent(page_)) painter_->forget_scrolling();
+        page_ = view.page;
+    }
     painter_->begin(screen_);
     std::set<std::string> shown;
     const PictureSources pictures{

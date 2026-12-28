@@ -134,7 +134,11 @@ connection the page falls back to the ordinary one, whose header says so.
 
 Home without a print offers the three newest files, from `server.files.list`,
 which covers every folder and is read again when Moonraker says the files have
-changed. A file opened from there leads back to Home, not to Files.
+changed.
+
+Back leads to the page the user came from, wherever that was, and a page of the
+side bar starts over. The keypad for a temperature opens over the page it was
+asked for on, and both Back and Set return there.
 
 When a print has finished, failed or been cancelled, its result takes the place
 of those files until it is closed or another print starts. The id of the job
@@ -146,10 +150,13 @@ without a touch anywhere on the screen, and only when nothing goes on: no print
 or pause, no paper test, bed screws or measurement, no update, and a connection
 that is current. A print started by any client, a shutdown or a lost connection
 closes it at once. A touch closes it and does nothing else, except on the
-emergency stop, which asks as always. All of these lead to Home.
+emergency stop, which asks as always. A print leads to Home. Everything else
+leads back to the page the clock covered, with its scrolling and what was being
+typed, but without a question nobody answered.
 
-Camera is in the side bar only when Moonraker lists an enabled camera; Files is
-under More, and behind All files on Home. The camera's snapshot is fetched once
+Mesh is in the side bar only when the printer has a bed mesh. Files and Camera
+are under More, Files also behind All files on Home, and Camera is dimmed until
+Moonraker lists an enabled camera. The camera's snapshot is fetched once
 a second, and only while its page is open, because decoding it takes time from
 the computer that runs Klipper. When a snapshot fails the page says so instead of
 keeping the last one, which would pass for what the camera sees now. A path in

@@ -7,6 +7,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace alabaster_screen::ui {
 
@@ -138,6 +139,8 @@ enum class Action {
     ToggleStartupAnimation,
     /** Argument: a place in `kClockMinutes`. */
     ChooseClockMinutes,
+    /** Keeps what is being typed, but not an open question. */
+    OpenClock,
     CloseClock,
     ToggleInvertZ,
     /** Opens the keypad. Argument: 2 x the place of the preset, plus its `HeaterId`. */
@@ -214,8 +217,8 @@ enum class Page {
     Heat,
     Move,
     Filament,
-    /** In the side bar only when the printer has a camera. */
-    Camera,
+    /** In the side bar only when the printer has a bed mesh. */
+    BedMesh,
     More,
     // Below one of the above.
     /** The temperature graph over the whole screen. */
@@ -227,7 +230,7 @@ enum class Page {
     Folders,
     Outputs,
     Macros,
-    BedMesh,
+    Camera,
     MeshProfiles,
     /** The mesh over the whole screen. */
     MeshFullscreen,
@@ -255,7 +258,7 @@ enum class Page {
 /** These work without Klipper: it may be down for want of power, and the screen may need a network to reach it. */
 bool works_without_klipper(Page page);
 
-/** Where Back leads, but see `Choices::file_from_home`. A page of the side bar is its own parent. */
+/** The page it belongs under. A page of the side bar is its own parent. */
 Page parent(Page page);
 
 enum class HomeAxes { All, XY, Z };
@@ -311,7 +314,7 @@ struct Choices {
     int file_rows = kFileRows;
     /** The path of the file whose details are open. */
     std::string file;
-    /** They were opened from Home, so Back leads there. */
+    /** They were opened from Home, not from Files. */
     bool file_from_home = false;
     /** The macro a dialog asks about. */
     std::string macro;
@@ -341,6 +344,8 @@ struct Choices {
 /** What the user is looking at, as opposed to what the printer is doing. */
 struct Navigation {
     Page page = Page::Home;
+    /** The pages Back leads to, the nearest one last. Starts over at a page of the side bar. */
+    std::vector<Page> history;
     Overlay overlay = Overlay::None;
     std::optional<Keypad> keypad;
     /** The name being typed for a new preset. */
@@ -348,6 +353,15 @@ struct Navigation {
     std::optional<Typing> typing;
     Choices choices;
 };
+
+/** Shows a page that Back leaves for the one shown now. */
+void open_page(Navigation& navigation, Page page);
+
+/** Shows the page the user came from, or the parent when there is none. */
+void go_back(Navigation& navigation);
+
+/** The page that is open, also while the clock covers it. */
+Page page_under_clock(const Navigation& navigation);
 
 /**
  * Moves around the screen in answer to an action. Returns true when that was

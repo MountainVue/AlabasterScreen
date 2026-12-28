@@ -259,16 +259,39 @@ TEST_CASE("moving follows the homed axes, and homing waits until no print is loa
     CHECK(tap_all().empty());
 }
 
-TEST_CASE("Back leads up one page") {
+TEST_CASE("Back leads to the page before, and the side bar starts over") {
     Navigation navigation;
-    navigate(navigation, Action::ShowPage, static_cast<int>(Page::MeshProfiles));
-    for (Page page : {Page::BedMesh, Page::More, Page::More}) {
+    const auto show = [&](Page page) { navigate(navigation, Action::ShowPage, static_cast<int>(page)); };
+    const auto back = [&] {
         navigate(navigation, Action::Back, 0);
-        CHECK(navigation.page == page);
-    }
+        return navigation.page;
+    };
+    show(Page::Files);
+    show(Page::Folders);
+    CHECK(back() == Page::Files);
+    CHECK(back() == Page::Home);
+
+    show(Page::Filament);
+    show(Page::Power);
+    CHECK(back() == Page::Filament);
+
+    show(Page::More);
+    show(Page::Files);
+    CHECK(back() == Page::More);
+    CHECK(back() == Page::More);
 }
 
-TEST_CASE("the side bar has Camera only with a camera, and Files is under More") {
+TEST_CASE("setting a temperature leads back to the page it was opened from") {
+    Navigation navigation;
+    navigate(navigation, Action::ShowPage, static_cast<int>(Page::Filament));
+    navigate(navigation, Action::EditTarget, static_cast<int>(HeaterId::Extruder));
+    SUBCASE("Back") { CHECK(navigate(navigation, Action::Back, 0)); }
+    SUBCASE("Set") { CHECK_FALSE(navigate(navigation, Action::SetExtruderTarget, 200)); }
+    CHECK_FALSE(navigation.keypad.has_value());
+    CHECK(navigation.page == Page::Filament);
+}
+
+TEST_CASE("the side bar has Mesh only with a bed mesh, and Files and Camera are under More") {
     constexpr int kRailMiddle = 40;
     Screen screen;
     const auto rail = [&] {
@@ -288,8 +311,8 @@ TEST_CASE("the side bar has Camera only with a camera, and Files is under More")
         return numbers;
     };
     CHECK(rail() == pages({Page::Home, Page::Heat, Page::Move, Page::Filament, Page::More}));
-    screen.view.camera.emplace();
-    CHECK(rail() == pages({Page::Home, Page::Heat, Page::Move, Page::Filament, Page::Camera, Page::More}));
+    screen.state.mesh.emplace();
+    CHECK(rail() == pages({Page::Home, Page::Heat, Page::Move, Page::Filament, Page::BedMesh, Page::More}));
 
     screen.view.page = Page::More;
     screen.taps.clear();
@@ -297,6 +320,14 @@ TEST_CASE("the side bar has Camera only with a camera, and Files is under More")
     screen.tap(170, 110);
     CHECK(screen.taps == Taps{{Action::ShowPage, static_cast<int>(Page::Files)}});
     CHECK(parent(Page::Files) == Page::More);
+
+    screen.taps.clear();
+    screen.tap(710, 110);
+    CHECK(screen.taps.empty());
+    screen.view.camera.emplace();
+    screen.show();
+    screen.tap(710, 110);
+    CHECK(screen.taps == Taps{{Action::ShowPage, static_cast<int>(Page::Camera)}});
 }
 
 TEST_CASE("a camera's picture is turned upright and fitted, and bad data gives none") {
@@ -489,7 +520,7 @@ TEST_CASE("asking first is navigation, confirming is a command") {
     CHECK(navigation.keypad->digits == "105");
     CHECK_FALSE(navigate(navigation, Action::SetBedTarget, 105));
     CHECK_FALSE(navigation.keypad.has_value());
-    CHECK(navigation.page == Page::Heat);
+    CHECK(navigation.page == Page::Home);
 }
 
 TEST_CASE("a thumbnail knows where its model is and survives bad data") {

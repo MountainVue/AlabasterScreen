@@ -202,6 +202,7 @@ enum class Text : std::uint16_t {
     Profiles,
     MeshView,
     WithoutMesh,
+    Mesh,
     Camera,
     LoadingCamera,
     CameraUnavailable,

@@ -56,7 +56,7 @@ void Screen::more() {
         {Text::Files, icon_folder_24, Page::Files},
         {Text::Outputs, icon_fan_24, Page::Outputs},
         {Text::Macros, icon_function_24, Page::Macros},
-        {Text::BedMesh, icon_mesh_24, s_.mesh ? std::optional(Page::BedMesh) : std::nullopt},
+        {Text::Camera, icon_camera_24, view_.camera ? std::optional(Page::Camera) : std::nullopt},
         {Text::ZOffset, icon_probe_24,
          s_.z_calibration.command.empty() ? std::nullopt : std::optional(Page::ZOffset)},
         {Text::BedScrews, icon_adjust_24,
@@ -100,7 +100,8 @@ void Screen::notice_count(const Rect& tile) {
 }
 
 void Screen::mesh() {
-    const Rect area = subpage(t_(Text::BedMesh));
+    p_.text(body_.x + 4, body_.y + 22, t_(Text::BedMesh), kTitle);
+    const Rect area = below_title();
     if (!s_.mesh) {
         card(area);
         return message(area, t_(Text::NoMesh));

@@ -140,7 +140,7 @@ Rect Screen::subpage(const std::string& title) {
     const Rect r{body_.x, body_.y, natural_width(back), 44};
     button(r, back);
     p_.text(r.right() + 16, body_.y + 22, title, kTitle);
-    return {body_.x, body_.y + 54, body_.w, body_.h - 54};
+    return below_title();
 }
 
 void Screen::rows(const Rect& area, const std::string& key, std::size_t count, int row_height,
@@ -245,7 +245,7 @@ void Screen::rail() {
         {Page::Home, Text::Home, icon_overview_24},     {Page::Heat, Text::Heat, icon_temperature_24},
         {Page::Move, Text::Move, icon_move_24},         {Page::Filament, Text::Filament, icon_spool_24},
     };
-    if (view_.camera) entries.push_back({Page::Camera, Text::Camera, icon_camera_24});
+    if (s_.mesh) entries.push_back({Page::BedMesh, Text::Mesh, icon_mesh_24});
     entries.push_back({Page::More, Text::More, icon_more_24});
     p_.box({0, 0, kRail, height_}, {kSurfaceRaised});
     p_.box({kRail - 1, 0, 1, height_}, {kWhite, kSubtleBorder});

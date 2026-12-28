@@ -5,8 +5,8 @@ controls you reach for. The companion to
 [Alabaster](https://github.com/MountainVue/Alabaster), in its style, its
 language and its translations.
 
-> Early development. Every page works: Home, Heat, Move, Filament, Camera and
-> Tune, and under More: files, outputs, macros, bed mesh, Z offset, bed screws,
+> Early development. Every page works: Home, Heat, Move, Filament, Mesh and
+> Tune, and under More: files, outputs, macros, camera, Z offset, bed screws,
 > input shaper, console, power, network, updates, system, limits, notices,
 > history and settings. A tile is dimmed when the printer does not have what it
 > needs.
@@ -54,7 +54,7 @@ takes a few minutes. It shows how far it has come meanwhile.
 
 ## Camera
 
-Camera is in the side bar when Moonraker has a camera configured and enabled. It
+More > Camera works when Moonraker has a camera configured and enabled. It
 shows the first one, with a new picture every second, from the camera's snapshot
 URL. The URL must be `http`, or a path on the printer such as
 `/webcam/?action=snapshot`, and give a JPEG.
@@ -96,8 +96,8 @@ To skip the logo on launch, turn off **More > Settings > General > Startup anima
 The change applies on the next launch.
 
 When no print is running and nobody has touched the screen for 10 minutes, it
-turns into a large clock with the temperatures. Touch it, or start a print from
-anywhere, to return to Home. Choose the time, or turn it off, with **Clock after**
+turns into a large clock with the temperatures. Touch it to return to
+where you were. A print started from anywhere opens Home. Choose the time, or turn it off, with **Clock after**
 in the same place.
 
 More > Settings has the language, turning the picture 180°, inverting the Z

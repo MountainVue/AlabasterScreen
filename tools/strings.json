@@ -556,6 +556,10 @@
       "en": "Without bed mesh",
       "nb": "Uten bednett"
     },
+    "mesh": {
+      "en": "Mesh",
+      "nb": "Bednett"
+    },
     "camera": {
       "en": "Camera",
       "nb": "Kamera"

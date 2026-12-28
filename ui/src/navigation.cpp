@@ -10,16 +10,11 @@ constexpr std::size_t kMaxNameBytes = 16;
 constexpr std::size_t kMaxGcode = 200;
 
 void go(Navigation& navigation, Page page) {
-    navigation.page = page;
+    open_page(navigation, page);
     navigation.overlay = Overlay::None;
     navigation.keypad.reset();
     navigation.preset_name.reset();
     navigation.typing.reset();
-}
-
-Page above(const Navigation& navigation) {
-    const bool from_home = navigation.page == Page::FileDetails && navigation.choices.file_from_home;
-    return from_home ? Page::Home : parent(navigation.page);
 }
 
 /** The keyboard has letters of two bytes. */
@@ -54,7 +49,7 @@ Page parent(Page page) {
     case Page::Limits:
     case Page::Notices:
     case Page::History:
-    case Page::BedMesh: return Page::More;
+    case Page::Camera: return Page::More;
     case Page::BedScrewsPaper: return Page::BedScrews;
     case Page::ShaperAxis: return Page::InputShaper;
     case Page::NoticeDetails: return Page::Notices;
@@ -63,6 +58,30 @@ Page parent(Page page) {
     case Page::MeshFullscreen: return Page::BedMesh;
     default: return page;
     }
+}
+
+void open_page(Navigation& navigation, Page page) {
+    const bool in_side_bar = parent(page) == page && page != Page::Clock;
+    if (in_side_bar) {
+        navigation.history.clear();
+    } else if (page != navigation.page) {
+        navigation.history.push_back(navigation.page);
+    }
+    navigation.page = page;
+}
+
+void go_back(Navigation& navigation) {
+    if (navigation.history.empty()) {
+        navigation.page = parent(navigation.page);
+        return;
+    }
+    navigation.page = navigation.history.back();
+    navigation.history.pop_back();
+}
+
+Page page_under_clock(const Navigation& navigation) {
+    if (navigation.page != Page::Clock) return navigation.page;
+    return navigation.history.empty() ? Page::Home : navigation.history.back();
 }
 
 bool navigate(Navigation& navigation, Action action, int argument) {
@@ -74,8 +93,14 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::PrintAgain: navigation.overlay = Overlay::ConfirmStart; return true;
     case Action::RepeatPastPrint: navigation.overlay = Overlay::ConfirmRepeatPastPrint; return true;
     case Action::RemovePastPrint: navigation.overlay = Overlay::ConfirmRemovePastPrint; return true;
-    case Action::ConfirmRemovePastPrint: go(navigation, Page::History); return false;
-    case Action::DismissNotice: go(navigation, Page::Notices); return false;
+    case Action::ConfirmRemovePastPrint:
+    case Action::ConfirmDeleteFile:
+        navigation.overlay = Overlay::None;
+        go_back(navigation);
+        return false;
+    case Action::DismissNotice:
+    case Action::ChooseSpool:
+    case Action::LoadMesh: go_back(navigation); return false;
     case Action::OpenShaperAxis:
         navigation.choices.shaper_axis = static_cast<std::size_t>(argument);
         go(navigation, Page::ShaperAxis);
@@ -86,10 +111,14 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         navigation.overlay = Overlay::ConfirmMeasureShaper;
         return true;
     case Action::EmergencyStop:
-        if (navigation.page == Page::Clock) go(navigation, Page::Home);
+        if (navigation.page == Page::Clock) go_back(navigation);
         navigation.overlay = Overlay::ConfirmEmergencyStop;
         return true;
-    case Action::CloseClock: go(navigation, Page::Home); return true;
+    case Action::OpenClock:
+        navigation.overlay = Overlay::None;
+        open_page(navigation, Page::Clock);
+        return true;
+    case Action::CloseClock: go_back(navigation); return true;
     case Action::Back:
         if (navigation.overlay != Overlay::None) {
             navigation.overlay = Overlay::None;
@@ -100,11 +129,10 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         } else if (navigation.typing) {
             navigation.typing.reset();
         } else {
-            navigation.page = above(navigation);
+            go_back(navigation);
         }
         return true;
     case Action::EditTarget:
-        go(navigation, Page::Heat);
         navigation.keypad = Keypad{static_cast<HeaterId>(argument), {}, {}};
         return true;
     case Action::OpenLanguages: navigation.overlay = Overlay::Languages; return true;
@@ -159,7 +187,6 @@ bool navigate(Navigation& navigation, Action action, int argument) {
         return true;
     case Action::ShowMoreFiles: navigation.choices.file_rows += kFileRows; return true;
     case Action::DeleteFile: navigation.overlay = Overlay::ConfirmDeleteFile; return true;
-    case Action::ConfirmDeleteFile: go(navigation, above(navigation)); return false;
     case Action::AskRestart:
         navigation.choices.restart = static_cast<Restart>(argument);
         navigation.overlay = Overlay::ConfirmRestart;
@@ -191,8 +218,6 @@ bool navigate(Navigation& navigation, Action action, int argument) {
     case Action::ConfirmRestart:
     case Action::ConfirmUpdate:
     case Action::ConfirmRunMacro: navigation.overlay = Overlay::None; return false;
-    case Action::ChooseSpool: go(navigation, Page::Filament); return false;
-    case Action::LoadMesh: go(navigation, Page::BedMesh); return false;
     default: return false;
     }
 }
