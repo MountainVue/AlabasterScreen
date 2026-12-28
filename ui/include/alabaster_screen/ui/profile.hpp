@@ -67,6 +67,7 @@ struct ScreenView {
     bool mesh_3d = false;
     const Folder* folder = nullptr;
     const std::vector<Spool>* spools = nullptr;
+    const Updates* updates = nullptr;
     /** Pictures for the rows of the file list, by `row_picture_key`. */
     const std::map<std::string, Thumbnail>* row_pictures = nullptr;
     /** Reads a time since the epoch as "Today 11:20", "Yesterday" or a date. */

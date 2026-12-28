@@ -1,0 +1,210 @@
+{
+  "availability": "ready",
+  "printer_name": "FrankenForge",
+  "clock": "14:50",
+  "status": {
+    "print_stats": {
+      "state": "standby",
+      "filename": "",
+      "print_duration": 0,
+      "filament_used": 0,
+      "info": {}
+    },
+    "virtual_sdcard": {
+      "progress": 0
+    },
+    "extruder": {
+      "temperature": 28,
+      "target": 0
+    },
+    "heater_bed": {
+      "temperature": 26,
+      "target": 0
+    },
+    "fan": {
+      "speed": 0
+    },
+    "temperature_sensor raspberry_pi": {
+      "temperature": 42.1
+    },
+    "temperature_sensor chamber": {
+      "temperature": 25
+    },
+    "webhooks": {
+      "state": "ready",
+      "state_message": "Printer is ready"
+    },
+    "toolhead": {
+      "homed_axes": "xyz",
+      "axis_minimum": [
+        0,
+        0,
+        -2,
+        0
+      ],
+      "axis_maximum": [
+        350,
+        350,
+        330,
+        0
+      ]
+    },
+    "gcode_move": {
+      "speed_factor": 1,
+      "extrude_factor": 1,
+      "homing_origin": [
+        0,
+        0,
+        -0.035,
+        0
+      ],
+      "position": [
+        175,
+        175,
+        10,
+        0
+      ],
+      "gcode_position": [
+        175,
+        175,
+        10,
+        0
+      ]
+    },
+    "bed_mesh": {
+      "profile_name": "default",
+      "probed_matrix": [
+        [
+          0.11,
+          0.07,
+          0.04,
+          0.02,
+          0.01
+        ],
+        [
+          0.08,
+          0.05,
+          0.02,
+          0.01,
+          0.0
+        ],
+        [
+          0.06,
+          0.03,
+          0.0,
+          0.0,
+          -0.02
+        ],
+        [
+          0.05,
+          0.03,
+          0.01,
+          -0.01,
+          -0.02
+        ],
+        [
+          0.04,
+          0.02,
+          0.0,
+          -0.02,
+          -0.03
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "extruder": {
+      "max_temp": 300,
+      "min_extrude_temp": 170
+    },
+    "heater_bed": {
+      "max_temp": 120
+    },
+    "probe": {}
+  },
+  "thumbnail": "cube.png",
+  "last_job": {
+    "filename": "Voron_Design_Cube_v7.gcode",
+    "status": "completed",
+    "print_duration": 11340,
+    "filament_used": 16800,
+    "end_time": 1798378440,
+    "metadata": {
+      "estimated_time": 11640,
+      "filament_total": 16800,
+      "filament_weight_total": 42,
+      "filament_type": "ABS",
+      "layer_count": 212
+    }
+  },
+  "last_job_time": "14:34",
+  "last_job_today": true,
+  "page": "updates",
+  "overlay": "confirm_update",
+  "update": "moonraker",
+  "updates": {
+    "version_info": {
+      "system": {
+        "configured_type": "system",
+        "package_count": 12
+      },
+      "moonraker": {
+        "configured_type": "git_repo",
+        "version": "v0.9.3-120",
+        "remote_version": "v0.9.3-120",
+        "commits_behind_count": 4,
+        "owner": "Other",
+        "is_valid": true,
+        "is_dirty": false,
+        "corrupt": false
+      },
+      "klipper": {
+        "configured_type": "git_repo",
+        "version": "v0.13.0-410",
+        "remote_version": "v0.13.0-410",
+        "commits_behind_count": 0,
+        "owner": "Other",
+        "is_valid": true,
+        "is_dirty": false,
+        "corrupt": false
+      },
+      "AlabasterScreen": {
+        "configured_type": "git_repo",
+        "version": "v0.1.0-14",
+        "remote_version": "v0.1.0-21",
+        "commits_behind_count": 7,
+        "owner": "MountainVue",
+        "is_valid": true,
+        "is_dirty": false,
+        "corrupt": false
+      },
+      "alabaster": {
+        "configured_type": "web",
+        "version": "v0.13.0",
+        "remote_version": "v0.13.0",
+        "owner": "MountainVue",
+        "is_valid": true
+      },
+      "mainsail": {
+        "configured_type": "web",
+        "version": "v2.14.0",
+        "remote_version": "v2.15.0",
+        "owner": "mainsail-crew",
+        "is_valid": true
+      },
+      "KlipperScreen": {
+        "configured_type": "git_repo",
+        "version": "v0.4.6-20",
+        "remote_version": "v0.4.6-20",
+        "commits_behind_count": 0,
+        "owner": "KlipperScreen",
+        "is_valid": true,
+        "is_dirty": true,
+        "corrupt": false
+      }
+    },
+    "checked": {
+      "alabaster": true
+    }
+  }
+}

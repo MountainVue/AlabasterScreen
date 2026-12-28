@@ -75,7 +75,7 @@ AlabasterScreen looks like Alabaster.
 
 | Profile | Display | Status |
 | --- | --- | --- |
-| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 10 tiles under More have no design yet |
+| `touch-landscape` | landscape touchscreen, 800×480 and up | [mockup](design/touch-landscape.html) shows every page as built; 9 tiles under More have no design yet |
 
 **Resolution is a range, not a list.** A profile covers a class of displays
 and sizes its layout at run time, so a panel nobody has tested yet works if it
@@ -141,6 +141,15 @@ Moonraker, whose API key is never sent to a camera.
 A tap on the graph on Heat opens it over the whole screen, with the readings of
 its lines above it. Like the mesh, it keeps the emergency stop and falls back to
 its ordinary page without a connection.
+
+Updates asks Moonraker to check one source at a time. Moonraker answers a full
+check only when its slowest source is done, and starts no other check meanwhile.
+On its own, each of MountainVue's sources, known by the owner of its repository,
+is checked when the page opens, at most every five minutes, and goes ahead of
+the others that wait. The others are checked on request, the system packages
+last. A check already under way cannot be interrupted. An update may restart
+Klipper, so it is refused during a print, a pause or the paper test, and nothing
+that moves the printer starts until it is done, whichever client started it.
 
 On a larger screen, text and controls keep their size, and the cards and the
 picture of the print grow.
@@ -230,5 +239,5 @@ converted by `tools/gen_touch_icons.mjs`.
 1. Core, simulator, and the touch profile's frame, Home and Heat. **Done.**
 2. The Linux target and its installation. **Done.**
 3. The remaining pages: Move, Filament, Files, Camera, Tune, Outputs, Macros, Bed
-   mesh, Z offset and Settings. **Done; to be validated on a real printer.**
+   mesh, Z offset, Updates and Settings. **Done; to be validated on a real printer.**
 4. The other tiles under More, which have no design yet.

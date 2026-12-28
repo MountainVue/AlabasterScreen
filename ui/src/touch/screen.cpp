@@ -54,6 +54,7 @@ void Screen::page() {
     case Page::MeshProfiles: return mesh_profiles();
     case Page::Settings: return settings();
     case Page::ZOffset: return z_offset();
+    case Page::Updates: return updates();
     }
 }
 

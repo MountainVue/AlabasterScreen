@@ -111,6 +111,9 @@ private:
     ui::CameraView camera_;
     std::time_t camera_asked_ = 0;
     std::future<std::shared_ptr<const ui::Thumbnail>> camera_download_;
+
+    /** When opening Updates last checked MountainVue's sources by itself. */
+    std::optional<std::time_t> updates_checked_;
 };
 
 } // namespace alabaster_screen::app

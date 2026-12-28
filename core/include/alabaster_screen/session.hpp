@@ -5,6 +5,7 @@
 #include "alabaster_screen/rpc_client.hpp"
 #include "alabaster_screen/temperature_history.hpp"
 #include "alabaster_screen/transport.hpp"
+#include "alabaster_screen/updates.hpp"
 #include "alabaster_screen/webcam.hpp"
 
 #include <functional>
@@ -52,6 +53,8 @@ public:
     const std::vector<Spool>& spools() const { return spools_; }
     /** The camera to show; none when Moonraker has none configured. */
     const std::optional<Webcam>& camera() const { return camera_; }
+    /** What Moonraker can update, once `fetch_updates` has been answered. */
+    const Updates& updates() const { return updates_; }
     const std::string& hostname() const { return hostname_; }
 
     /** Called after every change to `state()` or `availability()`. */
@@ -120,6 +123,18 @@ public:
     /** No id: no spool is loaded. */
     void set_spool(std::optional<int> id, CommandResult done);
 
+    /** Reads what Moonraker already knows, which is quick. Then checks MountainVue's sources for news if asked to. */
+    void fetch_updates(bool check_mountainvue);
+    /**
+     * Looks for new versions of MountainVue's sources, or of all the others.
+     * Moonraker checks one source at a time and answers a full check only at
+     * its end, so each source is asked for on its own, and MountainVue's go
+     * ahead of the others that wait.
+     */
+    void check_updates(bool mountainvue);
+    /** Answered when it is installed. Drops the checks that wait. */
+    void install_update(const std::string& id, CommandResult done);
+
 private:
     void on_open();
     void on_close();
@@ -136,6 +151,8 @@ private:
     void fetch_last_job();
     void fetch_metadata_if_needed();
     void apply(JsonObjectConst status);
+    void apply_updates(JsonVariantConst status);
+    void check_next_source();
     void set_availability(Availability availability);
     void klippy_state_changed();
     /** Runs Klipper's own commands, never a macro that has replaced one. */
@@ -157,6 +174,9 @@ private:
     bool browsing_ = false;
     std::vector<Spool> spools_;
     std::optional<Webcam> camera_;
+    Updates updates_;
+    /** Moonraker has not answered this screen's own update yet. */
+    bool update_in_flight_ = false;
     bool reached_ = false;
     std::uint32_t connection_ = 0;
     std::function<void()> on_change_;

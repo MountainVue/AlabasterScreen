@@ -64,7 +64,7 @@ void Screen::more() {
         {Text::Console, icon_console_24, std::nullopt},
         {Text::Power, icon_power_24, std::nullopt},
         {Text::Network, icon_lan_24, std::nullopt},
-        {Text::Updates, icon_system_update_24, std::nullopt},
+        {Text::Updates, icon_system_update_24, Page::Updates},
         {Text::System, icon_machine_24, std::nullopt},
         {Text::Limits, icon_speed_24, std::nullopt},
         {Text::Notices, icon_bell_24, std::nullopt},

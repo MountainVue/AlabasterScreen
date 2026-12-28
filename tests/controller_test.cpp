@@ -575,3 +575,64 @@ TEST_CASE("Back keeps a preset's temperature, and no temperature leaves the heat
     app.controller.on_action(Action::Preset, 0);
     CHECK(app.script() == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210");
 }
+
+TEST_CASE("opening Updates checks MountainVue's sources, and an update asks first") {
+    constexpr const char* kSources = R"({"version_info":{
+        "moonraker":{"owner":"Arksine","version":"v1","remote_version":"v2"},
+        "alabaster":{"owner":"MountainVue","version":"v1","remote_version":"v2"}}})";
+    App app;
+    app.equipped("standby");
+    const auto open_page = [&](ui::Page page) { app.controller.on_action(Action::ShowPage, static_cast<int>(page)); };
+    open_page(ui::Page::Updates);
+    app.transport.respond("machine.update.status", kSources);
+    CHECK(app.transport.last("machine.update.refresh")["params"]["name"] == "alabaster");
+    app.transport.respond("machine.update.refresh", kSources);
+
+    app.transport.sent.clear();
+    open_page(ui::Page::More);
+    open_page(ui::Page::Updates);
+    app.transport.respond("machine.update.status", kSources);
+    CHECK_FALSE(app.sent("machine.update.refresh"));
+
+    app.controller.on_action(Action::AskUpdate, 1);
+    app.controller.tick(app.now);
+    CHECK(app.profile.view.overlay == ui::Overlay::ConfirmUpdate);
+    CHECK_FALSE(app.sent("machine.update.upgrade"));
+    app.controller.on_action(Action::ConfirmUpdate, 0);
+    CHECK(app.transport.last("machine.update.upgrade")["params"]["name"] == "alabaster");
+}
+
+TEST_CASE("an update never meets a print, a paper test or a move") {
+    constexpr const char* kSources =
+        R"({"version_info":{"klipper":{"owner":"Klipper3d","version":"v1","remote_version":"v2"}}})";
+    const auto ask = [&](App& app) {
+        app.controller.on_action(Action::ShowPage, static_cast<int>(ui::Page::Updates));
+        app.transport.respond("machine.update.status", kSources);
+        app.controller.on_action(Action::AskUpdate, 0);
+        app.controller.on_action(Action::ConfirmUpdate, 0);
+        return app.sent("machine.update.upgrade");
+    };
+    for (const char* job : {"printing", "paused"}) {
+        App app;
+        app.equipped(job);
+        CHECK_FALSE(ask(app));
+    }
+    App testing;
+    testing.equipped("standby");
+    status(testing, R"({"manual_probe":{"is_active":true,"z_position":0.2}})");
+    CHECK_FALSE(ask(testing));
+    App homing;
+    homing.equipped("standby");
+    homing.controller.on_action(Action::HomeAxes, 0);
+    CHECK_FALSE(ask(homing));
+
+    App app;
+    app.equipped("standby");
+    REQUIRE(ask(app));
+    app.transport.sent.clear();
+    for (Action action : {Action::Jog, Action::HomeAxes, Action::Extrude, Action::LoadFilament, Action::ConfirmRunMacro,
+                          Action::CalibrateMesh, Action::StartZCalibration, Action::ConfirmStart, Action::PrintFile}) {
+        app.controller.on_action(action, 0);
+    }
+    CHECK(app.transport.sent.empty());
+}

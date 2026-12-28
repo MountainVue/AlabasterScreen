@@ -61,11 +61,15 @@ void Session::on_open() {
                   reached_ = true;
                   query_server();
                   fetch_webcams();
+                  if (updates_.loaded) fetch_updates(false);
               });
 }
 
 void Session::on_close() {
     rpc_.fail_pending("connection closed");
+    updates_.queue.clear();
+    updates_.installing = false;
+    updates_.installing_id.clear();
     set_availability(reached_ ? Availability::MoonrakerReconnecting : Availability::MoonrakerConnecting);
 }
 
@@ -217,6 +221,17 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
         fetch_spoolman();
     } else if (method == "notify_webcams_changed") {
         camera_ = parse_webcam(params[0]["webcams"]);
+        changed();
+    } else if (method == "notify_update_refreshed") {
+        apply_updates(params[0]);
+    } else if (method == "notify_update_response") {
+        const bool complete = params[0]["complete"] | false;
+        updates_.output = params[0]["message"] | "";
+        if (!update_in_flight_) {
+            updates_.installing = !complete;
+            updates_.installing_id = complete ? "" : params[0]["application"] | "";
+            if (complete) fetch_updates(false);
+        }
         changed();
     } else if (method == "notify_klippy_disconnected") {
         set_availability(Availability::KlipperStarting);
@@ -536,6 +551,101 @@ void Session::set_spool(std::optional<int> id, CommandResult done) {
     params.to<JsonObject>();
     if (id) params["spool_id"] = *id;
     command("server.spoolman.post_spool_id", params, std::move(done));
+}
+
+void Session::apply_updates(JsonVariantConst status) {
+    if (!status["version_info"].is<JsonObjectConst>()) return;
+    updates_.sources = parse_update_sources(status["version_info"]);
+    updates_.loaded = true;
+    // An update of its own may still wait for its turn, when Moonraker is not busy yet.
+    if (!update_in_flight_) {
+        updates_.installing = status["busy"] | false;
+        if (!updates_.installing) updates_.installing_id.clear();
+    }
+    changed();
+}
+
+void Session::fetch_updates(bool check_mountainvue) {
+    rpc_.call("machine.update.status", [this, check_mountainvue](JsonVariantConst result, const RpcError* error) {
+        if (error != nullptr) {
+            // A Moonraker without the update manager does not know the method.
+            updates_.loaded |= error->code != RpcClient::kConnectionLostCode && error->code != RpcClient::kNotSentCode;
+            return changed();
+        }
+        apply_updates(result);
+        if (check_mountainvue) check_updates(true);
+    });
+}
+
+void Session::check_updates(bool mountainvue) {
+    if (!can_check_updates(state_) || updates_.installing) return;
+    std::vector<std::string> wanted;
+    std::vector<std::string> last;
+    for (const UpdateSource& source : updates_.sources) {
+        if (source.mountainvue != mountainvue || source.id == updates_.checking || updates_.is_waiting(source.id)) continue;
+        // The packages take the longest.
+        (source.system ? last : wanted).push_back(source.id);
+    }
+    wanted.insert(wanted.end(), last.begin(), last.end());
+    updates_.queue.insert(mountainvue ? updates_.queue.begin() : updates_.queue.end(), wanted.begin(), wanted.end());
+    changed();
+    check_next_source();
+}
+
+void Session::check_next_source() {
+    if (!updates_.checking.empty() || updates_.queue.empty()) return;
+    const std::string id = updates_.queue.front();
+    updates_.queue.erase(updates_.queue.begin());
+    updates_.checking = id;
+    JsonDocument params;
+    params["name"] = id;
+    rpc_.call("machine.update.refresh", params.as<JsonVariantConst>(),
+              [this, id](JsonVariantConst result, const RpcError* error) {
+                  // Printing or updating: every other source would be refused as well.
+                  constexpr int kBusy = 503;
+                  updates_.checking.clear();
+                  updates_.checked[id] = error == nullptr;
+                  if (error == nullptr) {
+                      apply_updates(result);
+                  } else if (error->code == kBusy || error->code == RpcClient::kConnectionLostCode ||
+                             error->code == RpcClient::kNotSentCode) {
+                      updates_.queue.clear();
+                  }
+                  changed();
+                  check_next_source();
+              });
+}
+
+void Session::install_update(const std::string& id, CommandResult done) {
+    if (!can_install_updates(state_) || updates_.installing) {
+        if (done) done(nullptr);
+        return;
+    }
+    updates_.queue.clear();
+    updates_.installing = update_in_flight_ = true;
+    updates_.installing_id = id;
+    updates_.output.clear();
+    const auto finished = [this, id, done = std::move(done)](const RpcError* error) {
+        update_in_flight_ = false;
+        updates_.installing = false;
+        updates_.installing_id.clear();
+        // Moonraker restarts at the end of its own update.
+        const bool restarted = id == "moonraker" && error != nullptr && error->code == RpcClient::kConnectionLostCode;
+        if (!restarted) fetch_updates(false);
+        if (done) done(restarted ? nullptr : error);
+    };
+    JsonDocument params;
+    params["name"] = id;
+    command("machine.update.upgrade", params, [this, id, params, finished](const RpcError* error) {
+        constexpr int kMethodNotFound = -32601;
+        if (error == nullptr || error->code != kMethodNotFound) return finished(error);
+        // An older Moonraker, which is likely to be what needs the update.
+        if (id == "system" || id == "klipper" || id == "moonraker") {
+            command(("machine.update." + id).c_str(), finished);
+        } else {
+            command("machine.update.client", params, finished);
+        }
+    });
 }
 
 } // namespace alabaster_screen

@@ -61,7 +61,10 @@
     "network": "machine.system.network",
     "history": "navigation.history",
     "settings": "navigation.settings",
-    "system": "theme.mode.system"
+    "system": "theme.mode.system",
+    "update": "machine.updates.update",
+    "updating": "machine.updates.updating",
+    "checking": "machine.updates.checking"
   },
   "local": {
     "deviceAddress": {
@@ -559,6 +562,78 @@
     "notices": {
       "en": "Notices",
       "nb": "Varsler"
+    },
+    "checkUpdates": {
+      "en": "Check",
+      "nb": "Se etter nye"
+    },
+    "otherSoftware": {
+      "en": "Other software",
+      "nb": "Annen programvare"
+    },
+    "systemPackages": {
+      "en": "System packages",
+      "nb": "Systempakker"
+    },
+    "packageUpdates": {
+      "en": "New packages: {count}",
+      "nb": "Nye pakker: {count}"
+    },
+    "versionChange": {
+      "en": "{from} to {to}",
+      "nb": "{from} til {to}"
+    },
+    "newChanges": {
+      "en": "new changes: {count}",
+      "nb": "nye endringer: {count}"
+    },
+    "waiting": {
+      "en": "Waiting",
+      "nb": "Venter"
+    },
+    "updateLocalChanges": {
+      "en": "Has local changes, so it cannot be updated",
+      "nb": "Har lokale endringer, så den kan ikke oppdateres"
+    },
+    "updateDamaged": {
+      "en": "The installation is damaged",
+      "nb": "Installasjonen er skadet"
+    },
+    "updateInvalid": {
+      "en": "Moonraker cannot update it",
+      "nb": "Moonraker kan ikke oppdatere den"
+    },
+    "checkFailed": {
+      "en": "Could not check for updates",
+      "nb": "Kunne ikke se etter oppdateringer"
+    },
+    "updatesWait": {
+      "en": "Waits until the print is done",
+      "nb": "Venter til utskriften er ferdig"
+    },
+    "loadingUpdates": {
+      "en": "Getting the list from Moonraker",
+      "nb": "Henter listen fra Moonraker"
+    },
+    "noUpdateSources": {
+      "en": "Moonraker has nothing to update",
+      "nb": "Moonraker har ingenting å oppdatere"
+    },
+    "updateTitle": {
+      "en": "Update {name}?",
+      "nb": "Oppdatere {name}?"
+    },
+    "updateDetail": {
+      "en": "Moonraker installs the new version and restarts what uses it. If Klipper restarts, the heaters turn off.",
+      "nb": "Moonraker installerer den nye versjonen og starter det som bruker den på nytt. Hvis Klipper starter på nytt, slås varmen av."
+    },
+    "updateScreenDetail": {
+      "en": "This screen restarts and compiles the new version, which takes a few minutes.",
+      "nb": "Skjermen starter på nytt og kompilerer den nye versjonen. Det tar noen minutter."
+    },
+    "waitForUpdate": {
+      "en": "Wait until the update is done",
+      "nb": "Vent til oppdateringen er ferdig"
     }
   }
 }

@@ -268,6 +268,14 @@ private:
     // ---- Settings: settings.cpp ----
     void settings();
 
+    // ---- Updates: updates.cpp ----
+    static constexpr int kUpdateRow = 76;
+    void updates();
+    void update_row(const Rect& r, const Updates& updates, std::size_t place);
+    std::string update_name(const std::string& id) const;
+    std::string update_versions(const UpdateSource& source) const;
+    bool can_install() const;
+
     // ---- interruptions: interruptions.cpp ----
     void dialog();
     void notice();

@@ -116,6 +116,12 @@ enum class Action {
     ToggleGraphPower,
     /** Argument: a place in `temperature_objects`. */
     ToggleGraphLine,
+
+    /** Argument: 1 for MountainVue's sources, 0 for the others. */
+    CheckUpdates,
+    /** Argument: a place in `Updates::sources`. */
+    AskUpdate,
+    ConfirmUpdate,
 };
 
 /** Something a tap asks for. */
@@ -125,7 +131,7 @@ struct Command {
     bool operator==(const Command& o) const { return action == o.action && argument == o.argument; }
 };
 
-enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, Languages, Presets };
+enum class Overlay { None, ConfirmCancel, ConfirmStart, ConfirmEmergencyStop, ConfirmDeleteFile, ConfirmRunMacro, ConfirmDeletePreset, ConfirmUpdate, Languages, Presets };
 
 enum class Page {
     Home,
@@ -151,6 +157,7 @@ enum class Page {
     MeshFullscreen,
     ZOffset,
     Settings,
+    Updates,
 };
 
 /** Where Back leads. A page of the side bar is its own parent. */
@@ -197,6 +204,8 @@ struct Choices {
     std::string macro;
     /** The place of the preset a dialog asks about. */
     std::size_t preset = 0;
+    /** The update source a dialog asks about. */
+    std::string update;
 };
 
 /** What the user is looking at, as opposed to what the printer is doing. */

@@ -6,7 +6,7 @@ controls you reach for. The companion to
 language and its translations.
 
 > Early development. Home, Heat, Move, Filament, Camera and Tune work, and under
-> More: files, outputs, macros, bed mesh, Z offset and settings. The other tiles under More are drawn but
+> More: files, outputs, macros, bed mesh, Z offset, updates and settings. The other tiles under More are drawn but
 > not built yet.
 
 ## What you need
@@ -56,6 +56,13 @@ Camera is in the side bar when Moonraker has a camera configured and enabled. It
 shows the first one, with a new picture every second, from the camera's snapshot
 URL. The URL must be `http`, or a path on the printer such as
 `/webcam/?action=snapshot`, and give a JPEG.
+
+## Updates
+
+More > Updates lists what Moonraker keeps up to date. Opening it looks for new
+versions of what comes from MountainVue. The rest is checked when you press
+Check, which can take minutes. Installing asks first, and waits until no print
+is active or paused.
 
 ## Settings
 

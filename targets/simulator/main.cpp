@@ -80,6 +80,7 @@ ui::Page parse_page(const std::string& value) {
         {"spools", ui::Page::Spools},     {"file", ui::Page::FileDetails}, {"folders", ui::Page::Folders},
         {"outputs", ui::Page::Outputs},   {"macros", ui::Page::Macros},   {"mesh", ui::Page::BedMesh},
         {"mesh_profiles", ui::Page::MeshProfiles}, {"mesh_fullscreen", ui::Page::MeshFullscreen}, {"settings", ui::Page::Settings}, {"z_offset", ui::Page::ZOffset},
+        {"updates", ui::Page::Updates},
     };
     for (const auto& [name, page] : pages) {
         if (value == name) return page;
@@ -226,6 +227,20 @@ int main(int argc, char** argv) {
             presets.push_back(std::move(preset));
         }
 
+        Updates updates;
+        if (const auto entry = fixture["updates"].as<JsonObjectConst>()) {
+            updates.loaded = true;
+            updates.sources = parse_update_sources(entry["version_info"]);
+            updates.checking = entry["checking"] | "";
+            for (JsonVariantConst id : entry["queue"].as<JsonArrayConst>()) updates.queue.push_back(id.as<std::string>());
+            for (JsonPairConst check : entry["checked"].as<JsonObjectConst>()) {
+                updates.checked[check.key().c_str()] = check.value().as<bool>();
+            }
+            updates.installing_id = entry["installing"] | "";
+            updates.installing = !updates.installing_id.empty();
+            updates.output = entry["output"] | "";
+        }
+
         ui::ScreenView view;
         view.temperatures = &history;
         view.thumbnail = thumbnail.empty() ? nullptr : &thumbnail;
@@ -243,6 +258,8 @@ int main(int argc, char** argv) {
         view.state = &state;
         view.folder = &folder;
         view.spools = &spools;
+        view.updates = &updates;
+        view.choices.update = fixture["update"] | "";
         view.graph.minutes = fixture["graph"]["minutes"] | view.graph.minutes;
         view.graph.maximum = fixture["graph"]["maximum"] | 0;
         view.graph.power = fixture["graph"]["power"] | false;
@@ -299,6 +316,7 @@ int main(int argc, char** argv) {
                        : overlay == "delete_preset"  ? ui::Overlay::ConfirmDeletePreset
                        : overlay == "presets"        ? ui::Overlay::Presets
                        : overlay == "languages"      ? ui::Overlay::Languages
+                       : overlay == "confirm_update" ? ui::Overlay::ConfirmUpdate
                        : overlay == "confirm_macro"  ? ui::Overlay::ConfirmRunMacro
                                                     : ui::Overlay::None;
         view.notice = fixture["notice"] | "";

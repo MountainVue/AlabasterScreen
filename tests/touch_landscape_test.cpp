@@ -657,3 +657,24 @@ TEST_CASE("Home cools down only what is heating") {
     screen.tap(704, 440);
     CHECK(screen.taps.empty());
 }
+
+TEST_CASE("an update is offered by a tap, but not during a print") {
+    Screen screen;
+    Updates updates;
+    updates.loaded = true;
+    UpdateSource source;
+    source.id = "alabaster";
+    source.mountainvue = true;
+    source.state = UpdateState::Available;
+    updates.sources = {source};
+    screen.view.updates = &updates;
+    screen.view.page = Page::Updates;
+    constexpr lv_point_t kUpdateButton{735, 212};
+    screen.show();
+    screen.tap(kUpdateButton.x, kUpdateButton.y);
+    CHECK(screen.taps.empty());
+    screen.state.job = JobState::Standby;
+    screen.show();
+    screen.tap(kUpdateButton.x, kUpdateButton.y);
+    CHECK(screen.taps == Taps{{Action::AskUpdate, 0}});
+}

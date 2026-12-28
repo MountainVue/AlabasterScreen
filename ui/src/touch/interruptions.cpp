@@ -58,6 +58,15 @@ void Screen::dialog() {
         confirm = {t_(Text::RunMacro), {Action::ConfirmRunMacro}, &icon_play_24, ButtonKind::Primary};
         break;
     }
+    case Overlay::ConfirmUpdate: {
+        const UpdateSource* source = view_.updates ? view_.updates->find(view_.choices.update) : nullptr;
+        if (source == nullptr || !can_install()) return;
+        title = format(t_(Text::UpdateTitle), {{"name", update_name(source->id)}});
+        detail = t_(source->id == ClientIdentity{}.name ? Text::UpdateScreenDetail : Text::UpdateDetail);
+        keep = {t_(Text::Back), {Action::Back}};
+        confirm = {t_(Text::Update), {Action::ConfirmUpdate}, &icon_system_update_24, ButtonKind::Primary};
+        break;
+    }
     case Overlay::ConfirmEmergencyStop:
         title = t_(Text::EmergencyStopTitle);
         detail = t_(has_active_job(s_) ? Text::EmergencyStopPrinting : Text::EmergencyStopDetail);

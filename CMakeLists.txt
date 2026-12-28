@@ -32,6 +32,7 @@ add_library(alabaster_screen_core
   core/src/temperature_history.cpp
   core/src/text.cpp
   core/src/text_tables.cpp
+  core/src/updates.cpp
   core/src/webcam.cpp)
 target_include_directories(alabaster_screen_core PUBLIC core/include)
 target_link_libraries(alabaster_screen_core PUBLIC ArduinoJson)
@@ -67,6 +68,7 @@ add_library(alabaster_screen_ui
   ui/src/touch/mesh.cpp
   ui/src/touch/more.cpp
   ui/src/touch/settings.cpp
+  ui/src/touch/updates.cpp
   ui/src/touch/z_offset.cpp
   ui/src/touch/interruptions.cpp
   ui/src/touch/icons.c
@@ -116,7 +118,8 @@ if(ALABASTER_SCREEN_TESTS)
     tests/text_test.cpp
     tests/profile_test.cpp
     tests/temperature_history_test.cpp
-    tests/touch_landscape_test.cpp)
+    tests/touch_landscape_test.cpp
+    tests/updates_test.cpp)
   target_include_directories(alabaster_screen_tests PRIVATE tests)
   target_compile_definitions(alabaster_screen_tests PRIVATE FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
   target_link_libraries(alabaster_screen_tests PRIVATE alabaster_screen_ui doctest::doctest)

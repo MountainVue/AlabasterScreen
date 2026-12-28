@@ -59,7 +59,7 @@ void Screen::segments(const Rect& r, const std::vector<std::string>& labels, std
 }
 
 bool Screen::moving() const {
-    if (s_.z_calibration.active) return true;
+    if (s_.z_calibration.active || (view_.updates && view_.updates->installing)) return true;
     for (Action action : {Action::HomeAxes, Action::MotorsOff, Action::LoadFilament, Action::UnloadFilament,
                           Action::CalibrateMesh, Action::RunMacro, Action::StartZCalibration, Action::AcceptZ,
                           Action::AbortZ, Action::SaveConfig}) {

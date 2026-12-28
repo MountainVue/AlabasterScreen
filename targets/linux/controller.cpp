@@ -14,6 +14,9 @@ namespace {
 constexpr std::time_t kNoticeSeconds = 8;
 constexpr std::time_t kRefreshSeconds = 3;
 constexpr std::time_t kSettleSeconds = 3;
+/** GitHub limits how often it answers an address. */
+constexpr std::time_t kUpdateCheckSeconds = 300;
+constexpr std::time_t kInstallPollSeconds = 30;
 
 std::string local_time(std::time_t time, const char* pattern) {
     std::tm parts{};
@@ -27,6 +30,28 @@ std::string dial_key(ui::Dial dial) { return "dial " + std::to_string(static_cas
 const char* date_format(const Strings& strings) { return std::string(strings.code()) == "nb" ? "%d.%m.%Y" : "%Y-%m-%d"; }
 
 bool same_day(std::time_t a, std::time_t b) { return local_time(a, "%F") == local_time(b, "%F"); }
+
+/** What must not begin while an update may restart Klipper. */
+bool waits_for_update(ui::Action action) {
+    using ui::Action;
+    switch (action) {
+    case Action::ConfirmStart:
+    case Action::PrintFile:
+    case Action::Jog:
+    case Action::HomeAxes:
+    case Action::MotorsOff:
+    case Action::LoadFilament:
+    case Action::UnloadFilament:
+    case Action::Extrude:
+    case Action::Retract:
+    case Action::ConfirmRunMacro:
+    case Action::CalibrateMesh:
+    case Action::LoadMesh:
+    case Action::StartZCalibration:
+    case Action::SaveConfig: return true;
+    default: return false;
+    }
+}
 
 } // namespace
 
@@ -73,6 +98,12 @@ bool Controller::open(ui::Action action, int argument) {
         if (place < session_.state().macros.size()) {
             navigation_.choices.macro = session_.state().macros[place].name;
             navigation_.overlay = ui::Overlay::ConfirmRunMacro;
+        }
+        return true;
+    case ui::Action::AskUpdate:
+        if (place < session_.updates().sources.size()) {
+            navigation_.choices.update = session_.updates().sources[place].id;
+            navigation_.overlay = ui::Overlay::ConfirmUpdate;
         }
         return true;
     default: return false;
@@ -203,6 +234,12 @@ void Controller::entered(ui::Page from) {
     if (page == ui::Page::Files && ui::parent(from) != ui::Page::Files) session_.browse(session_.folder().path);
     if (page == ui::Page::Filament || page == ui::Page::FileDetails) session_.fetch_spoolman();
     if (page == ui::Page::Spools) session_.fetch_spools();
+    if (page == ui::Page::Updates) {
+        const bool due = can_check_updates(session_.state()) &&
+                         (!updates_checked_ || now_ - *updates_checked_ >= kUpdateCheckSeconds);
+        if (due) updates_checked_ = now_;
+        session_.fetch_updates(due);
+    }
 }
 
 bool Controller::is_pending(ui::Action action) const {
@@ -292,7 +329,17 @@ void Controller::command(ui::Action action, int argument) {
     const bool testing = state.z_calibration.active;
     const bool calibrating = testing || is_pending(Action::StartZCalibration);
     const bool ending = is_pending(Action::AcceptZ) || is_pending(Action::AbortZ);
+    const bool moving = std::any_of(pending_.begin(), pending_.end(), [](const ui::Command& c) {
+        return c.action == Action::Jog || c.action == Action::HomeAxes || c.action == Action::MotorsOff ||
+               c.action == Action::CalibrateMesh || c.action == Action::RunMacro ||
+               c.action == Action::LoadFilament || c.action == Action::UnloadFilament || c.action == Action::AcceptZ ||
+               c.action == Action::AbortZ || c.action == Action::SaveConfig;
+    });
     // The screen draws these rules too. They are checked again here because a tap must never outrun them.
+    if (session_.updates().installing && waits_for_update(action)) {
+        show_notice(strings_(Text::WaitForUpdate));
+        return;
+    }
     switch (action) {
     case Action::Pause: session_.pause(track(action)); break;
     case Action::Resume: session_.resume(track(action)); break;
@@ -429,17 +476,10 @@ void Controller::command(ui::Action action, int argument) {
         }
         break;
 
-    case Action::StartZCalibration: {
-        const bool moving = std::any_of(pending_.begin(), pending_.end(), [](const ui::Command& c) {
-            return c.action == Action::Jog || c.action == Action::HomeAxes || c.action == Action::MotorsOff ||
-                   c.action == Action::CalibrateMesh || c.action == Action::RunMacro ||
-                   c.action == Action::LoadFilament || c.action == Action::UnloadFilament || c.action == Action::AcceptZ ||
-                   c.action == Action::AbortZ || c.action == Action::SaveConfig;
-        });
+    case Action::StartZCalibration:
         if (active || calibrating || moving || state.z_calibration.command.empty()) break;
         session_.start_z_calibration(track(action));
         break;
-    }
     case Action::MovePaperTest:
         if (!testing || ending || is_pending(Action::MovePaperTest)) break;
         session_.move_paper_test(ui::kPaperSteps[navigation_.choices.paper_step], argument == 1, track(action, argument));
@@ -455,6 +495,18 @@ void Controller::command(ui::Action action, int argument) {
             session_.save_config(track(action));
         }
         break;
+    case Action::CheckUpdates: session_.check_updates(argument == 1); break;
+    case Action::ConfirmUpdate: {
+        const UpdateSource* source = session_.updates().find(navigation_.choices.update);
+        const bool starting = is_pending(Action::ConfirmStart) || is_pending(Action::PrintFile) ||
+                              is_pending(Action::Extrude) || is_pending(Action::Retract);
+        if (source == nullptr || source->state != UpdateState::Available || session_.updates().installing ||
+            !can_install_updates(state) || calibrating || moving || starting) {
+            break;
+        }
+        session_.install_update(source->id, track(action));
+        break;
+    }
     default: break;
     }
 }
@@ -465,6 +517,7 @@ void Controller::drop_stale_dialogs() {
     if (session_.availability() != Availability::Ready ||
         (navigation_.overlay == ui::Overlay::ConfirmCancel && !active) ||
         (navigation_.overlay == ui::Overlay::Presets && session_.state().job == JobState::Printing) ||
+        (navigation_.overlay == ui::Overlay::ConfirmUpdate && !can_install_updates(session_.state())) ||
         (navigation_.overlay == ui::Overlay::ConfirmStart && active)) {
         navigation_.overlay = ui::Overlay::None;
     }
@@ -581,6 +634,8 @@ void Controller::tick(std::time_t now) {
             (availability == Availability::KlipperStarting || availability == Availability::KlipperError)) {
             session_.refresh();
         }
+        // Moonraker's last word on another client's update can be missed.
+        if (now % kInstallPollSeconds == 0 && session_.updates().installing) session_.fetch_updates(false);
         if (now >= notice_until_) notice_.clear();
         dirty_ = true;
     }
@@ -626,6 +681,7 @@ void Controller::show(std::time_t now) {
     view.mesh_3d = settings_.mesh_3d;
     view.folder = &session_.folder();
     view.spools = &session_.spools();
+    view.updates = &session_.updates();
     view.row_pictures = &row_pictures_;
     view.describe_time = [this](double time) { return describe_time(time); };
     for (ui::Dial dial : {ui::Dial::Speed, ui::Dial::Flow, ui::Dial::PartFan, ui::Dial::ZOffset}) {
