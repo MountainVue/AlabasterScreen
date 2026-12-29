@@ -159,10 +159,11 @@ connection the page falls back to the ordinary one, whose header says so.
 
 Home without a print shows one of three views, chosen in Settings:
 
-- Ready check, the default, says whether the filament, the bed mesh and the Z
-  offset are ready. A line turns orange without a spool or with less than 50 g
-  on it, without a loaded mesh, or while Klipper has results that are not saved.
-  It has only the lines the printer has: filament needs Spoolman.
+- Ready check, the default, says whether the spool, the bed mesh and the filament
+  sensor are ready. A line turns orange without a spool or with less than 50 g
+  on it, without a loaded mesh, or when a sensor sees no filament, also one that
+  is turned off with `SET_FILAMENT_SENSOR`. It has only the lines the printer
+  has: the spool needs Spoolman.
 - Quick controls has up to eight buttons. `quick_controls()` in `core/` lists
   what this printer can have, and Settings chooses among them. They send the
   same commands as the other pages, under the same rules.

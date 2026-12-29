@@ -114,6 +114,9 @@
         "default": {},
         "cold": {}
       }
+    },
+    "filament_switch_sensor runout": {
+      "filament_detected": true
     }
   },
   "settings": {

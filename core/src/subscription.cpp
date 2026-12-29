@@ -35,6 +35,9 @@ void write_subscription(JsonObject objects, const PrinterState& state, const std
         const bool pin = output.kind == OutputKind::Switch || output.kind == OutputKind::Dimmer;
         fields(objects, output.object.c_str(), {output.kind == OutputKind::Light ? "color_data" : pin ? "value" : "speed"});
     }
+    for (const FilamentSensor& sensor : state.filament_sensors) {
+        fields(objects, sensor.object.c_str(), {"filament_detected"});
+    }
     for (const std::string& sensor : sensors) {
         if (sensor.rfind("heater_generic ", 0) == 0) {
             fields(objects, sensor.c_str(), {"temperature", "power"});

@@ -84,8 +84,8 @@
         []
       ]
     },
-    "configfile": {
-      "save_config_pending": true
+    "filament_switch_sensor runout": {
+      "filament_detected": false
     }
   },
   "settings": {

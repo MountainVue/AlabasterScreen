@@ -1,4 +1,5 @@
 #include "alabaster_screen/printer_state.hpp"
+#include "alabaster_screen/subscription.hpp"
 
 #include <doctest/doctest.h>
 
@@ -159,6 +160,30 @@ TEST_CASE("outputs and macros come from the printer's objects") {
     apply_status(state, doc.as<JsonObjectConst>());
     CHECK(state.outputs[1].value == doctest::Approx(0.5));
     CHECK(state.outputs[2].value == doctest::Approx(0.8));
+}
+
+TEST_CASE("filament sensors come from the printer's objects and say whether they see filament") {
+    PrinterState state;
+    apply_objects(state, {"filament_switch_sensor Tool_Head", "filament_motion_sensor encoder", "filament_switch_sensor _spare"});
+    REQUIRE(state.filament_sensors.size() == 2);
+    CHECK(state.filament_sensors[0].name == "Tool Head");
+    CHECK_FALSE(state.filament_sensors[0].detected.has_value());
+
+    JsonDocument request;
+    write_subscription(request.to<JsonObject>(), state, {});
+    CHECK(request["filament_switch_sensor Tool_Head"][0] == "filament_detected");
+    CHECK(request["filament_motion_sensor encoder"][0] == "filament_detected");
+
+    JsonDocument doc;
+    deserializeJson(doc, R"({"filament_switch_sensor Tool_Head":{"filament_detected":false},
+                             "filament_motion_sensor encoder":{"filament_detected":true}})");
+    apply_status(state, doc.as<JsonObjectConst>());
+    deserializeJson(doc, R"({"filament_motion_sensor encoder":{"enabled":false}})");
+    apply_status(state, doc.as<JsonObjectConst>());
+    CHECK(state.filament_sensors[0].detected == false);
+    CHECK(state.filament_sensors[1].detected == true);
+    apply_objects(state, {"fan"});
+    CHECK(state.filament_sensors.empty());
 }
 
 TEST_CASE("the paper test uses what decides where Z is 0") {

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
 namespace alabaster_screen::ui {
 
@@ -242,12 +241,17 @@ std::vector<Screen::Check> Screen::checks() const {
         const bool loaded = mesh_loaded();
         result.push_back({t_(Text::BedMesh), loaded ? s_.mesh->profile : t_(Text::NotLoaded), loaded, Page::BedMesh});
     }
-    if (!s_.z_calibration.command.empty()) {
-        char offset[24];
-        std::snprintf(offset, sizeof offset, "%.3f mm", s_.z_offset);
-        // Klipper does not say which calibration the unsaved results are from.
-        result.push_back({t_(Text::ZOffset), s_.config_pending ? t_(Text::ResultsNotSaved) : offset, !s_.config_pending,
-                          Page::ZOffset});
+    bool known = false;
+    std::string missing;
+    for (const FilamentSensor& sensor : s_.filament_sensors) {
+        if (!sensor.detected) continue;
+        known = true;
+        if (!*sensor.detected) missing += ", " + sensor.name;
+    }
+    if (known) {
+        std::string value = t_(missing.empty() ? Text::FilamentDetected : Text::NoFilament);
+        if (s_.filament_sensors.size() > 1) value += missing;
+        result.push_back({t_(Text::Sensor), value, missing.empty(), Page::Filament});
     }
     return result;
 }

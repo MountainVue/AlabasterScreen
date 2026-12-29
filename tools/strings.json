@@ -940,9 +940,17 @@
       "en": "Not loaded",
       "nb": "Ikke lastet"
     },
-    "resultsNotSaved": {
-      "en": "Results not saved",
-      "nb": "Ikke lagret"
+    "sensor": {
+      "en": "Sensor",
+      "nb": "Sensor"
+    },
+    "filamentDetected": {
+      "en": "Filament detected",
+      "nb": "Filament registrert"
+    },
+    "noFilament": {
+      "en": "No filament",
+      "nb": "Ingen filament"
     },
     "allFiles": {
       "en": "All files",

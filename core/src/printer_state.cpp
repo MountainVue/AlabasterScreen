@@ -87,6 +87,10 @@ std::optional<OutputKind> output_kind(std::string_view object) {
     return std::nullopt;
 }
 
+bool is_filament_sensor(std::string_view object) {
+    return starts_with(object, "filament_switch_sensor ") || starts_with(object, "filament_motion_sensor ");
+}
+
 /** Alabaster's rule: helpers, the print controls and overridden G-codes are not the user's to run. */
 bool is_user_macro(std::string_view name) {
     if (name.empty() || name[0] == '_') return false;
@@ -174,6 +178,7 @@ void apply_objects(PrinterState& state, const std::vector<std::string>& objects)
     state.sensors.clear();
     state.fan_speed.reset();
     state.outputs.clear();
+    state.filament_sensors.clear();
     state.macros.clear();
     state.load_macro.clear();
     state.unload_macro.clear();
@@ -185,6 +190,9 @@ void apply_objects(PrinterState& state, const std::vector<std::string>& objects)
         if (object == "bed_mesh") state.mesh.emplace();
         if (object == "screws_tilt_adjust") state.screw_tilt.emplace();
         if (object == "bed_screws") state.screw_round.emplace();
+        if (is_filament_sensor(object) && object.find(" _") == std::string::npos) {
+            state.filament_sensors.push_back({object, display_label(object), std::nullopt});
+        }
         if (starts_with(object, kMacro)) {
             std::string name = object.substr(kMacro.size());
             for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -236,6 +244,10 @@ void apply_status(PrinterState& state, JsonObjectConst status) {
     apply_heater(state.bed, status["heater_bed"]);
     if (status["fan"]["speed"].is<double>()) state.fan_speed = status["fan"]["speed"].as<double>();
     for (Output& output : state.outputs) apply_output(output, status[output.object]);
+    for (FilamentSensor& sensor : state.filament_sensors) {
+        JsonVariantConst detected = status[sensor.object]["filament_detected"];
+        if (detected.is<bool>()) sensor.detected = detected.as<bool>();
+    }
     if (state.mesh) apply_mesh(*state.mesh, status["bed_mesh"]);
     if (JsonObjectConst toolhead = status["toolhead"]; !toolhead.isNull()) {
         if (toolhead["homed_axes"].is<const char*>()) {

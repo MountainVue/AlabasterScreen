@@ -1237,14 +1237,14 @@ TEST_CASE("a line of the ready check opens its page") {
     screen.state.job = JobState::Standby;
     screen.state.spoolman = true;
     screen.state.mesh.emplace();
-    screen.state.z_calibration.command = "PROBE_CALIBRATE";
+    screen.state.filament_sensors = {{"filament_switch_sensor runout", "Runout", false}};
     screen.show();
     screen.tap(300, 200);
     screen.tap(300, 284);
     screen.tap(300, 370);
     screen.tap(700, 284);
     const auto show = [](Page page) { return std::pair{Action::ShowPage, static_cast<int>(page)}; };
-    CHECK(screen.taps == Taps{show(Page::Spools), show(Page::BedMesh), show(Page::ZOffset), show(Page::Files)});
+    CHECK(screen.taps == Taps{show(Page::Spools), show(Page::BedMesh), show(Page::Filament), show(Page::Files)});
     screen.taps.clear();
     screen.press(300, 200);
     screen.drag(300, 284);

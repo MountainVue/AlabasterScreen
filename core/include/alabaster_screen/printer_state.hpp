@@ -106,6 +106,14 @@ struct Output {
     bool known = true;
 };
 
+/** A `[filament_switch_sensor]` or `[filament_motion_sensor]`. */
+struct FilamentSensor {
+    std::string object;
+    std::string name; // as shown
+    /** Absent until Klipper has said. */
+    std::optional<bool> detected;
+};
+
 struct Macro {
     std::string name;  // as Klipper runs it
     std::string label; // as shown
@@ -186,6 +194,7 @@ struct PrinterState {
     double min_extrude_temperature = 170;
 
     std::vector<Output> outputs;
+    std::vector<FilamentSensor> filament_sensors;
     std::vector<Macro> macros;
     /** The macros behind Load and Unload on Filament; empty on a printer without one. */
     std::string load_macro;
