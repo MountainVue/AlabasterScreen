@@ -1124,6 +1124,35 @@ TEST_CASE("the clock's time is saved before it counts") {
     CHECK(parse_config("[main]\nclock_after: -1\n").warnings.size() == 1);
 }
 
+TEST_CASE("a new print under the same name gets its own picture") {
+    App app;
+    const auto metadata = [&](int modified) {
+        app.transport.respond("server.files.metadata", R"({"modified":)" + std::to_string(modified) +
+                                                           R"(,"thumbnails":[{"width":300,"relative_path":".thumbs/part.png"}]})");
+        app.controller.tick(app.now);
+    };
+    const auto job = [&](const char* state) {
+        app.transport.receive(
+            std::string(R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":")") + state +
+            R"("}},1]})");
+    };
+    app.subscribed(kPrinting);
+    metadata(1);
+    CHECK(app.fetched.size() == 1);
+    SUBCASE("the same file again keeps the picture") {
+        job("complete");
+        job("printing");
+        metadata(1);
+        CHECK(app.fetched.size() == 1);
+    }
+    SUBCASE("another file fetches its own") {
+        job("complete");
+        job("printing");
+        metadata(2);
+        CHECK(app.fetched == std::vector<std::string>{"dir/.thumbs/part.png", "dir/.thumbs/part.png"});
+    }
+}
+
 TEST_CASE("the result of a print stays on Home until it is closed, also after a restart") {
     App app;
     app.subscribed(R"({"state":"complete","filename":"a.gcode"})");

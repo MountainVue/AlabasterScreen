@@ -152,7 +152,7 @@ private:
     /** The same for installing one. */
     std::optional<int> seconds_since_install_;
 
-    std::string thumbnail_path_;
+    std::string thumbnail_key_;
     std::future<std::optional<std::string>> thumbnail_download_;
     ui::Thumbnail thumbnail_;
 

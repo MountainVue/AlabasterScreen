@@ -54,6 +54,8 @@ struct FileMetadata {
     std::string thumbnail;
     /** The same for a row in a list. */
     std::string small_thumbnail;
+    /** Seconds since the epoch. Tells files apart that have had the same name. */
+    double modified = 0;
 };
 
 /** The most recent finished job in Moonraker's history. */

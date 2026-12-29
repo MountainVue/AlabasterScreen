@@ -62,6 +62,67 @@ TEST_CASE("status updates reach the state, and a new file fetches its metadata")
     CHECK(changes > 0);
 }
 
+TEST_CASE("a file replaced under the same name gets its own metadata") {
+    FakeTransport transport;
+    Session session(transport, ClientIdentity{});
+    connect_ready(transport);
+    const std::string printing =
+        R"({"status":{"webhooks":{"state":"ready"},"print_stats":{"state":"printing","filename":"a.gcode"},
+            "virtual_sdcard":{"file_position":600}}})";
+    transport.respond("printer.objects.subscribe", printing);
+    transport.respond("server.files.metadata", R"({"gcode_start_byte":100,"gcode_end_byte":1100})");
+    CHECK(progress(session.state()) == doctest::Approx(0.5));
+    const auto job = [&](const char* state) {
+        transport.receive(std::string(R"({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":")") +
+                          state + R"("}},1]})");
+    };
+    const auto asked = [&] { return !transport.last("server.files.metadata").isNull(); };
+    const std::string larger = R"({"gcode_start_byte":100,"gcode_end_byte":5100})";
+    transport.sent.clear();
+
+    SUBCASE("before the next print") {
+        job("complete");
+        CHECK_FALSE(asked());
+        job("printing");
+        REQUIRE(asked());
+        transport.respond("server.files.metadata", larger);
+        CHECK(progress(session.state()) == doctest::Approx(0.1));
+    }
+    SUBCASE("pausing and resuming is the same print") {
+        job("paused");
+        job("printing");
+        CHECK_FALSE(asked());
+    }
+    SUBCASE("when Moonraker has read the file only after the start") {
+        const auto file_changed = [&](const char* path) {
+            transport.receive(std::string(R"({"jsonrpc":"2.0","method":"notify_filelist_changed","params":[
+                {"action":"create_file","item":{"root":"gcodes","path":")") + path + R"("}}]})");
+        };
+        file_changed("b.gcode");
+        CHECK_FALSE(asked());
+        file_changed("a.gcode");
+        REQUIRE(asked());
+        transport.respond("server.files.metadata", larger);
+        CHECK(progress(session.state()) == doctest::Approx(0.1));
+    }
+    SUBCASE("while the connection was down") {
+        transport.close();
+        connect_ready(transport);
+        transport.respond("printer.objects.subscribe", printing);
+        REQUIRE(asked());
+        transport.respond("server.files.metadata", larger);
+        CHECK(progress(session.state()) == doctest::Approx(0.1));
+    }
+    SUBCASE("and no metadata is better than the old file's") {
+        job("complete");
+        job("printing");
+        transport.receive(R"({"jsonrpc":"2.0","id":)" +
+                          std::to_string(transport.last("server.files.metadata")["id"].as<unsigned>()) +
+                          R"(,"error":{"code":404,"message":"no metadata"}})");
+        CHECK_FALSE(session.state().metadata.has_value());
+    }
+}
+
 TEST_CASE("a dropped connection keeps the last-known state and says so") {
     FakeTransport transport;
     Session session(transport, ClientIdentity{});

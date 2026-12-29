@@ -161,7 +161,7 @@ void Session::subscribe(const std::vector<std::string>& sensors) {
     rpc_.call("printer.objects.subscribe", params.as<JsonVariantConst>(),
               [this, connection](JsonVariantConst result, const RpcError* error) {
                   if (error != nullptr || connection != connection_) return;
-                  apply(result["status"]);
+                  apply(result["status"], true);
                   klippy_state_changed();
               });
     rpc_.call("printer.info", [this, connection](JsonVariantConst result, const RpcError* error) {
@@ -290,6 +290,12 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
         }
         if (following_history_) fetch_history();
     } else if (method == "notify_filelist_changed") {
+        const std::string_view action = params[0]["action"] | "";
+        const std::string_view root = params[0]["item"]["root"] | "";
+        const std::string_view path = params[0]["item"]["path"] | "";
+        if (action != "delete_file" && root == "gcodes" && path == state_.filename && has_active_job(state_)) {
+            fetch_metadata();
+        }
         fetch_recent_files();
         if (browsing_) fetch_folder();
         if (following_history_) fetch_history();
@@ -336,11 +342,14 @@ void Session::on_notification(std::string_view method, JsonArrayConst params) {
     }
 }
 
-void Session::apply(JsonObjectConst status) {
+void Session::apply(JsonObjectConst status, bool resubscribed) {
     if (status.isNull()) return;
+    const bool was_active = has_active_job(state_);
     apply_status(state_, status);
     collect_notices();
-    fetch_metadata_if_needed();
+    const bool started = !was_active && has_active_job(state_);
+    // Another file can have taken the name since the last print, or while the connection was down.
+    if (state_.filename != state_.metadata_for || started || resubscribed) fetch_metadata();
     changed();
 }
 
@@ -354,18 +363,24 @@ void Session::klippy_state_changed() {
     }
 }
 
-void Session::fetch_metadata_if_needed() {
-    if (state_.filename.empty() || state_.filename == state_.metadata_for) return;
+void Session::fetch_metadata() {
+    if (state_.filename.empty()) return;
     const std::string filename = state_.filename;
+    if (filename != state_.metadata_for) state_.metadata.reset();
     state_.metadata_for = filename;
-    state_.metadata.reset();
 
     JsonDocument params;
     params["filename"] = filename;
     rpc_.call("server.files.metadata", params.as<JsonVariantConst>(),
               [this, filename](JsonVariantConst result, const RpcError* error) {
-                  if (error != nullptr || state_.metadata_for != filename) return;
-                  state_.metadata = parse_metadata(result);
+                  if (state_.metadata_for != filename) return;
+                  if (error == nullptr) {
+                      state_.metadata = parse_metadata(result);
+                  } else if (error->code == RpcClient::kConnectionLostCode || error->code == RpcClient::kNotSentCode) {
+                      return;
+                  } else {
+                      state_.metadata.reset();
+                  }
                   changed();
               });
 }

@@ -313,6 +313,7 @@ FileMetadata parse_metadata(JsonObjectConst metadata) {
     };
     result.thumbnail = thumbnail_for(300);
     result.small_thumbnail = thumbnail_for(64);
+    assign_if_number(result.modified, metadata["modified"]);
     return result;
 }
 

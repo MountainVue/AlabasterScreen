@@ -1117,32 +1117,34 @@ std::string Controller::describe_time(double time) const {
 void Controller::update_thumbnail() {
     const PrinterState& state = session_.state();
     std::string path;
+    std::string key;
+    const auto choose = [&](const std::string& filename, const FileMetadata& metadata) {
+        if (metadata.thumbnail.empty()) return;
+        path = beside(filename, metadata.thumbnail);
+        key = path + "?" + std::to_string(metadata.modified);
+    };
     if (navigation_.page == ui::Page::FileDetails) {
         const GcodeFile* file = chosen_file();
-        if (file != nullptr && !file->metadata.thumbnail.empty()) path = beside(file->path, file->metadata.thumbnail);
+        if (file != nullptr) choose(file->path, file->metadata);
     } else if (navigation_.page == ui::Page::PastPrint) {
         const PastPrint* print = session_.history().find(navigation_.choices.past_print);
-        if (print != nullptr && print->file_exists && !print->metadata.thumbnail.empty()) {
-            path = beside(print->filename, print->metadata.thumbnail);
-        }
+        if (print != nullptr && print->file_exists) choose(print->filename, print->metadata);
     } else if (has_active_job(state)) {
-        if (state.metadata && !state.metadata->thumbnail.empty()) {
-            path = beside(state.filename, state.metadata->thumbnail);
-        }
-    } else if (session_.has_open_result() && !state.last_job->metadata.thumbnail.empty()) {
-        path = beside(state.last_job->filename, state.last_job->metadata.thumbnail);
+        if (state.metadata) choose(state.filename, *state.metadata);
+    } else if (session_.has_open_result()) {
+        choose(state.last_job->filename, state.last_job->metadata);
     }
 
     if (thumbnail_download_.valid()) {
         if (thumbnail_download_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         const auto png = thumbnail_download_.get();
-        if (png && path == thumbnail_path_) {
+        if (png && key == thumbnail_key_) {
             thumbnail_ = ui::Thumbnail::decode_png(reinterpret_cast<const std::uint8_t*>(png->data()), png->size());
             dirty_ = true;
         }
     }
-    if (path == thumbnail_path_) return;
-    thumbnail_path_ = path;
+    if (key == thumbnail_key_) return;
+    thumbnail_key_ = key;
     thumbnail_ = {};
     dirty_ = true;
     if (!path.empty()) thumbnail_download_ = fetch_(path);

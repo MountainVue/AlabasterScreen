@@ -30,7 +30,7 @@ own and reports every transition), so the session can be tested against a fake.
 - **Everything on screen comes from that one subscription.** Nothing is read
   once and left to go stale. The values it does not carry are fetched again
   when they can have changed: a file's slicer metadata with the subscribed
-  filename, and the printer's list of sensors, its heater limits, the
+  filename, when a print starts and when the file is replaced, and the printer's list of sensors, its heater limits, the
   temperature graph and the last job each time Klipper becomes ready. After
   that the graph grows from the subscribed readings, and Moonraker reports each
   new job.

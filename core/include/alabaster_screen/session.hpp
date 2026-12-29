@@ -230,8 +230,8 @@ private:
     void collect_notices();
     void run_then_reread(const std::string& script, const char* object, CommandResult done);
     void set_shaper(Axis axis, const std::string& setting, const std::string& value, CommandResult done);
-    void fetch_metadata_if_needed();
-    void apply(JsonObjectConst status);
+    void fetch_metadata();
+    void apply(JsonObjectConst status, bool resubscribed = false);
     void apply_updates(JsonVariantConst status);
     void check_next_source();
     void read_updates(std::function<void()> then);
